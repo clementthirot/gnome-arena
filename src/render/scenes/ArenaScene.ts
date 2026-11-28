@@ -192,6 +192,8 @@ export class ArenaScene extends Phaser.Scene {
   private spectators: Spectator[] = [];
   private fx!: Phaser.GameObjects.Graphics;
   private zoneGfx!: Phaser.GameObjects.Graphics;
+  /** Instant de la victoire (ms, horloge de la scène) : la limite de zone s'efface. */
+  private zoneFadeAt?: number;
   private hud!: { left: Phaser.GameObjects.Text; right: Phaser.GameObjects.Text; clock: Phaser.GameObjects.Text };
   private accumulator = 0;
   private running = false;
@@ -1447,6 +1449,7 @@ export class ArenaScene extends Phaser.Scene {
   private finish(): void {
     if (this.ending) return;
     this.ending = true;
+    this.zoneFadeAt = this.time.now;
     this.director.release(this.battle.time);
     const r = this.battle.result!;
     const cfg = manifest.staging.show;
@@ -1973,6 +1976,10 @@ export class ArenaScene extends Phaser.Scene {
     const g = this.zoneGfx;
     g.clear();
     if (this.battle.zoneScale >= 1) return;
+    // Victoire : la limite (pointillés et voile) s'efface en une demi-seconde.
+    const fade = this.zoneFadeAt === undefined ? 1 : 1 - (this.time.now - this.zoneFadeAt) / 500;
+    if (fade <= 0) return;
+    g.setAlpha(fade);
     const f = this.battle.field;
     const z = this.battle.zone;
     // Hors zone : voile vert du gaz, sous les bouffées (le blizzard dessine son propre voile, par-dessus les unités).

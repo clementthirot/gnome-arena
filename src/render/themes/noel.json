@@ -3329,6 +3329,14 @@
           "#7a4ac8"
         ],
         "giftsTitle": "LES CADEAUX\nDU PUBLIC",
+        "rarity": {
+          "giant_snowball": "legendary",
+          "chicken_launcher": "epic",
+          "laser_goggles": "epic",
+          "sleigh_bells": "rare",
+          "magic_sword": "rare",
+          "grenades": "rare"
+        },
         "textBacking": "#4a2a1c"
       },
       "balance": {

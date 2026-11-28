@@ -240,6 +240,19 @@ const StagingSchema = z.object({
     curtainTitle: z.string().default('LE MEILLEUR\nET LE PIRE...'),
     /** Titre qui ouvre la partie vote, après le MVP. */
     giftsTitle: z.string().default('ROULETTE\nDES UPGRADES'),
+    /**
+     * Rareté affichée à l'ouverture des cadeaux (clé : id de l'équipement ; absent = commun). Rendu seulement :
+     * lueur, rayons et étincelles à la couleur de la rareté, étiquette sous l'objet.
+     */
+    rarity: z.record(z.string(), z.enum(['common', 'rare', 'epic', 'legendary'])).default({}),
+    rarityLabels: z
+      .object({
+        common: z.string().default('COMMUN'),
+        rare: z.string().default('RARE'),
+        epic: z.string().default('ÉPIQUE'),
+        legendary: z.string().default('LÉGENDAIRE'),
+      })
+      .default({}),
     /** Cadre du rouleau : placeholder dessiné ; `url` (optionnelle) le remplace par une image, clé ui_slot_frame. */
     slot: z.object({ frame: color.default('#c8902a'), window: color.default('#14101c'), light: color.default('#ffe14a'), url: z.string().optional() }).default({}),
     /** Confettis de l'accrochage de l'accessoire. */

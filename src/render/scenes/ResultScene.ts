@@ -100,7 +100,7 @@ export class ResultScene extends Phaser.Scene {
         const title = this.giftsTitle();
         this.time.delayedCall(GIFTS_TITLE_MS, () => {
           this.tweens.add({ targets: title, alpha: 0, duration: 200, onComplete: () => title.forEach((o) => o.destroy()) });
-          this.voteCard(vote);
+          this.voteCard(vote, r);
         });
       });
     }
@@ -294,7 +294,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   /** Second temps : « Kevin recevra la prochaine upgrade — vote 1, 2 ou 3 en commentaire ». */
-  private voteCard(vote: Vote): void {
+  private voteCard(vote: Vote, r0: ResultData): void {
     const cfg = manifest.staging.reveal;
     const head: Phaser.GameObjects.GameObject[] = [];
     const name = this.add.text(CX, 348, vote.recipient.toUpperCase(), textStyle(64, TEAM_COLORS[vote.team].main)).setOrigin(0.5);
@@ -323,10 +323,8 @@ export class ResultScene extends Phaser.Scene {
     head.push(...this.plaque(440, 380));
     head.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0));
     this.tweens.add({ targets: head, alpha: 1, duration: 250, delay: this.tweens.stagger(120, { start: 100 }) });
-    if (gifts) {
-      call.setAlpha(0).setScale(0.4);
-      this.tweens.add({ targets: call, alpha: 1, scale: 1, duration: 300, ease: 'Back.easeOut', delay: 600 + (vote.options.length - 1) * 750 + 800 });
-    }
+    if (gifts) call.setAlpha(0).setScale(0.4);
+    let lastStop = 0;
 
     // Trois cartes côte à côte sur la bande centrée, y 650 à 1170 : chiffre, rouleau, libellé,
     // répartis avec la même marge intérieure en haut et en bas.
@@ -356,11 +354,16 @@ export class ResultScene extends Phaser.Scene {
       // Courts et nets : le dernier s'arrête vers 1,4 s, chacun avec un petit coup de tampon.
       // Cadeaux (thème) : ils s'ouvrent l'un après l'autre, chacun sur l'option de sa carte.
       const gifts = cfg.style === 'gifts';
-      const r = revealOption(this, { x, y, size: Math.min(176, inner - 10), depth: 1, pool: reel, target, delay: gifts ? 600 + i * 750 : delay + 200, spins: 6 + i * 2, firstStep: 35, stepGrowth: 7, offset: i * 2 });
+      const id = r0.params.data.equipment.find((e) => e.visual === o.visual)?.id;
+      const rarity = (id && cfg.rarity[id]) || 'common';
+      const r = revealOption(this, { x, y, size: Math.min(176, inner - 10), depth: 1, pool: reel, target, delay: gifts ? 600 + i * 750 : delay + 200, spins: 6 + i * 2, firstStep: 35, stepGrowth: 7, offset: i * 2, rarity });
+      lastStop = Math.max(lastStop, r.stopsAt);
       r.container.setScale(0);
       this.tweens.add({ targets: r.container, scale: 1, duration: 320, delay, ease: 'Back.easeOut' });
       this.time.delayedCall(r.stopsAt, () => this.tweens.add({ targets: card, scale: { from: 1.08, to: 1 }, duration: 180, ease: 'Back.easeOut' }));
     });
+    // Cadeaux : l'appel au vote arrive une fois le dernier cadeau ouvert.
+    if (gifts) this.tweens.add({ targets: call, alpha: 1, scale: 1, duration: 300, ease: 'Back.easeOut', delay: (lastStop || 600 + (n - 1) * 750 + 500) + 500 });
   }
 
   /** Aplat uni (manifeste staging.reveal.textBacking) centré en (x, y), bord noir : sous un texte posé sur le motif. */

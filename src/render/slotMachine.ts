@@ -7,6 +7,7 @@ import { sound } from './audio';
 import { FRAME_INSET, goldFrame } from './frame';
 import { manifest } from './manifest';
 import { drawAccessory } from './placeholders';
+import { textStyle } from './text';
 
 /** Texture d'un accessoire du manifeste : l'image si elle a chargé, sinon son dessin de secours. */
 export function accessoryTexture(scene: Phaser.Scene, visual: string): string | undefined {
@@ -53,7 +54,13 @@ export interface ReelOptions {
   /** Tic à chaque icône et « ding » à l'arrêt. */
   sound?: boolean;
   onStop?: () => void;
+  /** Cadeaux : rareté de l'objet (lueur, rayons, étincelles, étiquette) ; absent = commun. */
+  rarity?: Rarity;
 }
+
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+const RARITY_COLOR: Record<Rarity, number> = { common: 0xc8c8d4, rare: 0x4aa8ff, epic: 0xb45cff, legendary: 0xffb02e };
+const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
 
 /** Durée totale du défilement (ms), du premier pas à l'arrêt. */
 export function reelDuration(spins: number, firstStep = 45, stepGrowth = 11): number {
@@ -208,6 +215,9 @@ export function giftTexture(scene: Phaser.Scene): string {
 export function openGift(scene: Phaser.Scene, o: ReelOptions): Reel {
   const { size } = o;
   const delay = o.delay ?? 0;
+  const rarity = o.rarity ?? 'common';
+  const rank = RARITY_RANK[rarity];
+  const tint = RARITY_COLOR[rarity];
   const container = scene.add.container(o.x, o.y).setDepth(o.depth);
   const key = giftTexture(scene);
   const src = scene.textures.get(key).getSourceImage() as HTMLImageElement;
@@ -218,26 +228,79 @@ export function openGift(scene: Phaser.Scene, o: ReelOptions): Reel {
   const lidH = Math.round(h * 0.34);
   const body = scene.add.image(0, 0, key).setScale(scale).setCrop(0, lidH, w, h - lidH);
   const lid = scene.add.image(0, 0, key).setScale(scale).setCrop(0, 0, w, lidH);
+  // Lueur de rareté derrière la boîte (rien pour un objet commun), qui pulse pendant les secousses.
+  const glow = scene.add.circle(0, -size * 0.16, size * 0.5, tint, 0);
+  // Rayons de lumière derrière l'objet, à partir de rare : plus nombreux et plus larges avec la rareté.
+  const rays = scene.add.graphics().setAlpha(0).setY(-size * 0.16);
+  const count = 6 + rank * 3;
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * Math.PI * 2;
+    const half = 0.12 + rank * 0.03;
+    const r = size * (0.5 + rank * 0.04);
+    rays.fillStyle(k % 2 ? tint : 0xffffff, k % 2 ? 0.55 : 0.3);
+    rays.fillTriangle(0, 0, Math.cos(a - half) * r, Math.sin(a - half) * r, Math.cos(a + half) * r, Math.sin(a + half) * r);
+  }
   const icon = scene.add.image(0, size * 0.1, o.target).setAlpha(0);
-  fitIcon(icon, size * 0.72);
+  fitIcon(icon, size * 0.66);
   const iconScale = icon.scale;
   icon.setScale(iconScale * 0.3);
-  container.add([icon, body, lid]);
-  // Secousses de plus en plus fortes (anticipation), puis ouverture.
-  const shakeMs = 520 + (o.spins ?? 0) * 25;
+  const labels = manifest.staging.reveal.rarityLabels;
+  const tag = scene.add
+    .text(0, size * 0.3, labels[rarity], textStyle(rank >= 2 ? 22 : 18, '#' + tint.toString(16).padStart(6, '0')))
+    .setOrigin(0.5)
+    .setAlpha(0)
+    .setScale(0.4);
+  container.add([glow, rays, icon, body, lid, tag]);
+  // Secousses de plus en plus fortes (anticipation), puis ouverture. Plus l'objet est rare, plus ça tremble.
+  const shakeMs = 520 + (o.spins ?? 0) * 25 + rank * 120;
   scene.time.delayedCall(delay, () => {
     if (o.sound !== false) sound.play('tick');
-    scene.tweens.add({ targets: container, angle: { from: -6, to: 6 }, duration: 70, yoyo: true, repeat: Math.max(1, Math.floor(shakeMs / 140) - 1), ease: 'Sine.easeInOut', onComplete: () => container.setAngle(0) });
+    const amp = 6 + rank * 2;
+    scene.tweens.add({ targets: container, angle: { from: -amp, to: amp }, duration: 70, yoyo: true, repeat: Math.max(1, Math.floor(shakeMs / 140) - 1), ease: 'Sine.easeInOut', onComplete: () => container.setAngle(0) });
+    if (rank > 0) scene.tweens.add({ targets: glow, fillAlpha: { from: 0.1, to: 0.25 + rank * 0.1 }, scale: { from: 0.8, to: 1.05 }, duration: 160, yoyo: true, repeat: Math.max(1, Math.floor(shakeMs / 320)) });
   });
   const stopsAt = delay + shakeMs;
   scene.time.delayedCall(stopsAt, () => {
     if (!icon.active) return;
+    // Le couvercle saute, la boîte s'écrase puis disparaît dans un petit nuage : il ne reste que l'objet.
     scene.tweens.add({ targets: lid, y: -size * 0.9, angle: -35, alpha: 0, duration: 380, ease: 'Cubic.easeOut' });
-    // L'icône jaillit de la boîte puis se pose au-dessus.
+    scene.tweens.add({ targets: body, scaleX: scale * 1.25, scaleY: scale * 0.6, duration: 90, yoyo: true, ease: 'Quad.easeOut', onComplete: () => scene.tweens.add({ targets: body, scale: 0, alpha: 0, angle: 20, duration: 260, ease: 'Back.easeIn' }) });
+    const bits = 10 + rank * 8;
+    for (let k = 0; k < bits; k++) {
+      const a = (k / bits) * Math.PI * 2 + k * 0.37;
+      const d = size * (0.45 + ((k * 37) % 10) / 20 + rank * 0.1);
+      const bit = scene.add.rectangle(0, size * 0.1, 8, 8, k % 3 === 0 ? 0xffffff : rank ? tint : 0xffe14a);
+      container.add(bit);
+      scene.tweens.add({ targets: bit, x: Math.cos(a) * d, y: size * 0.1 + Math.sin(a) * d, alpha: 0, angle: 180, scale: 0.4, duration: 520 + rank * 120, ease: 'Cubic.easeOut', onComplete: () => bit.destroy() });
+    }
+    // L'objet jaillit puis se pose au centre de la carte, avec rayons tournants et étiquette de rareté.
     icon.setAlpha(1);
     container.bringToTop(icon);
-    scene.tweens.add({ targets: icon, y: -size * 0.5, scale: iconScale, duration: 320, ease: 'Back.easeOut' });
-    if (o.sound !== false) sound.play('ding');
+    container.bringToTop(tag);
+    scene.tweens.add({ targets: icon, y: -size * 0.16, scale: { from: iconScale * 0.3, to: iconScale * (1 + rank * 0.06) }, duration: 360, ease: 'Back.easeOut' });
+    scene.tweens.add({ targets: tag, alpha: 1, scale: 1, duration: 260, delay: 160, ease: 'Back.easeOut' });
+    if (rank > 0) {
+      glow.setFillStyle(tint, 0.3 + rank * 0.08);
+      scene.tweens.add({ targets: glow, scale: { from: 1.3, to: 0.95 }, duration: 420, ease: 'Cubic.easeOut' });
+      scene.tweens.add({ targets: glow, fillAlpha: { from: 0.3 + rank * 0.08, to: 0.12 + rank * 0.05 }, duration: 900, yoyo: true, repeat: -1, delay: 420, ease: 'Sine.easeInOut' });
+      rays.setScale(0.2);
+      scene.tweens.add({ targets: rays, alpha: 1, scale: 1, duration: 300, ease: 'Back.easeOut' });
+      scene.tweens.add({ targets: rays, angle: 360, duration: 9000 - rank * 1500, repeat: -1 });
+      // Étincelles qui scintillent autour de l'objet (épique et légendaire).
+      for (let k = 0; k < rank * 3; k++) {
+        const a = (k / (rank * 3)) * Math.PI * 2 + 0.5;
+        const star = scene.add.star(Math.cos(a) * size * 0.44, -size * 0.16 + Math.sin(a) * size * 0.36, 4, 3, 10, 0xffffff).setAlpha(0);
+        container.add(star);
+        scene.tweens.add({ targets: star, alpha: { from: 0, to: 1 }, scale: { from: 0.4, to: 1.2 }, duration: 380, yoyo: true, repeat: -1, delay: 200 + k * 170, ease: 'Sine.easeInOut' });
+      }
+      // Légendaire : éclair blanc sur la carte.
+      if (rank >= 3) {
+        const flash = scene.add.circle(0, 0, size, 0xffffff, 0.85);
+        container.add(flash);
+        scene.tweens.add({ targets: flash, alpha: 0, scale: 1.6, duration: 380, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
+      }
+    }
+    if (o.sound !== false) sound.play(rank >= 2 ? 'cheer' : 'ding');
     o.onStop?.();
   });
   return { container, icon, stopsAt };

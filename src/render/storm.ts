@@ -56,9 +56,39 @@ interface Gust {
   r: number;
   age: number;
   life: number;
-  /** Nappe de brouillard PixelLab (staging.gas.sprites), si le thème en fournit. */
-  image?: Phaser.GameObjects.Image;
+  /** Nappe de brouillard PixelLab (staging.gas.sprites) et ses deux échos de flou de mouvement. */
+  images?: Phaser.GameObjects.Image[];
 }
+
+/** Banc de brouillard permanent qui dérive dans le vent hors zone (position fixée par son rang, pas de tirage). */
+interface FogBank {
+  x: number;
+  y: number;
+  w: number;
+  phase: number;
+  images: Phaser.GameObjects.Image[];
+}
+
+/** Plaque de givre au sol : apparaît quand le givre dépasse son seuil (les bords gèlent d'abord). */
+interface FrostPatch {
+  x: number;
+  y: number;
+  r: number;
+  at: number;
+  seed: number;
+}
+
+/** Hachage déterministe 0..1 (même rendu à chaque lecture, sans toucher au tirage de la tempête). */
+const hash01 = (n: number) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** Échos du flou de mouvement : recul le long du vent (px monde) et opacité relative. */
+const BLUR = [
+  { back: 0, alpha: 1 },
+  { back: 7, alpha: 0.45 },
+  { back: 15, alpha: 0.2 },
+];
 
 const hex = (c: string) => parseInt(c.slice(1), 16);
 
@@ -79,6 +109,13 @@ export class BlizzardLayer {
   private frost = 0;
   /** Textures de nappe de brouillard chargées (gas_puff_<i>) ; vide = disques dessinés. */
   private readonly fog: string[];
+  /** Calque des nappes, masqué par la zone saine (les nappes s'y arrêtent net au lieu de disparaître). */
+  private fogLayer?: Phaser.GameObjects.Container;
+  private fogMask?: Phaser.GameObjects.Graphics;
+  private banks: FogBank[] = [];
+  /** Opacité du brouillard : suit la force de la tempête en douceur (pas d'apparition ni de disparition sèche). */
+  private fogAmount = 0;
+  private readonly frostPatches: FrostPatch[] = [];
 
   /**
    * @param g calque au-dessus des unités (neige, grêle, rafales)
@@ -94,6 +131,42 @@ export class BlizzardLayer {
     private readonly scale: number,
   ) {
     this.fog = config.sprites.map((_, i) => `gas_puff_${i}`).filter((k) => g.scene.textures.exists(k));
+    // Givre : plaques semées sur le terrain ; le seuil baisse près des bords, le gel avance vers le centre.
+    const f = field;
+    for (let k = 0; k < 260; k++) {
+      const x = f.x + hash01(k * 3 + 1) * f.width;
+      const y = f.y + hash01(k * 3 + 2) * f.height;
+      const edge = Math.min(x - f.x, f.x + f.width - x, y - f.y, f.y + f.height - y) / (Math.min(f.width, f.height) / 2);
+      this.frostPatches.push({ x, y, r: 5 + hash01(k * 3 + 3) * 9, at: Math.min(0.95, edge * 0.7 + hash01(k * 7 + 5) * 0.3), seed: k });
+    }
+  }
+
+  /** Crée au premier besoin le calque masqué et les bancs de brouillard permanents. */
+  private ensureFog(): Phaser.GameObjects.Container | undefined {
+    if (!this.fog.length) return undefined;
+    if (this.fogLayer) return this.fogLayer;
+    const scene = this.g.scene;
+    this.fogLayer = scene.add.container(0, 0).setDepth(this.g.depth - 1);
+    this.fogMask = scene.make.graphics({}, false);
+    const mask = this.fogMask.createGeometryMask();
+    mask.setInvertAlpha(true);
+    this.fogLayer.setMask(mask);
+    const f = this.world;
+    for (let k = 0; k < 16; k++) {
+      const images = BLUR.map(() => scene.add.image(0, 0, this.fog[k % this.fog.length]).setFlipX(k % 3 === 0));
+      this.fogLayer.add(images);
+      this.banks.push({ x: f.x + hash01(k + 40) * f.width, y: f.y + hash01(k + 80) * f.height, w: 120 + hash01(k + 120) * 90, phase: hash01(k + 160) * 6.28, images });
+    }
+    return this.fogLayer;
+  }
+
+  /** Pose une nappe et ses échos le long du vent (flou de mouvement). */
+  private placeFog(images: Phaser.GameObjects.Image[], x: number, y: number, w: number, h: number, alpha: number, dir: { x: number; y: number }): void {
+    const S = this.scale;
+    images.forEach((im, i) => {
+      const b = BLUR[i];
+      im.setPosition((x - dir.x * b.back) * S, (y - dir.y * b.back) * S).setDisplaySize(w * (1 + i * 0.08) * S, h * S).setAlpha(alpha * b.alpha);
+    });
   }
 
   /** Force actuelle de la tempête (0 = calme, ~1,3 = au plus fort). */
@@ -138,7 +211,7 @@ export class BlizzardLayer {
     const rate = over ? 0.7 : target > this.strength ? 0.8 : 1.5;
     this.strength += (target - this.strength) * Math.min(1, dt * rate);
     if (zoneScale < 1 && !over) this.frost = Math.min(1, this.frost + dt * 0.05 * Math.min(1, this.strength));
-    if (over) this.frost = Math.max(0, this.frost - dt * 0.2);
+    // Combat fini : le givre reste (le sol gelé fait partie de la photo de fin).
     if (this.strength < 0.02 || !zone) return;
     const f = this.world;
     const band = 1 - (zone.width * zone.height) / (f.width * f.height);
@@ -199,7 +272,11 @@ export class BlizzardLayer {
     const f = this.world;
     g.clear();
     this.ground.clear();
-    if (this.strength < 0.02 && !this.flakes.length && !this.hail.length && !this.gusts.length) return;
+    if (this.strength < 0.02 && this.fogAmount < 0.01 && this.frost < 0.01 && !this.flakes.length && !this.hail.length && !this.gusts.length) {
+      this.fogLayer?.setVisible(false);
+      return;
+    }
+    this.fogLayer?.setVisible(true);
     const color = hex(this.config.color);
     const accent = hex(this.config.accent);
     const w = this.wind(this.clock);
@@ -216,13 +293,42 @@ export class BlizzardLayer {
       gr.fillRect(f.x * S, (zone.y + zone.height) * S, f.width * S, (f.y + f.height - zone.y - zone.height) * S);
       gr.fillRect(f.x * S, zone.y * S, (zone.x - f.x) * S, zone.height * S);
       gr.fillRect((zone.x + zone.width) * S, zone.y * S, (f.x + f.width - zone.x - zone.width) * S, zone.height * S);
-      // Congère le long de la limite : liseré de neige tassée contre le mur invisible.
-      gr.fillStyle(accent, Math.min(0.85, veil * 1.8));
-      const t = 3 * S;
-      gr.fillRect(zone.x * S - t, zone.y * S - t, zone.width * S + 2 * t, t);
-      gr.fillRect(zone.x * S - t, (zone.y + zone.height) * S, zone.width * S + 2 * t, t);
-      gr.fillRect(zone.x * S - t, zone.y * S, t, zone.height * S);
-      gr.fillRect((zone.x + zone.width) * S, zone.y * S, t, zone.height * S);
+    }
+
+    // Givre : le sol hors zone blanchit par plaques, des bords vers le centre, à mesure que la tempête dure.
+    if (this.frost > 0.01) {
+      const gr = this.ground;
+      for (const p of this.frostPatches) {
+        const grow = Math.min(1, (this.frost - p.at) / 0.25);
+        if (grow <= 0 || inside(p.x, p.y)) continue;
+        const r = p.r * grow;
+        gr.fillStyle(0xdcefff, 0.32 * grow).fillCircle(p.x * S, p.y * S, r * S);
+        gr.fillStyle(0xffffff, 0.22 * grow).fillCircle((p.x - r * 0.3) * S, (p.y - r * 0.25) * S, r * 0.55 * S);
+        // Cristaux : quelques pixels nets qui scintillent sur la plaque.
+        if (grow > 0.6) {
+          gr.fillStyle(0xffffff, 0.75);
+          for (let c = 0; c < 3; c++) gr.fillRect((p.x + (hash01(p.seed * 9 + c) - 0.5) * r * 1.4) * S, (p.y + (hash01(p.seed * 9 + c + 4) - 0.5) * r) * S, S, S);
+        }
+      }
+    }
+
+    // Brouillard : bancs permanents qui dérivent dans le vent, masqués par la zone saine, avec flou de mouvement.
+    this.fogAmount += (Math.min(1, this.strength) - this.fogAmount) * Math.min(1, dt * 0.9);
+    const layer = this.ensureFog();
+    if (layer && this.fogMask) {
+      this.fogMask.clear().fillStyle(0xffffff).fillRect(zone.x * S, zone.y * S, zone.width * S, zone.height * S);
+      const drift = 40 * w.gust;
+      for (const b of this.banks) {
+        b.x += w.x * drift * dt;
+        b.y += w.y * drift * dt;
+        // Sorti sous le vent : il revient par le bord au vent.
+        if (b.x > f.x + f.width + b.w / 2) b.x -= f.width + b.w;
+        if (b.y > f.y + f.height + b.w / 2) b.y -= f.height + b.w;
+        if (b.x < f.x - b.w / 2) b.x += f.width + b.w;
+        if (b.y < f.y - b.w / 2) b.y += f.height + b.w;
+        const breathe = 0.75 + 0.25 * Math.sin(this.clock * 0.6 + b.phase);
+        this.placeFog(b.images, b.x, b.y, b.w, b.w * 0.55, 0.17 * this.fogAmount * breathe, w);
+      }
     }
 
     // Rafales : grands nuages blancs qui ne pénètrent pas dans la zone saine.
@@ -233,22 +339,23 @@ export class BlizzardLayer {
       p.y += p.vy * dt;
       p.r += 10 * dt;
       if (p.age >= p.life || p.x > f.x + f.width + 40 || p.y > f.y + f.height + 40) {
-        p.image?.destroy();
+        p.images?.forEach((im) => im.destroy());
         this.gusts.splice(i, 1);
-        continue;
-      }
-      if (inside(p.x, p.y)) {
-        p.image?.setVisible(false);
         continue;
       }
       const k = p.age / p.life;
       const a = Math.min(1, k * 5) * (1 - k) * 0.3;
-      if (this.fog.length) {
-        // Nappe de brouillard qui file dans le vent, étirée dans le sens de la rafale.
-        p.image ??= g.scene.add.image(0, 0, this.fog[Math.floor(Math.min(0.999, (p.r - 18) / 18) * this.fog.length)]).setDepth(g.depth).setFlipX(p.vx < 0);
-        p.image.setVisible(true).setPosition(p.x * S, p.y * S).setDisplaySize(p.r * 3.2 * S, p.r * 1.8 * S).setAlpha(a * 1.6);
+      if (layer) {
+        // Rafale de brouillard qui file dans le vent avec son flou de mouvement ; la zone la coupe sans à-coup.
+        if (!p.images) {
+          const tex = this.fog[Math.floor(Math.min(0.999, (p.r - 18) / 18) * this.fog.length)];
+          p.images = BLUR.map(() => g.scene.add.image(0, 0, tex).setFlipX(p.vx < 0));
+          layer.add(p.images);
+        }
+        this.placeFog(p.images, p.x, p.y, p.r * 4, p.r * 1.8, a * 0.9, { x: p.vx / Math.max(1, Math.hypot(p.vx, p.vy)) * 2, y: p.vy / Math.max(1, Math.hypot(p.vx, p.vy)) * 2 });
         continue;
       }
+      if (inside(p.x, p.y)) continue;
       g.fillStyle(accent, a).fillCircle(p.x * S, p.y * S, p.r * S);
       g.fillStyle(color, a * 0.8).fillCircle((p.x + p.r * 0.5) * S, (p.y - p.r * 0.2) * S, p.r * 0.7 * S);
     }
