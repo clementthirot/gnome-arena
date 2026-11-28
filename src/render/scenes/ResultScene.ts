@@ -6,7 +6,10 @@
 //   fin          (4) un rideau nu se ferme puis se rouvre sur la première image de la vidéo : elle boucle.
 // Pas de boutons : rejouer ou changer de seed se fait depuis la régie. En enregistrement, la fin du fondu clôt la vidéo.
 import Phaser from 'phaser';
+import { heroRole, votablePool } from '../../data/arc';
 import type { TeamId } from '../../data/schema';
+import { hashSeed, Rng } from '../../sim/rng';
+import { theme } from '../themes';
 import { closeCurtain, openCurtain } from '../curtain';
 import { FRAME_INSET, FRAME_SCALE, goldFrame, hasGoldFrame } from '../frame';
 import { manifest } from '../manifest';
@@ -63,6 +66,10 @@ function hash01(n: number): number {
   t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35) >>> 0;
   return ((t ^ (t >>> 16)) >>> 0) / 4294967296;
 }
+/** Classement des héros : K.O., puis vivant, puis PV restants. */
+function rankHeroes(a: ResultData['heroes'][number], b: ResultData['heroes'][number]): number {
+  return b.kills - a.kills || Number(b.alive) - Number(a.alive) || b.hp - a.hp;
+}
 type Vote = NonNullable<NonNullable<ArenaParams['episode']>['vote']>;
 
 export class ResultScene extends Phaser.Scene {
@@ -80,18 +87,11 @@ export class ResultScene extends Phaser.Scene {
   }
 
   create(r: ResultData): void {
-    const { width: w, height: h } = this.scale;
     // Match nul : pas de camp perdant pour recevoir l'upgrade, le vote est reporté (pas de carte).
-    const vote = r.winner === 'draw' ? undefined : r.params.episode?.vote;
-    this.add.rectangle(0, 0, w, h, 0x1c1826).setOrigin(0).setDepth(-20);
-    this.pattern = undefined;
-    if (this.textures.exists('ui_pattern')) {
-      // Motif PixelLab répété, pixels x4 comme l'arène, qui défile en diagonale.
-      this.pattern = this.add.tileSprite(0, 0, w, h, 'ui_pattern').setOrigin(0).setTileScale(4).setAlpha(manifest.art.menu.patternAlpha).setDepth(-19);
-    } else {
-      // Bandes de pixels en fond, pour rester dans la DA.
-      for (let y = 0; y < h; y += 36) this.add.rectangle(0, y, w, 32, y % 72 ? 0x241f31 : 0x211c2d).setOrigin(0).setDepth(-19);
-    }
+    // Sans vote préparé (aperçu sans arc, épisode pas encore figé), on en propose un d'office : la fin montre toujours
+    // les cadeaux du pire. Un vrai épisode d'arc garde ses options figées.
+    const vote = r.winner === 'draw' ? undefined : (r.params.episode?.vote ?? this.autoVote(r));
+    this.background(r.winner);
 
     const verdict = this.duel(r, vote, !vote);
     if (vote) {
@@ -115,6 +115,78 @@ export class ResultScene extends Phaser.Scene {
   }
 
   /**
+   * Fond de l'écran de fin aux couleurs du vainqueur, celles de sa jauge dans le combat : ses bandes en diagonale
+   * (staging.balance.stripes) qui défilent, sinon le motif du thème teinté de sa couleur. Match nul : fond neutre.
+   */
+  private background(winner: TeamId | 'draw'): void {
+    const { width: w, height: h } = this.scale;
+    const menu = manifest.art.menu;
+    this.pattern = undefined;
+    if (winner === 'draw') {
+      this.add.rectangle(0, 0, w, h, 0x1c1826).setOrigin(0).setDepth(-20);
+      if (this.textures.exists('ui_pattern')) this.pattern = this.add.tileSprite(0, 0, w, h, 'ui_pattern').setOrigin(0).setTileScale(4).setAlpha(menu.patternAlpha).setDepth(-19);
+      return;
+    }
+    const bar = TEAM_COLORS[winner].bar;
+    const dark = Phaser.Display.Color.IntegerToColor(bar).darken(55).color;
+    this.add.rectangle(0, 0, w, h, dark).setOrigin(0).setDepth(-20);
+    const stripes = manifest.staging.balance.stripes?.[winner];
+    if (stripes) {
+      const key = `result_stripes_${winner}`;
+      if (!this.textures.exists(key)) {
+        const period = 16;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = period;
+        const ctx = canvas.getContext('2d')!;
+        for (let y = 0; y < period; y++)
+          for (let x = 0; x < period; x++) {
+            ctx.fillStyle = (x + y) % period < period / 2 ? stripes[0] : stripes[1];
+            ctx.fillRect(x, y, 1, 1);
+          }
+        this.textures.addCanvas(key, canvas);
+      }
+      this.pattern = this.add.tileSprite(0, 0, w, h, key).setOrigin(0).setTileScale(4).setAlpha(menu.patternAlpha).setDepth(-19);
+      return;
+    }
+    if (this.textures.exists('ui_pattern')) {
+      this.pattern = this.add.tileSprite(0, 0, w, h, 'ui_pattern').setOrigin(0).setTileScale(4).setAlpha(menu.patternAlpha).setTint(bar).setDepth(-19);
+    } else {
+      for (let y = 0; y < h; y += 36) this.add.rectangle(0, y, w, 32, y % 72 ? Phaser.Display.Color.IntegerToColor(bar).darken(45).color : dark).setOrigin(0).setDepth(-19);
+    }
+  }
+
+  /** Vote d'aperçu : le pire du camp perdant et 3 upgrades qu'il n'a pas encore, tirées de façon déterministe. */
+  private autoVote(r: ResultData): Vote | undefined {
+    const data = r.params.data;
+    const worst = this.worstOf(r);
+    const def = worst && (r.params.heroes ?? data.heroes).find((e) => e.name === worst.name);
+    if (!worst || !def) return undefined;
+    const owned = new Set([...(def.upgrades ?? []), ...(r.params.upgrades?.[def.id] ?? [])]);
+    const role = heroRole(data, def.id);
+    const pool = votablePool({ upgrades: theme.upgrades }, data).filter((e) => !owned.has(e.id) && (!e.roles || (role !== undefined && e.roles.includes(role))));
+    if (pool.length < 2) return undefined;
+    const rng = new Rng(hashSeed(`apercu|${r.params.seed}|${def.id}`));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = rng.int(0, i);
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return { recipient: def.name, team: worst.team, portrait: `unit_${def.visual}`, options: pool.slice(0, 3).map((e) => ({ label: e.label, visual: e.visual })) };
+  }
+
+  /** MVP : celui désigné dans l'arène, sinon le meilleur du camp vainqueur. */
+  private mvpOf(r: ResultData) {
+    const winners = r.heroes.filter((e) => r.winner === 'draw' || e.team === r.winner);
+    return winners.find((e) => e.name === r.mvpName) ?? [...winners].sort(rankHeroes)[0];
+  }
+
+  /** Le pire : le moins bon du camp perdant (ni le MVP). */
+  private worstOf(r: ResultData) {
+    const mvp = this.mvpOf(r);
+    const losers = r.heroes.filter((e) => e !== mvp && (r.winner === 'draw' || e.team !== r.winner));
+    return [...losers].sort(rankHeroes).at(-1);
+  }
+
+  /**
    * Deuxième temps : deux cartes côte à côte. À gauche le MVP (meilleur héros du camp vainqueur) qui saute de joie
    * sous les confettis ; à droite le pire (le héros qui recevra le cadeau quand il y a un vote, sinon le moins bon
    * du camp perdant) qui boude sous sa petite pluie.
@@ -130,11 +202,8 @@ export class ResultScene extends Phaser.Scene {
       items.push(label);
     }
     const draw = r.winner === 'draw';
-    const rank = (a: ResultData['heroes'][number], b: ResultData['heroes'][number]) => b.kills - a.kills || Number(b.alive) - Number(a.alive) || b.hp - a.hp;
-    const winners = r.heroes.filter((e) => draw || e.team === r.winner);
-    const mvp = winners.find((e) => e.name === r.mvpName) ?? [...winners].sort(rank)[0];
-    const losers = r.heroes.filter((e) => e !== mvp && (draw || e.team !== r.winner));
-    const worst = (vote && r.heroes.find((e) => e.name === vote.recipient)) ?? [...losers].sort(rank).at(-1);
+    const mvp = this.mvpOf(r);
+    const worst = (vote && r.heroes.find((e) => e.name === vote.recipient)) ?? this.worstOf(r);
     const gap = 16;
     const cardW = (SAFE.centered.w - gap) / 2;
     const top = 370;
