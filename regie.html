@@ -100,12 +100,18 @@
         body.view-regie #right { display: none; }
         body.view-regie #left { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
         nav#viewBar { display: flex; }
+        body.view-arena div#arenaBar { display: flex; }
       }
+      /* Barre de l'arène au téléphone : au-dessus de l'iframe, jamais par-dessus (iOS avale les touchers posés sur une iframe). */
+      #arenaBar { display: none; flex: 0 0 auto; gap: 6px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top)); background: var(--panel); border-bottom: 2px solid #000; }
+      #arenaBar button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 6px 4px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #arenaBar #barRegie { background: var(--accent); color: #000; }
+      #arenaBar #barLoop.on { background: #3f9e4a; }
       #viewBar { display: none; position: fixed; z-index: 20; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); gap: 8px; }
       #viewBar button { min-height: 52px; padding: 12px 16px; font-size: 12px; border-radius: 26px; border-width: 3px; box-shadow: 0 4px 14px #000a; }
       #viewBar #viewToggle { background: var(--accent); color: #000; }
       body.view-regie #viewReplay { display: none; }
-      /* Vue arène au téléphone : rejouer et régie sont dans la barre de lecture de l'arène (elle apparaît au toucher). */
+      /* Vue arène au téléphone : régie, rejouer et seed sont dans la barre du haut (#arenaBar). */
       body.view-arena #viewBar { display: none; }
     </style>
   </head>
@@ -134,6 +140,12 @@
     </div>
     <div id="splitter" title="Glisser pour redimensionner"></div>
     <div id="right">
+      <div id="arenaBar" role="toolbar" aria-label="Arène">
+        <button id="barRegie">⚙ Régie</button>
+        <button id="barReplay" aria-label="Rejouer la seed">↻ Rejouer</button>
+        <button id="barSeed" aria-label="Nouvelle seed au hasard">🎲 Seed</button>
+        <button id="barLoop" aria-label="Relancer à la fin">🔁 Même</button>
+      </div>
       <iframe id="preview" title="Aperçu de l'arène" tabindex="-1"></iframe>
     </div>
     </div>

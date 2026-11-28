@@ -65,6 +65,17 @@ async function main() {
   // Exposé pour le débogage.
   (window as unknown as { game: Phaser.Game }).game = game;
 
+  if (!arena.record) {
+    // Fin de boucle : dans la régie, elle décide (même seed ou seed au hasard) ; seule, l'arène rejoue la même seed.
+    game.events.once('episode-looped', () => {
+      if (window.parent !== window) window.parent.postMessage({ type: 'arena-bar', action: 'ended' }, '*');
+      else {
+        if (!params.has('seed')) params.set('seed', arena.seed);
+        location.replace(`${location.pathname}?${params}`);
+      }
+    });
+  }
+
   if (arena.record) {
     game.events.once(Phaser.Core.Events.READY, () => {
       const name = [params.get('arc'), arena.episode && `ep${String(arena.episode.number).padStart(2, '0')}`, `seed${arena.seed}`].filter(Boolean).join('-');

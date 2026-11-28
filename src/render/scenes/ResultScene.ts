@@ -108,6 +108,8 @@ export class ResultScene extends Phaser.Scene {
     if (r.curtain) openCurtain(this, 250, 450);
     const hold = vote ? RESULT_HOLD_MS : RESULT_HOLD_NO_VOTE_MS;
     this.time.delayedCall(hold - LOOP_MS, () => this.loopToFirstFrame());
+    // Boucle terminée : hors enregistrement, la page relance le combat (main.ts).
+    if (!r.params.record) this.time.delayedCall(hold + 400, () => this.game.events.emit('episode-looped'));
 
     // Marge après la réouverture du rideau : l'enregistreur rend ses dernières images avec un peu de retard,
     // et la vidéo doit finir sur la première image, rideau ouvert.
