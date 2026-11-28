@@ -56,6 +56,8 @@ interface Gust {
   r: number;
   age: number;
   life: number;
+  /** Nappe de brouillard PixelLab (staging.gas.sprites), si le thème en fournit. */
+  image?: Phaser.GameObjects.Image;
 }
 
 const hex = (c: string) => parseInt(c.slice(1), 16);
@@ -75,6 +77,8 @@ export class BlizzardLayer {
   private elapsed = 0;
   /** Givre accumulé hors zone (0 à 1) : le sol blanchit à mesure que la tempête dure. */
   private frost = 0;
+  /** Textures de nappe de brouillard chargées (gas_puff_<i>) ; vide = disques dessinés. */
+  private readonly fog: string[];
 
   /**
    * @param g calque au-dessus des unités (neige, grêle, rafales)
@@ -88,7 +92,9 @@ export class BlizzardLayer {
     private readonly world: FieldRect,
     private readonly config: Staging['gas'],
     private readonly scale: number,
-  ) {}
+  ) {
+    this.fog = config.sprites.map((_, i) => `gas_puff_${i}`).filter((k) => g.scene.textures.exists(k));
+  }
 
   /** Force actuelle de la tempête (0 = calme, ~1,3 = au plus fort). */
   get intensity(): number {
@@ -227,12 +233,22 @@ export class BlizzardLayer {
       p.y += p.vy * dt;
       p.r += 10 * dt;
       if (p.age >= p.life || p.x > f.x + f.width + 40 || p.y > f.y + f.height + 40) {
+        p.image?.destroy();
         this.gusts.splice(i, 1);
         continue;
       }
-      if (inside(p.x, p.y)) continue;
+      if (inside(p.x, p.y)) {
+        p.image?.setVisible(false);
+        continue;
+      }
       const k = p.age / p.life;
       const a = Math.min(1, k * 5) * (1 - k) * 0.3;
+      if (this.fog.length) {
+        // Nappe de brouillard qui file dans le vent, étirée dans le sens de la rafale.
+        p.image ??= g.scene.add.image(0, 0, this.fog[Math.floor(Math.min(0.999, (p.r - 18) / 18) * this.fog.length)]).setDepth(g.depth).setFlipX(p.vx < 0);
+        p.image.setVisible(true).setPosition(p.x * S, p.y * S).setDisplaySize(p.r * 3.2 * S, p.r * 1.8 * S).setAlpha(a * 1.6);
+        continue;
+      }
       g.fillStyle(accent, a).fillCircle(p.x * S, p.y * S, p.r * S);
       g.fillStyle(color, a * 0.8).fillCircle((p.x + p.r * 0.5) * S, (p.y - p.r * 0.2) * S, p.r * 0.7 * S);
     }

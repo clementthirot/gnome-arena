@@ -281,3 +281,21 @@ ré-assembler le reste) :
 
 Les héros de base Bob, Kevin et Gertrude n'ont pas de personnage PixelLab sur le compte : ils gardent la course,
 jouée ralentie au contact.
+
+## Fin de combat : célébrations et brouillard (PixelLab, 28/11/2026)
+
+Trois animations vue de face (`south`), recopiées sur les 8 lignes de la sheet et ajoutées en colonnes à la fin :
+
+| Animation | Génération | Où |
+| --- | --- | --- |
+| `cheer` | template `jumping-1` (bras écartés, saut) | vainqueurs dans l'arène, un sur deux |
+| `toast` | v3, 8 images : « raising a big wooden beer mug high in the air in a joyful victory toast » | vainqueurs dans l'arène (l'autre moitié), carte MVP |
+| `sulk` | v3, 8 images : « kneeling on the ground, angrily pounding the ground with his fist in frustration » | survivants du camp battu, carte « LE PIRE » |
+
+Personnages : gnome et gobelin de base (toutes les sheets gnome_*, goblin_*, hero_grok/snik/morva), lutin et voleur
+(recoloré violet comme ses sheets), les 6 héros Noël. Bob, Kevin et Gertrude (sans personnage PixelLab) gardent le
+sautillement. Le canevas v3 (44 / 92 px) est recadré au centre sur celui de la sheet, avec un décalage horizontal
+de 4 px au plus pour garder la chope dans le cadre. Sans ces animations, l'écran de fin retombe sur les tweens.
+
+Brouillard du blizzard : `staging.gas.sprites` du thème Noël (`fx/fog_1.png`, `fx/fog_2.png`, `create-image-pixen`,
+seeds 6304 et 6302), dessinés à la place des disques des rafales dans `src/render/storm.ts`, hors zone saine seulement.

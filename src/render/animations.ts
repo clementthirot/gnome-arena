@@ -41,7 +41,7 @@ export interface UnitView {
 export type Gait = 'idle' | 'guard' | 'stroll' | 'walk';
 
 /** Animations jouées en boucle ; toutes les autres (coups, réactions, mort) ne jouent qu'une fois. */
-export const LOOPING_ANIMS: readonly string[] = ['idle', 'guard', 'stroll', 'walk'];
+export const LOOPING_ANIMS: readonly string[] = ['idle', 'guard', 'stroll', 'walk', 'cheer', 'toast', 'sulk'];
 
 /** Direction (indice dans DIRECTIONS) la plus proche d'un vecteur écran (y vers le bas). */
 export function directionOf(dx: number, dy: number): number {

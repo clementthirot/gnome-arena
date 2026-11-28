@@ -77,6 +77,12 @@ const SpriteSheetSchema = z.object({
     /** Relevé après une projection. */
     getup: AnimationSchema.optional(),
     death: AnimationSchema.optional(),
+    /** Fin de combat, vue de face : le vainqueur saute les bras levés. */
+    cheer: AnimationSchema.optional(),
+    /** Fin de combat, vue de face : le vainqueur lève sa chope. */
+    toast: AnimationSchema.optional(),
+    /** Fin de combat, vue de face : le perdant à genoux tape le sol. */
+    sulk: AnimationSchema.optional(),
   }),
   bricks: BricksSchema.partial().optional(),
   /** Rapetisse visiblement avec les PV : part de la taille gardée à 0 PV (rendu seulement). */

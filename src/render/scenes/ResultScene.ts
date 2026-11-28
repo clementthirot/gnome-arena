@@ -222,9 +222,11 @@ export class ResultScene extends Phaser.Scene {
       card.add(this.fitWidth(this.add.text(0, -cardH / 2 + 80, best ? cfg.mvp : cfg.worst, textStyle(best ? 56 : 44, best ? '#ffe14a' : '#a8b0c8')).setOrigin(0.5), inner));
       const def = (r.params.heroes ?? r.params.data.heroes).find((e) => e.name === hero.name);
       const tex = def && `unit_${def.visual}`;
-      let portrait: Phaser.GameObjects.Image | undefined;
+      let portrait: Phaser.GameObjects.Sprite | undefined;
+      // Animation de fin de la sheet (vue de face) : chope levée ou bras levés pour le MVP, à genoux pour le pire.
+      const pose = tex && (best ? ['toast', 'cheer'] : ['sulk']).map((a) => `${tex}_${a}_0`).find((k) => this.anims.exists(k));
       if (tex && this.textures.exists(tex)) {
-        portrait = this.add.image(0, -20, tex, 0);
+        portrait = this.add.sprite(0, -20, tex, 0);
         fitIcon(portrait, Math.min(300, inner));
         if (!best) portrait.setTint(0x9aa0b8);
         card.add(portrait);
@@ -238,10 +240,13 @@ export class ResultScene extends Phaser.Scene {
       if (!portrait) return;
       const p = portrait;
       const y0 = p.y;
+      if (pose) this.time.delayedCall(delay + 300, () => p.play(pose));
       if (best) {
-        // Fête : il saute en boucle, un peu plus gros à chaque appui, sous les confettis de son camp.
-        this.tweens.add({ targets: p, y: y0 - 46, duration: 260, yoyo: true, repeat: -1, ease: 'Quad.easeOut', delay: delay + 300 });
-        this.tweens.add({ targets: p, angle: { from: -6, to: 6 }, duration: 260, yoyo: true, repeat: -1, delay: delay + 300 });
+        // Fête : sa sheet fait la célébration, sinon il saute en boucle ; sous les confettis de son camp.
+        if (!pose) {
+          this.tweens.add({ targets: p, y: y0 - 46, duration: 260, yoyo: true, repeat: -1, ease: 'Quad.easeOut', delay: delay + 300 });
+          this.tweens.add({ targets: p, angle: { from: -6, to: 6 }, duration: 260, yoyo: true, repeat: -1, delay: delay + 300 });
+        }
         const colors = [Number.parseInt(TEAM_COLORS[hero.team].main.slice(1), 16), 0xffe14a, 0xffffff];
         for (let k = 0; k < 26; k++) {
           const bx = x + (hash01(k * 7 + 1) - 0.5) * cardW * 0.9;
@@ -252,8 +257,10 @@ export class ResultScene extends Phaser.Scene {
         }
       } else {
         // Défaite : il s'affaisse, penche la tête et soupire, sous un petit nuage qui pleut.
-        this.tweens.add({ targets: p, y: y0 + 18, scaleY: p.scaleY * 0.9, angle: 10, duration: 500, delay: delay + 400, ease: 'Quad.easeOut' });
-        this.tweens.add({ targets: p, angle: { from: 10, to: 4 }, duration: 900, yoyo: true, repeat: -1, delay: delay + 900, ease: 'Sine.easeInOut' });
+        if (!pose) {
+          this.tweens.add({ targets: p, y: y0 + 18, scaleY: p.scaleY * 0.9, angle: 10, duration: 500, delay: delay + 400, ease: 'Quad.easeOut' });
+          this.tweens.add({ targets: p, angle: { from: 10, to: 4 }, duration: 900, yoyo: true, repeat: -1, delay: delay + 900, ease: 'Sine.easeInOut' });
+        }
         const cloudY = top + 190;
         const cloud = this.add.ellipse(x, cloudY, 150, 54, 0x6a6f86).setStrokeStyle(4, 0x000000).setDepth(5).setAlpha(0);
         const cloud2 = this.add.ellipse(x - 30, cloudY - 22, 80, 50, 0x6a6f86).setDepth(5).setAlpha(0);

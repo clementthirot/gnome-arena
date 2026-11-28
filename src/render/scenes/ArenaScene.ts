@@ -1195,6 +1195,7 @@ export class ArenaScene extends Phaser.Scene {
     if (name === 'stroll' && !has('stroll')) name = 'walk';
     if (name === 'walk' && !has('walk')) name = has('stroll') ? 'stroll' : 'idle';
     if (name === 'guard' && !has('guard')) name = 'idle';
+    if (name === 'idle') name = this.endPose(u, has) ?? name;
     const key = animKey(v, name);
     if (!this.anims.exists(key)) return;
     if (gait !== prev) {
@@ -1205,6 +1206,18 @@ export class ArenaScene extends Phaser.Scene {
     const pace = name === 'walk' ? Phaser.Math.Clamp(ratio / 0.85, 0.7, 1.4) : name === 'stroll' ? (gait === 'stroll' ? Phaser.Math.Clamp(ratio / 0.4, 0.6, 1.3) : 0.55) : 1;
     v.sprite.anims.timeScale = pace * this.simRate();
     if (v.sprite.anims.currentAnim?.key !== key || !v.sprite.anims.isPlaying) v.sprite.play(key, true);
+  }
+
+  /**
+   * Fin de combat, à l'arrêt : les vainqueurs fêtent (bras levés ou chope levée, un sur deux),
+   * les survivants du camp battu tapent le sol à genoux. Rien si la sheet n'a pas ces animations.
+   */
+  private endPose(u: Unit, has: (name: string) => boolean): string | undefined {
+    const winner = this.battle.result?.winner;
+    if (!this.ending || !winner || winner === 'draw') return undefined;
+    if (u.team !== winner) return has('sulk') ? 'sulk' : undefined;
+    const pick = u.index % 2 ? ['toast', 'cheer'] : ['cheer', 'toast'];
+    return pick.find(has);
   }
 
   /** Vitesse de la simulation par rapport au temps réel (accéléré, ralenti). */
@@ -1839,7 +1852,7 @@ export class ArenaScene extends Phaser.Scene {
       else if (!busy) {
         // 8 directions : on regarde où l'on va, sinon sa cible, sinon son camp d'en face.
         const t = u.target >= 0 ? units[u.target] : undefined;
-        if (this.ending && !moving) v.dir = this.battle.result?.winner === u.team ? 0 : v.dir;
+        if (this.ending && !moving) v.dir = this.battle.result?.winner === 'draw' ? v.dir : 0;
         else if (moving) v.dir = directionOf(u.vx, u.vy);
         else if (t && t.state !== 'dead') v.dir = directionOf(t.x - u.x, t.y - u.y);
         else v.dir = directionOf(u.facing, 0);
@@ -1850,7 +1863,7 @@ export class ArenaScene extends Phaser.Scene {
       if (v.dir !== undefined) {
         // 8 directions : l'animation fait la marche ; les vainqueurs sautent sur place, sans se déformer.
         v.sprite.setScale(v.baseScale * (2 - v.squash), v.baseScale * v.squash);
-        if (celebrating) v.sprite.y -= Math.round(Math.abs(Math.sin(this.time.now / 160 + i * 0.7)) * 3) * SCALE;
+        if (celebrating && !/_(cheer|toast)_/.test(v.sprite.anims.currentAnim?.key ?? '')) v.sprite.y -= Math.round(Math.abs(Math.sin(this.time.now / 160 + i * 0.7)) * 3) * SCALE;
       } else {
         const hop = moving || celebrating ? Math.abs(Math.sin(this.time.now / (u.state === 'flee' || celebrating ? 50 : 90) + i)) * (celebrating ? 0.2 : 0.08) : 0;
         v.sprite.setScale(v.baseScale * (2 - v.squash) * (1 - hop * 0.5), v.baseScale * v.squash * (1 + hop));
