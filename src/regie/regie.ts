@@ -70,11 +70,13 @@ function previewUrl(t: PreviewTarget): string {
   return `./?${q}`;
 }
 
+/** Compteur ajouté à l'URL : Safari ne recharge pas une iframe dont on remet la même adresse. */
+let previewLoads = 0;
 function preview(t: PreviewTarget): void {
   if (!arc) return;
   previewTarget = t;
   previewLabel.textContent = t.label;
-  frame.src = previewUrl(t);
+  frame.src = `${previewUrl(t)}&r=${++previewLoads}`;
 }
 
 let previewTimer: number | undefined;
@@ -114,20 +116,39 @@ try {
 }
 setView(savedView === 'regie' ? 'regie' : 'arena');
 viewToggle.onclick = () => setView(document.body.classList.contains('view-arena') ? 'regie' : 'arena');
-// Barre de lecture de l'arène (dans l'iframe) : ses boutons Rejouer et Régie agissent ici.
-const phoneLayout = window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-width: 1100px)');
-const sendLayout = () => frame.contentWindow?.postMessage({ type: 'regie-layout', phone: phoneLayout.matches }, '*');
-phoneLayout.addEventListener('change', sendLayout);
+const replay = () => previewTarget && preview(previewTarget);
+// Fin de boucle de l'arène (écran de fin revenu à la première image) : on relance, même seed ou seed au hasard.
+type LoopMode = 'same' | 'random';
+const loopButton = document.getElementById('barLoop')!;
+let loopMode: LoopMode = 'same';
+function setLoopMode(mode: LoopMode): void {
+  loopMode = mode;
+  loopButton.textContent = mode === 'same' ? '🔁 Même' : '🔀 Hasard';
+  loopButton.title = mode === 'same' ? 'En fin de combat : rejouer la même seed' : 'En fin de combat : nouvelle seed au hasard';
+  try {
+    sessionStorage.setItem('regie.loop', mode);
+  } catch {
+    // stockage indisponible
+  }
+}
+try {
+  setLoopMode(sessionStorage.getItem('regie.loop') === 'random' ? 'random' : 'same');
+} catch {
+  setLoopMode('same');
+}
+loopButton.onclick = () => setLoopMode(loopMode === 'same' ? 'random' : 'same');
+// Messages de l'arène (iframe) : sa barre de lecture (rejouer) et la fin de boucle.
 window.addEventListener('message', (e) => {
   if (e.source !== frame.contentWindow || e.data?.type !== 'arena-bar') return;
-  if (e.data.action === 'hello') sendLayout();
-  else if (e.data.action === 'replay' && previewTarget) preview(previewTarget);
-  else if (e.data.action === 'regie') setView('regie');
+  if (e.data.action === 'replay') replay();
+  else if (e.data.action === 'ended') (loopMode === 'same' ? replay() : randomSeed());
 });
-document.getElementById('viewReplay')!.onclick = () => previewTarget && preview(previewTarget);
-document.getElementById('replay')!.onclick = () => previewTarget && preview(previewTarget);
+document.getElementById('viewReplay')!.onclick = replay;
+document.getElementById('replay')!.onclick = replay;
+document.getElementById('barReplay')!.onclick = replay;
+document.getElementById('barRegie')!.onclick = () => setView('regie');
 // Nouvelle seed au hasard pour le prochain épisode (la sélection du scout est abandonnée).
-document.getElementById('randomSeed')!.onclick = () => {
+function randomSeed(): void {
   if (!arc) return;
   const n = arc.episodes.length + 1;
   const seed = String(Math.floor(Math.random() * 1_000_000));
@@ -136,7 +157,9 @@ document.getElementById('randomSeed')!.onclick = () => {
     render();
   }
   preview({ episode: n, seed, draft: readSettings?.(), label: `Épisode ${n} · seed ${seed} · brouillon` });
-};
+}
+document.getElementById('randomSeed')!.onclick = randomSeed;
+document.getElementById('barSeed')!.onclick = randomSeed;
 
 // Séparation régie / arène : glisser, ou boutons 2/3, 3/4, 4/5. Mémorisée dans ce navigateur.
 const root = document.documentElement;

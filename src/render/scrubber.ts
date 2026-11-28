@@ -1,8 +1,8 @@
 // Tête de lecture du visualiseur : barre HTML posée sur le canvas (jamais dans la vidéo enregistrée).
 // Comme un lecteur vidéo : invisible tant qu'on ne touche pas l'arène, elle apparaît au toucher (ou quand
 // la souris bouge) et disparaît après quelques secondes sans interaction ; elle reste affichée en pause.
-// Lecture / pause, vitesse ×1 à ×4, saut à n'importe quel moment du combat, rejouer, et dans la régie au
-// téléphone, le bouton qui bascule vers la régie. La simulation étant déterministe, aller à t revient à
+// Lecture / pause, vitesse ×1 à ×4, saut à n'importe quel moment du combat, rejouer (la régie au téléphone
+// a sa propre barre au-dessus de l'arène : régie, rejouer, seed, boucle). La simulation étant déterministe, aller à t revient à
 // rejouer le combat jusqu'à t en accéléré, sans son (ArenaScene.seek).
 
 /** Ce que la scène de combat expose à la barre. */
@@ -40,7 +40,7 @@ const embedded = (() => {
     return true;
   }
 })();
-const toRegie = (action: 'replay' | 'regie') => window.parent.postMessage({ type: 'arena-bar', action }, '*');
+const toRegie = (action: 'replay') => window.parent.postMessage({ type: 'arena-bar', action }, '*');
 
 function button(text: string, title: string): HTMLButtonElement {
   const b = document.createElement('button');
@@ -129,7 +129,7 @@ function build(): void {
   range.addEventListener('pointerup', stopDrag);
   range.addEventListener('pointercancel', stopDrag);
 
-  // ---- ligne 2 : vitesses, rejouer, régie
+  // ---- ligne 2 : vitesses, rejouer
   const speeds = SPEEDS.map((s) => {
     const b = button(`×${s}`, `Vitesse ×${s}`);
     b.onclick = () => target?.setSpeed(s);
@@ -138,16 +138,6 @@ function build(): void {
   const replay = button('↻', 'Rejouer');
   // Dans la régie : même effet que son bouton Rejouer (recharge l'aperçu). Seule : retour au début du combat.
   replay.onclick = () => (embedded ? toRegie('replay') : target?.seek(0));
-  const regie = button('⚙ Régie', 'Ouvrir la régie');
-  regie.style.background = '#ffb347';
-  regie.style.color = '#000';
-  regie.style.display = 'none';
-  regie.onclick = () => toRegie('regie');
-  // La régie dit si elle est en mise en page téléphone (une vue à la fois) : alors seulement, le bouton sert.
-  window.addEventListener('message', (e) => {
-    if (e.source === window.parent && e.data?.type === 'regie-layout') regie.style.display = e.data.phone ? '' : 'none';
-  });
-  if (embedded) window.parent.postMessage({ type: 'arena-bar', action: 'hello' }, '*');
 
   const group = document.createElement('div');
   group.style.cssText = 'display:flex;gap:6px;width:100%';
@@ -156,7 +146,7 @@ function build(): void {
   speedBox.append(...speeds);
   const actions = document.createElement('div');
   actions.style.cssText = 'display:flex;gap:6px;flex:3 1 0;min-width:0';
-  actions.append(replay, regie);
+  actions.append(replay);
   group.append(speedBox, actions);
   root.append(play, range, label, group);
   document.body.append(root);
