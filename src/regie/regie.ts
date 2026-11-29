@@ -63,7 +63,7 @@ function previewUrl(t: PreviewTarget): string {
   const q = new URLSearchParams({ arc: arc!.id, ep: String(t.episode), seed: t.seed });
   if (t.draft) q.set('draft', JSON.stringify(t.draft));
   if (t.vote) q.set('vote', `${t.vote.recipient}:${t.vote.options.join(',')}`);
-  q.set('intro', '0');
+  // L'intro (face-à-face d'avant-combat) fait partie de la vidéo : l'aperçu la joue aussi.
   // Thème de l'arc (pack), sinon celui de la régie (Noël par défaut, ?theme=base pour le thème de base).
   q.set('theme', arc!.theme ?? themeId ?? BASE_THEME);
   return `./?${q}`;

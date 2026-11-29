@@ -62,8 +62,10 @@ export interface ArenaParams {
     /** Vote de l'épisode précédent (identifiants), à révéler en ouverture ; absent ou null pour l'épisode 1. */
     previousVote?: PreviousVote | null;
   };
-  /** Passe l'intro (aperçus rapides de la régie). */
+  /** Passe l'intro (?intro=0). */
   skipIntro?: boolean;
+  /** Intro au ralenti pour l'inspecter (?intro=slow) : horloge et tweens de la scène à ×0,4 jusqu'au coup d'envoi. */
+  introSlow?: boolean;
   /** Biome de l'arène (sinon celui de battle.json). */
   biome?: string;
   /** Événement final forcé (?finale=blizzard|gifts|invasion) ; sinon tiré au sort depuis la seed. */
@@ -398,7 +400,10 @@ export class ArenaScene extends Phaser.Scene {
       this.show.start();
       sound.startMusic();
     } else if (manifest.staging.intro === 'classic') this.playIntro();
-    else this.playOpening();
+    else {
+      this.time.timeScale = this.tweens.timeScale = this.params.introSlow ? 0.4 : 1;
+      this.playOpening();
+    }
     this.routeCameras();
   }
 
@@ -733,6 +738,7 @@ export class ArenaScene extends Phaser.Scene {
       faceoff: (maxLines, delayMs) => this.startFaceoff(maxLines, delayMs),
       faceoffEnd: () => this.endFaceoff(),
       go: () => {
+        this.time.timeScale = this.tweens.timeScale = 1;
         this.running = true;
         this.show.start(!this.faceoffPlayed);
       },
@@ -1037,7 +1043,8 @@ export class ArenaScene extends Phaser.Scene {
     const paused = this.paused;
     const speed = this.seekTo !== undefined ? this.seekRestore.speed : this.timeScale;
     this.scene.stop('result');
-    this.scene.start('arena', { ...this.params, seek: t, skipIntro: true, speed });
+    // Retour au tout début : l'intro (face-à-face) rejoue ; ailleurs, le combat repart sans elle.
+    this.scene.start('arena', { ...this.params, seek: t > 0 ? t : undefined, skipIntro: t > 0, speed });
     // La pause survit au saut : on peut se placer image par image.
     this.events.once(Phaser.Scenes.Events.CREATE, () => (this.paused = paused));
   }

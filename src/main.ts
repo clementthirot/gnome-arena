@@ -7,7 +7,8 @@
 //   ?speed=2            accélère l'affichage (touches 1, 2, 3, 4, 8 en cours de combat)
 //   (barre du bas)      tête de lecture, au toucher ou à la souris, cachée après 3 s : lecture/pause, vitesse ×1 à ×4, aller à un moment (flèches : ±5 s) ; ?scrub=0 la masque
 //   ?mode=bench         mode accéléré sans rendu (Web Worker) : durée moyenne, victoires, retournements
-//   ?intro=0            passe l'intro (aperçus rapides de la régie)
+//   ?intro=0            passe l'intro (face-à-face, titre, révélation du vote)
+//   ?intro=slow         intro au ralenti (×0,4) pour l'inspecter ; le combat repart à vitesse normale
 //   ?draft=<json>       réglages d'arc en brouillon, pour un épisode pas encore figé (aperçu de la régie)
 //   ?vote=kevin:laser_goggles,magic_sword,grenades   carte de vote en brouillon (aperçu de la régie)
 //   ?prev=kevin:laser_goggles:120,340,95   vote précédent à révéler en ouverture (essais ; voix facultatives)
@@ -134,6 +135,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       speed: record ? 1 : speed,
       record,
       skipIntro: params.get('intro') === '0' && !record,
+      introSlow: params.get('intro') === 'slow' && !record,
       // Vote précédent simulé : le héros porte déjà l'upgrade gagnée.
       upgrades: prev ? mergeUpgrades(manual, { [prev.recipient]: [prev.upgrade] }) : manual,
       biome: params.get('biome') ?? theme.biome,
@@ -170,6 +172,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
     speed: record ? 1 : speed,
     record,
     skipIntro: params.get('intro') === '0' && !record,
+    introSlow: params.get('intro') === 'slow' && !record,
     heroes: episode.setup.heroes,
     biome: params.get('biome') ?? episode.setup.biome,
     finale: finaleParam(params),
