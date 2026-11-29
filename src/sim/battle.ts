@@ -1,11 +1,12 @@
 // Moteur de combat : boucle à pas fixe, sans aucune dépendance au rendu.
 // Même données + même seed = même combat, tick pour tick.
-import type { ArenaEventDef, AttackDef, BiomeDef, EffectDef, EquipmentDef, GameData, HeroDef, TeamId, Tuning, UnitDef } from '../data/schema';
+import type { ArenaEventDef, AttackDef, BiomeDef, EffectDef, EquipmentDef, FinaleId, GameData, HeroDef, TeamId, Tuning, UnitDef } from '../data/schema';
 import type { EffectContext as Ctx } from './effects';
 import { runEffects, type EffectContext, type EffectHost } from './effects';
 import { cos, hypot, nthRoot, sin } from './detmath';
 import { SpatialGrid } from './grid';
 import { Rng, hashSeed } from './rng';
+import type { BattleConfig } from '../data/schema';
 import type { BattleEvent, BattleResult, FieldRect, Projectile, Unit } from './types';
 
 export const TEAMS: readonly TeamId[] = ['gnomes', 'goblins'];
@@ -18,6 +19,8 @@ export interface BattleSetup {
   biome?: string;
   /** Upgrades gagnées en cours d'arc, par identifiant de héros (s'ajoutent à heroes[].upgrades). */
   upgrades?: Readonly<Record<string, readonly string[]>>;
+  /** Force l'événement final (essais, ?finale=) ; par défaut tiré au sort depuis la seed. */
+  finale?: FinaleId;
 }
 
 interface PendingIncident {
@@ -79,6 +82,11 @@ export class Battle implements EffectHost {
   private readonly pendingIncidents: PendingIncident[] = [];
   private readonly extraUpgrades: Readonly<Record<string, readonly string[]>>;
   private zoneAnnounced = false;
+  /** Événement final de ce combat, connu dès le départ (tirage à part : il ne décale pas le reste de la seed). */
+  readonly finale: BattleConfig['ending']['finales'][number];
+  private nextFinaleDropAt = -1;
+  private finaleDrops = 0;
+  private rangedHit = false;
 
   constructor(
     readonly data: GameData,
@@ -95,6 +103,10 @@ export class Battle implements EffectHost {
     this.field = { ...data.battle.arena.field };
     this.zone = { ...this.field };
     this.extraUpgrades = setup.upgrades ?? {};
+    const finales = data.battle.ending.finales;
+    const forced = setup.finale ? finales.find((f) => f.id === setup.finale) : undefined;
+    const pick = new Rng((this.seed ^ 0x6a09e667) >>> 0).weighted(Object.fromEntries(finales.map((f) => [f.id, f.weight])));
+    this.finale = forced ?? finales.find((f) => f.id === pick)!;
     this.spawnArmies(setup.heroes ?? data.heroes.filter((h) => h.active));
     this.sampleStrength();
   }
@@ -288,6 +300,7 @@ export class Battle implements EffectHost {
     for (const u of this.units) this.move(u);
     this.updateProjectiles();
     this.updateIncidents();
+    this.updateFinale();
     this.runDeferred();
     if (this.tick % this.data.battle.tickRate === 0) this.sampleStrength();
     this.checkEnd();
@@ -778,6 +791,8 @@ export class Battle implements EffectHost {
   private applyDamage(t: Unit, damage: number, source: Unit | null, dirX: number, dirY: number, knockback: number, silent = false): void {
     if (t.state === 'dead') return;
     const rules = this.data.battle.rules;
+    // Événement final : les coups des combattants sont décuplés pour trancher vite (pas les dégâts du décor).
+    if (source && !silent) damage *= this.finaleDamageMult(this.rangedHit);
     t.hp -= damage;
     t.kx += (dirX * knockback) / t.mass;
     t.ky += (dirY * knockback) / t.mass;
@@ -951,7 +966,10 @@ export class Battle implements EffectHost {
         const dy = p.toY - p.fromY;
         const l = hypot(dx, dy) || 1;
         const owner = this.units[p.owner];
+        // Flèches et cailloux : décuplés moins fort que les coups au contact pendant l'événement final.
+        this.rangedHit = true;
         this.applyDamage(hit, p.damage, owner, dx / l, dy / l, p.attack?.knockback ?? 0);
+        this.rangedHit = false;
       } else {
         this.events.push({ type: 'miss', x: p.x, y: p.y, source: p.owner });
       }
@@ -1029,7 +1047,7 @@ export class Battle implements EffectHost {
       const cl = hypot(cx, cy) || 1;
       vx += (cx / cl) * u.speed * this.tuning.zonePull;
       vy += (cy / cl) * u.speed * this.tuning.zonePull;
-      const zoneDamage = this.data.battle.ending.zoneDamage * u.maxHp * dt;
+      const zoneDamage = (this.finale.zoneDamage ?? this.data.battle.ending.zoneDamage) * u.maxHp * dt;
       if (zoneDamage > 0) this.applyDamage(u, zoneDamage, null, 0, 0, 0, true);
       if (u.hp <= 0) return;
     }
@@ -1299,6 +1317,12 @@ export class Battle implements EffectHost {
         const u = pick();
         return [u.x, u.y];
       }
+      case 'straggler': {
+        // Pluie de cadeaux : de préférence sur ceux qui traînent hors de la zone, sinon n'importe qui.
+        const out = alive.filter((u) => u.x < z.x || u.x > z.x + z.width || u.y < z.y || u.y > z.y + z.height);
+        const u = out.length && this.rng.chance(0.7) ? out[this.rng.int(0, out.length - 1)] : pick();
+        return [u.x, u.y];
+      }
       case 'hero': {
         const heroes = alive.filter((u) => u.hero);
         const u = heroes.length ? heroes[this.rng.int(0, heroes.length - 1)] : pick();
@@ -1331,6 +1355,42 @@ export class Battle implements EffectHost {
 
   // ---------------------------------------------------------------- fin de combat
 
+  /** L'événement final a-t-il commencé ? */
+  get finaleActive(): boolean {
+    return this.time >= this.data.battle.ending.shrinkStart;
+  }
+
+  /** Multiplicateur des coups : 1 avant l'événement final, puis monte jusqu'à damageMult en damageRamp s. */
+  finaleDamageMult(ranged = false): number {
+    const { shrinkStart, damageRamp } = this.data.battle.ending;
+    const damageMult = ranged ? this.data.battle.ending.rangedMult : this.data.battle.ending.damageMult;
+    if (this.time < shrinkStart || damageMult <= 1) return 1;
+    const k = damageRamp > 0 ? Math.min(1, (this.time - shrinkStart) / damageRamp) : 1;
+    return 1 + (damageMult - 1) * k;
+  }
+
+  /** Pluie de cadeaux, public qui descend des gradins : un incident de l'événement final à intervalle régulier. */
+  private updateFinale(): void {
+    const f = this.finale;
+    if (!this.finaleActive || f.events.length === 0) return;
+    if (this.nextFinaleDropAt < 0) this.nextFinaleDropAt = this.data.battle.ending.shrinkStart;
+    while (this.time >= this.nextFinaleDropAt && (f.drops === 0 || this.finaleDrops < f.drops)) {
+      this.finaleDrops++;
+      this.nextFinaleDropAt += f.interval * this.rng.range(0.7, 1.3);
+      const id = f.events[this.rng.int(0, f.events.length - 1)];
+      const def = this.data.events.find((e) => e.id === id)!;
+      const target = this.incidentPoint(def);
+      if (!target) return;
+      const [x, y] = target;
+      this.pendingIncidents.push({ def, x, y, fromX: x, fromY: y, at: this.time + def.telegraph });
+      const projectile = def.effects.find((e) => e.type === 'projectile');
+      const flight = projectile ? (projectile.duration ?? 0) : 0;
+      if (def.telegraph + flight > 0) {
+        this.events.push({ type: 'telegraph', event: def.id, visual: def.visual, x, y, radius: def.telegraphRadius, duration: def.telegraph + flight });
+      }
+    }
+  }
+
   private updateZone(): void {
     const { shrinkStart, shrinkEnd, minScale } = this.data.battle.ending;
     const k = Math.min(1, Math.max(0, (this.time - shrinkStart) / (shrinkEnd - shrinkStart)));
@@ -1341,6 +1401,7 @@ export class Battle implements EffectHost {
     this.zone = { x: f.x + (f.width - w) / 2, y: f.y + (f.height - h) / 2, width: w, height: h };
     if (k > 0 && !this.zoneAnnounced) {
       this.zoneAnnounced = true;
+      this.events.push({ type: 'finale', finale: this.finale.id });
       this.events.push({ type: 'zone', scale: this.zoneScale });
     }
   }

@@ -351,7 +351,7 @@ export const ArenaEventSchema = z.object({
   /** Incident désactivé : il ne compte pas dans le tirage (les seeds existantes restent identiques). */
   enabled: z.boolean().default(true),
   /** Où l'incident tombe. */
-  target: z.enum(['random_point', 'densest', 'random_unit', 'hero']),
+  target: z.enum(['random_point', 'densest', 'random_unit', 'hero', 'straggler']),
   /** Avertissement visible avant l'impact (s) : ombre au sol, zone qui clignote. */
   telegraph: z.number().min(0).default(0),
   telegraphRadius: z.number().min(0).default(10),
@@ -707,8 +707,34 @@ export const BattleConfigSchema = z.object({
     zoneDamage: z.number().min(0),
     /** Au-delà, victoire aux PV restants. */
     hardCap: positive,
+    /**
+     * Événement final, tiré au sort (déterministe par seed) et lancé à shrinkStart, quand la zone commence
+     * à se resserrer : blizzard, pluie de cadeaux explosifs ou invasion du public. Les incidents listés (events.json,
+     * en général enabled: false pour rester hors du tirage normal) tombent toutes les `interval` s.
+     */
+    finales: z
+      .array(
+        z.object({
+          id: z.enum(['blizzard', 'gifts', 'invasion']),
+          weight: positive,
+          /** Dégâts hors zone (fraction des PV max par seconde) ; par défaut ending.zoneDamage. 0 : la zone rapproche seulement les combattants. */
+          zoneDamage: z.number().min(0).optional(),
+          interval: positive.default(1),
+          /** Nombre maximal d'incidents (0 : sans limite). */
+          drops: z.number().int().min(0).default(0),
+          events: z.array(id).default([]),
+        }),
+      )
+      .min(1)
+      .default([{ id: 'blizzard', weight: 1, interval: 1, drops: 0, events: [] }]),
+    /** Pendant l'événement final, les coups des unités font `damageMult` fois plus mal (atteint en `damageRamp` s). */
+    damageMult: z.number().min(1).default(1),
+    damageRamp: z.number().min(0).default(0),
+    /** Même chose pour les tirs (flèches, projectiles d'attaque), qui sinon raflent tout à distance. */
+    rangedMult: z.number().min(1).default(1),
   }),
 });
+export type FinaleId = BattleConfig['ending']['finales'][number]['id'];
 export type BattleConfig = z.infer<typeof BattleConfigSchema>;
 
 export const GameDataSchema = z
@@ -765,6 +791,9 @@ export const GameDataSchema = z
     const { ending, rules } = data.battle;
     if (!(ending.shrinkStart < ending.shrinkEnd && ending.shrinkEnd <= ending.hardCap))
       issue(['battle', 'ending'], 'attendu : shrinkStart < shrinkEnd <= hardCap');
+    for (const f of ending.finales)
+      for (const e of f.events)
+        if (!data.events.some((x) => x.id === e)) issue(['battle', 'ending', 'finales'], `incident inconnu : ${e}`);
     const t = rules.tuning;
     for (const [name, r] of [['damageSpread', t.damageSpread], ['effectSpread', t.effectSpread], ['cooldownJitter', t.cooldownJitter], ['specialStartCooldown', t.specialStartCooldown], ['rushDuration', t.rushDuration], ['charge.cooldownJitter', t.charge.cooldownJitter], ['events.intervalJitter', data.battle.events.intervalJitter]] as const) {
       if (r[0] > r[1] || r[0] < 0) issue(['battle', 'rules', 'tuning', name], 'attendu : [min, max] positifs avec min <= max');

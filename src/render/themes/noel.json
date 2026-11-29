@@ -3352,6 +3352,46 @@
         "color": "#6a2a9a",
         "accent": "#ffd23a"
       },
+      "gift": {
+        "kind": "ball",
+        "color": "#d83b3b",
+        "accent": "#ffd23a",
+        "size": 7,
+        "sprite": {
+          "url": "sprites/themes/noel/fx/gift_bomb_red.png",
+          "size": 16,
+          "anchor": "fly",
+          "spin": 0.4
+        }
+      },
+      "gift_green": {
+        "kind": "ball",
+        "color": "#3a9a4a",
+        "accent": "#d83b3b",
+        "size": 7,
+        "sprite": {
+          "url": "sprites/themes/noel/fx/gift_bomb_green.png",
+          "size": 16,
+          "anchor": "fly",
+          "spin": 0.4
+        }
+      },
+      "gift_purple": {
+        "kind": "ball",
+        "color": "#7a4ac8",
+        "accent": "#ffd23a",
+        "size": 7,
+        "sprite": {
+          "url": "sprites/themes/noel/fx/gift_bomb_purple.png",
+          "size": 16,
+          "anchor": "fly",
+          "spin": 0.4
+        }
+      },
+      "gift_blast": {
+        "color": "#d83b3b",
+        "accent": "#ffd23a"
+      },
       "poof_gingerbread": {
         "sprite": {
           "url": "sprites/themes/noel/fx/poof.png",
@@ -3492,7 +3532,7 @@
           "sprites/themes/noel/fx/fog_1.png",
           "sprites/themes/noel/fx/fog_2.png"
         ],
-        "banner": "BLIZZARD !",
+        "banner": "UNE TEMPÊTE SE LÈVE...",
         "style": "blizzard",
         "freeze": {
           "after": 4,

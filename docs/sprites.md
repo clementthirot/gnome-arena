@@ -404,3 +404,19 @@ Triple T : pas de coup de poing ni de lancer, son `attack` est un coup de batte 
 in a wide horizontal arc… », 6 images + la pose de départ, `hit: 3`), joué aussi pour son coup spécial `home_run`.
 Mimic : la mort du template donnait un mannequin humain ; remplacée par une bascule v3 (« tips over onto its side, the lid
 slams shut… ») prise de profil ouest (miroir pour les directions est, vue nord pour le nord). ~190 générations en tout.
+
+## Événements de fin de combat : cadeaux explosifs (PixelLab, 29/11/2026)
+
+La fin du combat est tirée au sort (déterministe par seed) entre trois événements, voir `battle.ending.finales` :
+blizzard (« UNE TEMPÊTE SE LÈVE... »), pluie de cadeaux explosifs (« QUELQUE CHOSE TOMBE DU CIEL... ») et
+invasion du public (« LE PUBLIC EN A MARRE, BAGARRE GÉNÉRALE ! »). L'invasion reprend les supporters déjà animés
+(`fan_gnome`, `fan_goblin`, 8 directions, marche/garde/coup) : aucune nouvelle planche.
+
+| Fichier (sous `sprites/themes/noel/`) | Clé | Taille / seed | Prompt |
+| --- | --- | --- | --- |
+| fx/gift_bomb_red.png | `effects.gift` | `create-image-pixen` 32, vue `side`, seed 6801 | explosive Christmas gift box, red wrapping paper with gold ribbon bow, a lit sparkling fuse sticking out of the top, cartoon bomb present |
+| fx/gift_bomb_green.png | `effects.gift_green` | idem, seed 6802 | idem, green wrapping paper with red ribbon bow |
+| fx/gift_bomb_purple.png | `effects.gift_purple` | idem, seed 6803 | idem, purple wrapping paper with white polka dots and gold ribbon |
+
+Rendu : image `anchor: "fly"` (16 px, tourne lentement) qui tombe du ciel sur son ombre ; l'explosion reprend
+`sprites/fx/explosion.png` aux couleurs du cadeau. Thème de base : boules de couleur, sans image.

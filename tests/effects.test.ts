@@ -74,7 +74,7 @@ describe('équipements', () => {
 
 describe("incidents d'arène", () => {
   it('des incidents surviennent, annoncés puis déclenchés', () => {
-    const events = collect(new Battle(data, { seed: 6 }));
+    const events = [1, 2, 3].flatMap((seed) => collect(new Battle(data, { seed })));
     const telegraphs = events.filter((e) => e.type === 'telegraph').length;
     const incidents = events.filter((e) => e.type === 'incident');
     expect(incidents.length).toBeGreaterThan(1);
@@ -85,21 +85,22 @@ describe("incidents d'arène", () => {
     let early = 0;
     let late = 0;
     let lateSeconds = 0;
+    const start = data.battle.ending.shrinkStart;
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       const b = new Battle(data, { seed });
       while (!b.result) {
         b.step();
         for (const e of b.events) {
           if (e.type !== 'incident') continue;
-          if (b.time < 45) early++;
+          if (b.time < start) early++;
           else late++;
         }
       }
-      lateSeconds += Math.max(0, b.time - 45);
+      lateSeconds += Math.max(0, b.time - start);
     }
-    // Fréquence par seconde : avant 45 s (incidents possibles dès 12 s) contre après.
+    // Fréquence par seconde : avant l'événement final (incidents possibles dès firstAt) contre après.
     const firstAt = data.battle.events.firstAt;
-    expect(late / lateSeconds).toBeGreaterThan((early / (10 * (45 - firstAt))) * 1.2);
+    expect(late / lateSeconds).toBeGreaterThan((early / (10 * (start - firstAt))) * 1.2);
   });
 
   it('sans incidents configurés, aucun ne survient', () => {

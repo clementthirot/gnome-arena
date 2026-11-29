@@ -136,6 +136,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       // Vote précédent simulé : le héros porte déjà l'upgrade gagnée.
       upgrades: prev ? mergeUpgrades(manual, { [prev.recipient]: [prev.upgrade] }) : manual,
       biome: params.get('biome') ?? theme.biome,
+      finale: finaleParam(params),
       episode: prev ? { number: Number(params.get('ep')) || 2, previousVote: prev } : undefined,
     };
   }
@@ -169,6 +170,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
     skipIntro: params.get('intro') === '0' && !record,
     heroes: episode.setup.heroes,
     biome: params.get('biome') ?? episode.setup.biome,
+    finale: finaleParam(params),
     upgrades: manual ? mergeUpgrades(episode.setup.upgrades, manual) : episode.setup.upgrades,
     episode: {
       number,
@@ -192,10 +194,16 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
 }
 
 /** Un épisode figé doit se rejouer à l'identique ; sinon, un JSON a changé depuis sa planification. */
+/** ?finale=blizzard|gifts|invasion : force l'événement final (essais) ; sinon il est tiré au sort depuis la seed. */
+function finaleParam(params: URLSearchParams): 'blizzard' | 'gifts' | 'invasion' | undefined {
+  const f = params.get('finale');
+  return f === 'blizzard' || f === 'gifts' || f === 'invasion' ? f : undefined;
+}
+
 function warnIfEpisodeDiverged(arena: ArenaParams): void {
   const expected = arena.episode?.expected;
   if (!expected) return;
-  const result = new Battle(arena.data, { seed: arena.seed, heroes: arena.heroes, upgrades: arena.upgrades, biome: arena.biome }).runToEnd();
+  const result = new Battle(arena.data, { seed: arena.seed, heroes: arena.heroes, upgrades: arena.upgrades, biome: arena.biome, finale: arena.finale }).runToEnd();
   if (result.winner === expected.winner && Math.abs(result.duration - expected.duration) < 0.2) return;
   const message = `⚠ L'épisode ne se rejoue plus comme prévu (${expected.winner} en ${expected.duration} s attendu, ${result.winner} en ${result.duration.toFixed(1)} s obtenu) : une donnée a changé depuis sa planification.`;
   console.warn(message);

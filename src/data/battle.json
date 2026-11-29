@@ -191,10 +191,18 @@
     "pointMargin": 0.1
   },
   "ending": {
-    "shrinkStart": 23,
-    "shrinkEnd": 39,
+    "shrinkStart": 31,
+    "shrinkEnd": 40,
     "minScale": 0.25,
     "zoneDamage": 0.2,
-    "hardCap": 48
+    "hardCap": 48,
+    "damageMult": 10,
+    "damageRamp": 2,
+    "rangedMult": 1,
+    "finales": [
+      { "id": "blizzard", "weight": 1 },
+      { "id": "gifts", "weight": 1, "zoneDamage": 0.1, "interval": 0.4, "events": ["finale_gift", "finale_gift_green", "finale_gift_purple"] },
+      { "id": "invasion", "weight": 1, "zoneDamage": 0.1, "interval": 0.8, "drops": 3, "events": ["finale_fans"] }
+    ]
   }
 }

@@ -3566,6 +3566,35 @@
       "accent": "#ffe14a",
       "size": 14
     },
+    "gift": {
+      "kind": "ball",
+      "color": "#d83b3b",
+      "accent": "#ffd23a",
+      "size": 7
+    },
+    "gift_green": {
+      "kind": "ball",
+      "color": "#3a9a4a",
+      "accent": "#d83b3b",
+      "size": 7
+    },
+    "gift_purple": {
+      "kind": "ball",
+      "color": "#7a4ac8",
+      "accent": "#ffd23a",
+      "size": 7
+    },
+    "gift_blast": {
+      "kind": "ring",
+      "color": "#ff5a3a",
+      "accent": "#ffe14a",
+      "size": 3,
+      "duration": 0.5,
+      "sprite": {
+        "url": "sprites/fx/explosion.png",
+        "size": 30
+      }
+    },
     "meteor_blast": {
       "kind": "ring",
       "color": "#ff8a2a",

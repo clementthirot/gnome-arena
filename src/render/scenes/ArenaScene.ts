@@ -2,7 +2,7 @@
 // Elle ne modifie jamais les règles : elle lit Battle et réagit à ses événements.
 import Phaser from 'phaser';
 import type { PreviousVote } from '../../data/arc';
-import type { GameData, HeroDef, TeamId } from '../../data/schema';
+import type { FinaleId, GameData, HeroDef, TeamId } from '../../data/schema';
 import { Battle, opposingTeam, TEAMS } from '../../sim/battle';
 import { hashSeed } from '../../sim/rng';
 import type { BattleEvent, FieldRect, Unit } from '../../sim/types';
@@ -13,6 +13,7 @@ import { Director } from '../director';
 import { FxLayer } from '../fx';
 import { GasLayer } from '../gas';
 import { BlizzardLayer } from '../storm';
+import { InvasionRing } from '../invasion';
 import { Juice } from '../juice';
 import { sound } from '../audio';
 import { runningGagCanvas, Show } from '../show';
@@ -64,6 +65,8 @@ export interface ArenaParams {
   skipIntro?: boolean;
   /** Biome de l'arène (sinon celui de battle.json). */
   biome?: string;
+  /** Événement final forcé (?finale=blizzard|gifts|invasion) ; sinon tiré au sort depuis la seed. */
+  finale?: FinaleId;
   /** Enregistrement : pas d'interaction, la fin de l'écran de vote clôt la vidéo. */
   record?: boolean;
   /** Tête de lecture : démarre le combat directement à ce moment (s), rattrapé en accéléré et sans son. */
@@ -197,6 +200,8 @@ export class ArenaScene extends Phaser.Scene {
   private zoneGfx!: Phaser.GameObjects.Graphics;
   /** Instant de la victoire (ms, horloge de la scène) : la limite de zone s'efface. */
   private zoneFadeAt?: number;
+  /** Invasion du public (événement final) : spectateurs qui encerclent la zone. */
+  private invasion?: InvasionRing;
   private hud!: { left: Phaser.GameObjects.Text; right: Phaser.GameObjects.Text; clock: Phaser.GameObjects.Text };
   private accumulator = 0;
   private running = false;
@@ -296,7 +301,7 @@ export class ArenaScene extends Phaser.Scene {
 
   create(): void {
     const { data, seed } = this.params;
-    this.battle = new Battle(data, { seed, upgrades: this.params.upgrades, heroes: this.params.heroes, biome: this.params.biome });
+    this.battle = new Battle(data, { seed, upgrades: this.params.upgrades, heroes: this.params.heroes, biome: this.params.biome, finale: this.params.finale });
     seedRender(hashSeed(`${seed}:rendu`));
     seedTick(0);
     const { width, height } = data.battle.arena;
@@ -832,7 +837,9 @@ export class ArenaScene extends Phaser.Scene {
     this.drawZone();
     this.dimStorm();
     this.placeIce();
-    this.gas.update(this.running && !this.paused ? (Math.min(delta, 100) / 1000) * this.timeScale * this.slowmo : 0, this.battle.zone);
+    const frameDt = this.running && !this.paused ? (Math.min(delta, 100) / 1000) * this.timeScale * this.slowmo : 0;
+    this.gas.update(frameDt, this.stormy ? this.battle.zone : this.battle.field);
+    this.invasion?.update(frameDt, this.battle.zone, !!this.battle.result);
     this.drawEffects(delta / 1000);
     this.animateCrowd(this.time.now / 1000);
     this.updateHud();
@@ -886,10 +893,10 @@ export class ArenaScene extends Phaser.Scene {
   /** Durée du combat (s), épilogue compris : rejoué une fois sans rendu (la simulation est déterministe). */
   private replayDuration(): number {
     const p = this.params;
-    const key = JSON.stringify([p.seed, p.upgrades, p.heroes?.map((h) => h.id), p.biome]);
+    const key = JSON.stringify([p.seed, p.upgrades, p.heroes?.map((h) => h.id), p.biome, p.finale]);
     let d = durations.get(key) ?? p.episode?.expected?.duration;
     if (d === undefined) {
-      const dry = new Battle(p.data, { seed: p.seed, upgrades: p.upgrades, heroes: p.heroes, biome: p.biome });
+      const dry = new Battle(p.data, { seed: p.seed, upgrades: p.upgrades, heroes: p.heroes, biome: p.biome, finale: p.finale });
       while (!dry.result && dry.time < 600) dry.step();
       d = dry.result?.duration ?? dry.time;
     }
@@ -1155,9 +1162,19 @@ export class ArenaScene extends Phaser.Scene {
           }
           break;
         }
-        case 'zone':
-          this.banner(manifest.staging.gas.banner, manifest.staging.gas.accent);
+        case 'finale': {
+          // L'événement final s'annonce : tempête, pluie de cadeaux ou public qui descend dans l'arène.
+          const fin = manifest.staging.finale;
+          if (e.finale === 'blizzard') this.banner(manifest.staging.gas.banner, manifest.staging.gas.accent, 2200);
+          else if (e.finale === 'gifts') this.banner(fin.gifts.banner, fin.gifts.color, 2200);
+          else {
+            this.banner(fin.invasion.banner, fin.invasion.color, 2400);
+            this.startInvasion();
+          }
+          this.cheer('gnomes', 0.6);
+          this.cheer('goblins', 0.6);
           break;
+        }
         case 'special': {
           const u = units[e.unit];
           const eq = u.abilities.find((x) => x.id === e.ability);
@@ -1618,7 +1635,9 @@ export class ArenaScene extends Phaser.Scene {
   /** Confettis de la victoire, fond d'ambiance, barre de force : avancés au rythme de la simulation. */
   private tickVisuals(dt: number): void {
     this.ambience(dt);
-    this.gas.emit(dt, this.battle.zoneScale, this.battle.zone, !!this.battle.result);
+    // Seul le blizzard (ou le gaz du thème de base) remplit le dehors de la zone ; cadeaux et invasion ont leur propre mise en scène.
+    if (this.stormy) this.gas.emit(dt, this.battle.zoneScale, this.battle.zone, !!this.battle.result);
+    else this.gas.emit(dt, 1, this.battle.field, !!this.battle.result);
     if (this.gas instanceof BlizzardLayer) this.freezeCorpses(dt, this.gas);
     if (this.battle.time < this.confettiUntil) {
       const f = this.battle.field;
@@ -1707,7 +1726,7 @@ export class ArenaScene extends Phaser.Scene {
 
   /** Part de tempête au point (x, y) : 0 dans la zone, 1 à 6 px dehors, multipliée par la force du blizzard. */
   private stormFade(x: number, y: number): number {
-    if (!(this.gas instanceof BlizzardLayer) || this.battle.zoneScale >= 1) return 0;
+    if (!(this.gas instanceof BlizzardLayer) || !this.stormy || this.battle.zoneScale >= 1) return 0;
     const z = this.battle.zone;
     const d = Math.max(z.x - x, x - z.x - z.width, z.y - y, y - z.y - z.height);
     return Phaser.Math.Clamp(d / 6, 0, 1) * Math.min(1, this.gas.intensity * 1.5);
@@ -2052,6 +2071,31 @@ export class ArenaScene extends Phaser.Scene {
     for (let k = 1; k < 4; k++) hud.bar.fillRect(bx + Math.round((bw * k) / 4) - 1, by, 2, bh);
   }
 
+  /** Le blizzard (ou le gaz du thème de base) est l'événement final de ce combat. */
+  private get stormy(): boolean {
+    return this.battle.finale.id === 'blizzard';
+  }
+
+  /** Couleurs de la limite de zone et opacité du voile extérieur, selon l'événement final. */
+  private finaleLook(): { color: string; accent: string; veil: number } {
+    const gas = manifest.staging.gas;
+    if (this.stormy) return { color: gas.color, accent: gas.accent, veil: gas.style === 'blizzard' ? 0.12 : 0.2 };
+    const fin = this.battle.finale.id === 'gifts' ? manifest.staging.finale.gifts : manifest.staging.finale.invasion;
+    return { color: fin.color, accent: fin.accent, veil: 0.1 };
+  }
+
+  /** Invasion : les supporters des deux camps sautent des gradins et viennent encercler la zone. */
+  private startInvasion(): void {
+    if (this.invasion) return;
+    const size = (key: string) => {
+      const entry = manifest.assets[key];
+      return entry && entry.type === 'spritesheet' ? entry.size : 14;
+    };
+    this.invasion = new InvasionRing(this, this.battle.field, SCALE, { unit_fan_gnome: size('fan_gnome'), unit_fan_goblin: size('fan_goblin') });
+    this.invasion.start(manifest.staging.finale.invasion.ring);
+    this.routeCameras();
+  }
+
   private drawZone(): void {
     const g = this.zoneGfx;
     g.clear();
@@ -2063,7 +2107,9 @@ export class ArenaScene extends Phaser.Scene {
     const f = this.battle.field;
     const z = this.battle.zone;
     // Hors zone : voile vert du gaz, sous les bouffées (le blizzard dessine son propre voile, par-dessus les unités).
-    g.fillStyle(parseInt(manifest.staging.gas.color.slice(1), 16), manifest.staging.gas.style === 'blizzard' ? 0.12 : 0.2);
+    // Cadeaux et invasion : voile léger aux couleurs de l'événement, la limite reste lisible.
+    const look = this.finaleLook();
+    g.fillStyle(parseInt(look.color.slice(1), 16), look.veil);
     g.fillRect(f.x * SCALE, f.y * SCALE, f.width * SCALE, (z.y - f.y) * SCALE);
     g.fillRect(f.x * SCALE, (z.y + z.height) * SCALE, f.width * SCALE, (f.y + f.height - z.y - z.height) * SCALE);
     g.fillRect(f.x * SCALE, z.y * SCALE, (z.x - f.x) * SCALE, z.height * SCALE);
@@ -2071,7 +2117,7 @@ export class ArenaScene extends Phaser.Scene {
     // Bordure en tirets animés.
     const dash = 6;
     const offset = Math.floor(this.time.now / 80) % (dash * 2);
-    g.fillStyle(parseInt(manifest.staging.gas.accent.slice(1), 16), 1);
+    g.fillStyle(parseInt(look.accent.slice(1), 16), 1);
     const edge = (x0: number, y0: number, len: number, horizontal: boolean) => {
       for (let s = -offset; s < len; s += dash * 2) {
         const a = Math.max(0, s);

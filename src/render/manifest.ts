@@ -337,6 +337,30 @@ const StagingSchema = z.object({
       })
       .default({}),
   }),
+  /**
+   * Événements finaux autres que le blizzard (celui-ci reprend `gas`, son carton compris) : carton,
+   * couleurs de la limite de zone et, pour l'invasion, nombre de spectateurs qui encerclent la zone.
+   */
+  finale: z
+    .object({
+      gifts: z
+        .object({
+          banner: z.string().default('QUELQUE CHOSE TOMBE DU CIEL...'),
+          color: color.default('#ffd23a'),
+          accent: color.default('#ff5a3a'),
+        })
+        .default({}),
+      invasion: z
+        .object({
+          banner: z.string().default('LE PUBLIC EN A MARRE, BAGARRE GÉNÉRALE !'),
+          color: color.default('#ff8a3a'),
+          accent: color.default('#ffe14a'),
+          /** Spectateurs qui descendent des gradins et encerclent la zone (rendu seulement). */
+          ring: z.number().int().min(0).default(28),
+        })
+        .default({}),
+    })
+    .default({}),
   /** Morts plus trash : gouttes et flaque sous les corps, qui sèche et vire au brun. */
   gore: z.object({
     enabled: z.boolean().default(true),

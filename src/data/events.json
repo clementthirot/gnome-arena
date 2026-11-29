@@ -289,5 +289,139 @@
         "visual": "giant_chicken"
       }
     ]
+  },
+  {
+    "id": "finale_gift",
+    "label": "Cadeau piégé !",
+    "weight": 1,
+    "enabled": false,
+    "target": "straggler",
+    "telegraph": 0.25,
+    "telegraphRadius": 14,
+    "visual": "gift",
+    "effects": [
+      {
+        "type": "projectile",
+        "speed": 100,
+        "duration": 0.9,
+        "arc": 220,
+        "fromSky": true,
+        "visual": "gift",
+        "effects": [
+          {
+            "type": "damage",
+            "amount": 12,
+            "radius": 14,
+            "edge": 0.4,
+            "friendlyFire": true,
+            "visual": "gift_blast"
+          },
+          {
+            "type": "launch",
+            "force": 170,
+            "lift": 130,
+            "radius": 18,
+            "edge": 0.3,
+            "friendlyFire": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "finale_gift_green",
+    "label": "Cadeau piégé !",
+    "weight": 1,
+    "enabled": false,
+    "target": "straggler",
+    "telegraph": 0.25,
+    "telegraphRadius": 14,
+    "visual": "gift_green",
+    "effects": [
+      {
+        "type": "projectile",
+        "speed": 100,
+        "duration": 0.9,
+        "arc": 220,
+        "fromSky": true,
+        "visual": "gift_green",
+        "effects": [
+          {
+            "type": "damage",
+            "amount": 12,
+            "radius": 14,
+            "edge": 0.4,
+            "friendlyFire": true,
+            "visual": "gift_blast"
+          },
+          {
+            "type": "launch",
+            "force": 170,
+            "lift": 130,
+            "radius": 18,
+            "edge": 0.3,
+            "friendlyFire": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "finale_gift_purple",
+    "label": "Cadeau piégé !",
+    "weight": 1,
+    "enabled": false,
+    "target": "straggler",
+    "telegraph": 0.25,
+    "telegraphRadius": 14,
+    "visual": "gift_purple",
+    "effects": [
+      {
+        "type": "projectile",
+        "speed": 100,
+        "duration": 0.9,
+        "arc": 220,
+        "fromSky": true,
+        "visual": "gift_purple",
+        "effects": [
+          {
+            "type": "damage",
+            "amount": 12,
+            "radius": 14,
+            "edge": 0.4,
+            "friendlyFire": true,
+            "visual": "gift_blast"
+          },
+          {
+            "type": "launch",
+            "force": 170,
+            "lift": 130,
+            "radius": 18,
+            "edge": 0.3,
+            "friendlyFire": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "finale_fans",
+    "label": "Bagarre générale !",
+    "weight": 1,
+    "enabled": false,
+    "target": "random_point",
+    "telegraph": 0,
+    "visual": "fans",
+    "effects": [
+      {
+        "type": "spawn",
+        "units": {
+          "gnomes": "gnome_fan",
+          "goblins": "goblin_fan"
+        },
+        "count": 2,
+        "team": "both"
+      }
+    ]
   }
 ]
