@@ -318,7 +318,12 @@ export class ArenaScene extends Phaser.Scene {
     const groundKey = `art_ground_${this.battle.biome.id}`;
     const groundTile = this.textures.exists(groundKey) ? (this.textures.get(groundKey).getSourceImage() as HTMLImageElement) : undefined;
     const standsTile = this.textures.exists('art_stands') ? (this.textures.get('art_stands').getSourceImage() as HTMLImageElement) : undefined;
-    if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawArenaBackground(width, height, field, this.battle.biome, groundTile, standsTile, { steps: manifest.art.steps, wallStripes: manifest.art.wallStripes }));
+    if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawArenaBackground(width, height, field, this.battle.biome, groundTile, standsTile, {
+          steps: manifest.art.steps,
+          wallStripes: manifest.art.wallStripes,
+          // Gradins mi-sales (côté vilains, en haut) quand le sol est partagé.
+          dirtyStands: manifest.art.slush ? { splitY: Math.round(field.y + field.height / 2) } : undefined,
+        }));
     this.add.image(0, 0, bgKey).setOrigin(0).setScale(SCALE).setDepth(-1000);
     this.createSlush(field, groundTile);
     this.createCrowd();

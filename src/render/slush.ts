@@ -8,6 +8,8 @@
 import type { FieldRect, Unit } from '../sim/types';
 
 const CELL = 2;
+/** Assombrissement du liseré de la neige sale. */
+const EDGE = 0.62;
 
 export interface SlushConfig {
   /** Côté qui salit (en haut au départ). */
@@ -175,21 +177,34 @@ export class SlushMap {
     if (this.minX > this.maxX) return false;
     const w = this.canvas.width;
     const h = this.canvas.height;
-    const px0 = this.minX * CELL;
-    const py0 = this.minY * CELL;
-    const px1 = Math.min(w, (this.maxX + 1) * CELL);
-    const py1 = Math.min(h, (this.maxY + 1) * CELL);
+    // Une marge d'un pixel : le liseré dépend des voisins.
+    const px0 = Math.max(0, this.minX * CELL - 1);
+    const py0 = Math.max(0, this.minY * CELL - 1);
+    const px1 = Math.min(w, (this.maxX + 1) * CELL + 1);
+    const py1 = Math.min(h, (this.maxY + 1) * CELL + 1);
     const out = this.out.data;
+    const isDirty = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= w || y >= h) return true;
+      return this.dirt[Math.floor(y / CELL) * this.cols + Math.floor(x / CELL)] > this.threshold[y * w + x];
+    };
     for (let y = py0; y < py1; y++) {
-      const row = Math.floor(y / CELL) * this.cols;
       for (let x = px0; x < px1; x++) {
         const p = y * w + x;
-        const src = this.dirt[row + Math.floor(x / CELL)] > this.threshold[p] ? this.dirty : this.clean;
         const o = p * 4;
-        out[o] = src[o];
-        out[o + 1] = src[o + 1];
-        out[o + 2] = src[o + 2];
-        out[o + 3] = src[o + 3];
+        if (!isDirty(x, y)) {
+          out[o] = this.clean[o];
+          out[o + 1] = this.clean[o + 1];
+          out[o + 2] = this.clean[o + 2];
+          out[o + 3] = this.clean[o + 3];
+          continue;
+        }
+        // Liseré de gadoue plus sombre au bord de la neige sale : la frontière et les traces ressortent sur le blanc.
+        const edge = !isDirty(x - 1, y) || !isDirty(x + 1, y) || !isDirty(x, y - 1) || !isDirty(x, y + 1);
+        const k = edge ? EDGE : 1;
+        out[o] = this.dirty[o] * k;
+        out[o + 1] = this.dirty[o + 1] * k;
+        out[o + 2] = this.dirty[o + 2] * k;
+        out[o + 3] = this.dirty[o + 3];
       }
     }
     this.ctx.putImageData(this.out, 0, 0, px0, py0, px1 - px0, py1 - py0);

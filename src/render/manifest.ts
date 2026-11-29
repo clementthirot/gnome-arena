@@ -488,8 +488,8 @@ export const ManifestSchema = z.object({
           dirtyTeam: z.enum(['gnomes', 'goblins']).default('goblins'),
           tilt: z.tuple([z.number(), z.number()]).default([18, -14]),
           wobble: z.number().min(0).default(9),
-          rate: z.number().min(0).default(0.05),
-          radius: z.number().min(1).default(5),
+          rate: z.number().min(0).default(0.08),
+          radius: z.number().min(1).default(6),
           /** Rond central (px monde de rayon), tracé par-dessus ; 0 = aucun. */
           circle: z.number().min(0).default(22),
         })
