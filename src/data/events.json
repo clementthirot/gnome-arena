@@ -296,33 +296,40 @@
     "weight": 1,
     "enabled": false,
     "target": "straggler",
-    "telegraph": 0.25,
-    "telegraphRadius": 14,
+    "telegraph": 0,
+    "telegraphRadius": 18,
     "visual": "gift",
     "effects": [
       {
         "type": "projectile",
         "speed": 100,
-        "duration": 0.9,
-        "arc": 220,
+        "duration": 1.1,
+        "arc": 260,
         "fromSky": true,
         "visual": "gift",
         "effects": [
           {
-            "type": "damage",
-            "amount": 12,
-            "radius": 14,
-            "edge": 0.4,
-            "friendlyFire": true,
-            "visual": "gift_blast"
-          },
-          {
-            "type": "launch",
-            "force": 170,
-            "lift": 130,
-            "radius": 18,
-            "edge": 0.3,
-            "friendlyFire": true
+            "type": "fuse",
+            "delay": 2.2,
+            "visual": "gift",
+            "effects": [
+              {
+                "type": "damage",
+                "amount": 16,
+                "radius": 18,
+                "edge": 0.4,
+                "friendlyFire": true,
+                "visual": "gift_blast"
+              },
+              {
+                "type": "launch",
+                "force": 200,
+                "lift": 150,
+                "radius": 22,
+                "edge": 0.3,
+                "friendlyFire": true
+              }
+            ]
           }
         ]
       }
@@ -334,33 +341,40 @@
     "weight": 1,
     "enabled": false,
     "target": "straggler",
-    "telegraph": 0.25,
-    "telegraphRadius": 14,
+    "telegraph": 0,
+    "telegraphRadius": 18,
     "visual": "gift_green",
     "effects": [
       {
         "type": "projectile",
         "speed": 100,
-        "duration": 0.9,
-        "arc": 220,
+        "duration": 1.1,
+        "arc": 260,
         "fromSky": true,
         "visual": "gift_green",
         "effects": [
           {
-            "type": "damage",
-            "amount": 12,
-            "radius": 14,
-            "edge": 0.4,
-            "friendlyFire": true,
-            "visual": "gift_blast"
-          },
-          {
-            "type": "launch",
-            "force": 170,
-            "lift": 130,
-            "radius": 18,
-            "edge": 0.3,
-            "friendlyFire": true
+            "type": "fuse",
+            "delay": 2.2,
+            "visual": "gift_green",
+            "effects": [
+              {
+                "type": "damage",
+                "amount": 16,
+                "radius": 18,
+                "edge": 0.4,
+                "friendlyFire": true,
+                "visual": "gift_blast"
+              },
+              {
+                "type": "launch",
+                "force": 200,
+                "lift": 150,
+                "radius": 22,
+                "edge": 0.3,
+                "friendlyFire": true
+              }
+            ]
           }
         ]
       }
@@ -372,41 +386,48 @@
     "weight": 1,
     "enabled": false,
     "target": "straggler",
-    "telegraph": 0.25,
-    "telegraphRadius": 14,
+    "telegraph": 0,
+    "telegraphRadius": 18,
     "visual": "gift_purple",
     "effects": [
       {
         "type": "projectile",
         "speed": 100,
-        "duration": 0.9,
-        "arc": 220,
+        "duration": 1.1,
+        "arc": 260,
         "fromSky": true,
         "visual": "gift_purple",
         "effects": [
           {
-            "type": "damage",
-            "amount": 12,
-            "radius": 14,
-            "edge": 0.4,
-            "friendlyFire": true,
-            "visual": "gift_blast"
-          },
-          {
-            "type": "launch",
-            "force": 170,
-            "lift": 130,
-            "radius": 18,
-            "edge": 0.3,
-            "friendlyFire": true
+            "type": "fuse",
+            "delay": 2.2,
+            "visual": "gift_purple",
+            "effects": [
+              {
+                "type": "damage",
+                "amount": 16,
+                "radius": 18,
+                "edge": 0.4,
+                "friendlyFire": true,
+                "visual": "gift_blast"
+              },
+              {
+                "type": "launch",
+                "force": 200,
+                "lift": 150,
+                "radius": 22,
+                "edge": 0.3,
+                "friendlyFire": true
+              }
+            ]
           }
         ]
       }
     ]
   },
   {
-    "id": "finale_fans",
-    "label": "Bagarre générale !",
+    "id": "finale_fans_losing",
+    "label": "Les supporters du camp mené foncent !",
     "weight": 1,
     "enabled": false,
     "target": "random_point",
@@ -419,8 +440,8 @@
           "gnomes": "gnome_fan",
           "goblins": "goblin_fan"
         },
-        "count": 2,
-        "team": "both"
+        "count": 6,
+        "team": "losing"
       }
     ]
   }

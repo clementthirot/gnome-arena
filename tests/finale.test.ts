@@ -46,7 +46,7 @@ describe('événement final', () => {
     expect(b.finaleDamageMult()).toBeCloseTo(data.battle.ending.damageMult);
   });
 
-  it('pluie de cadeaux : des cadeaux tombent ; invasion : les supporters des deux camps descendent', () => {
+  it('pluie de cadeaux : des cadeaux tombent et explosent au sol après la mèche ; invasion : les supporters plongent sans zone', () => {
     const gifts = new Battle(data, { seed: 5, finale: 'gifts' });
     let drops = 0;
     while (!gifts.result) {
@@ -55,12 +55,26 @@ describe('événement final', () => {
     }
     expect(drops).toBeGreaterThan(5);
 
+    // Une mèche : le cadeau posé explose `delay` s plus tard, à l'endroit où il est tombé.
+    const g = new Battle(data, { seed: 5, finale: 'gifts' });
+    let fuse: { x: number; y: number; at: number; duration: number } | undefined;
+    let blast: { x: number; y: number; at: number } | undefined;
+    while (!g.result && !blast) {
+      g.step();
+      for (const e of g.events) {
+        if (e.type === 'fuse' && !fuse) fuse = { x: e.x, y: e.y, at: g.time, duration: e.duration };
+        if (e.type === 'effect' && e.visual === 'gift_blast' && fuse && !blast) blast = { x: e.x, y: e.y, at: g.time };
+      }
+    }
+    expect(fuse).toBeDefined();
+    expect(blast!.at - fuse!.at).toBeCloseTo(fuse!.duration, 1);
+    expect([blast!.x, blast!.y]).toEqual([fuse!.x, fuse!.y]);
+
     const inv = new Battle(data, { seed: 5, finale: 'invasion' });
     const before = inv.units.length;
     while (inv.time < start + 3 && !inv.result) inv.step();
-    const fans = inv.units.slice(before).filter((u) => u.defId.endsWith('_fan'));
-    expect(fans.some((u) => u.team === 'gnomes')).toBe(true);
-    expect(fans.some((u) => u.team === 'goblins')).toBe(true);
+    expect(inv.zoneScale).toBe(1);
+    expect(inv.units.slice(before).filter((u) => u.defId.endsWith('_fan')).length).toBeGreaterThan(5);
   });
 
   it('chaque événement finit le combat dans la fenêtre visée, sans favoriser un camp', () => {

@@ -11,6 +11,7 @@
 //   ?draft=<json>       réglages d'arc en brouillon, pour un épisode pas encore figé (aperçu de la régie)
 //   ?vote=kevin:laser_goggles,magic_sword,grenades   carte de vote en brouillon (aperçu de la régie)
 //   ?prev=kevin:laser_goggles:120,340,95   vote précédent à révéler en ouverture (essais ; voix facultatives)
+//   ?finale=gifts       fin de combat : blizzard (défaut à l'accueil), gifts (cadeaux explosifs), invasion (le public), hasard (tirage par seed, défaut dans un arc)
 //   ?theme=noel         thème visuel (src/render/themes/noel.json) : mêmes règles, autres assets ; Noël par défaut, ?theme=base pour le thème de base
 import '@fontsource/press-start-2p';
 import Phaser from 'phaser';
@@ -136,7 +137,8 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       // Vote précédent simulé : le héros porte déjà l'upgrade gagnée.
       upgrades: prev ? mergeUpgrades(manual, { [prev.recipient]: [prev.upgrade] }) : manual,
       biome: params.get('biome') ?? theme.biome,
-      finale: finaleParam(params),
+      // À l'ouverture de l'appli, la fin est le blizzard ; ?finale=hasard pour le tirage au sort.
+      finale: finaleParam(params, 'blizzard'),
       episode: prev ? { number: Number(params.get('ep')) || 2, previousVote: prev } : undefined,
     };
   }
@@ -194,10 +196,14 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
 }
 
 /** Un épisode figé doit se rejouer à l'identique ; sinon, un JSON a changé depuis sa planification. */
-/** ?finale=blizzard|gifts|invasion : force l'événement final (essais) ; sinon il est tiré au sort depuis la seed. */
-function finaleParam(params: URLSearchParams): 'blizzard' | 'gifts' | 'invasion' | undefined {
+/**
+ * ?finale=blizzard|gifts|invasion force l'événement final ; ?finale=hasard le tire au sort depuis la seed.
+ * Sans paramètre : `fallback` (blizzard sur la page d'accueil, tirage au sort dans un épisode d'arc).
+ */
+function finaleParam(params: URLSearchParams, fallback?: 'blizzard'): 'blizzard' | 'gifts' | 'invasion' | undefined {
   const f = params.get('finale');
-  return f === 'blizzard' || f === 'gifts' || f === 'invasion' ? f : undefined;
+  if (f === 'blizzard' || f === 'gifts' || f === 'invasion') return f;
+  return f === 'hasard' ? undefined : fallback;
 }
 
 function warnIfEpisodeDiverged(arena: ArenaParams): void {

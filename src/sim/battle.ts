@@ -461,6 +461,12 @@ export class Battle implements EffectHost {
     const dt = this.dt;
     const rules = this.data.battle.rules;
     const p = u.personality;
+    // Bagarre générale (invasion du public) : plus personne ne fuit ni ne tire de loin, tout le monde fonce.
+    if (this.finale.brawl && this.finaleActive) {
+      if (u.state === 'flee') u.state = 'choose';
+      u.rushTimer = Math.max(u.rushTimer, 0.5);
+      return false;
+    }
     // Fuite : on court loin de l'ennemi le plus proche jusqu'à reprendre ses esprits.
     if (u.state === 'flee') {
       u.stateTimer -= dt;
@@ -1383,8 +1389,10 @@ export class Battle implements EffectHost {
       if (!target) return;
       const [x, y] = target;
       this.pendingIncidents.push({ def, x, y, fromX: x, fromY: y, at: this.time + def.telegraph });
+      // L'ombre reste jusqu'à l'explosion : vol depuis le ciel, puis mèche au sol.
       const projectile = def.effects.find((e) => e.type === 'projectile');
-      const flight = projectile ? (projectile.duration ?? 0) : 0;
+      const fuse = projectile?.effects.find((e) => e.type === 'fuse');
+      const flight = (projectile ? (projectile.duration ?? 0) : 0) + (fuse ? fuse.delay : 0);
       if (def.telegraph + flight > 0) {
         this.events.push({ type: 'telegraph', event: def.id, visual: def.visual, x, y, radius: def.telegraphRadius, duration: def.telegraph + flight });
       }
@@ -1394,7 +1402,7 @@ export class Battle implements EffectHost {
   private updateZone(): void {
     const { shrinkStart, shrinkEnd, minScale } = this.data.battle.ending;
     const k = Math.min(1, Math.max(0, (this.time - shrinkStart) / (shrinkEnd - shrinkStart)));
-    this.zoneScale = 1 - (1 - minScale) * k;
+    this.zoneScale = this.finale.shrink ? 1 - (1 - minScale) * k : 1;
     const f = this.field;
     const w = f.width * this.zoneScale;
     const h = f.height * this.zoneScale;
@@ -1402,7 +1410,7 @@ export class Battle implements EffectHost {
     if (k > 0 && !this.zoneAnnounced) {
       this.zoneAnnounced = true;
       this.events.push({ type: 'finale', finale: this.finale.id });
-      this.events.push({ type: 'zone', scale: this.zoneScale });
+      if (this.finale.shrink) this.events.push({ type: 'zone', scale: this.zoneScale });
     }
   }
 

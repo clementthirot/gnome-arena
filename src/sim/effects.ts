@@ -239,6 +239,13 @@ function runEffect(host: EffectHost, effect: EffectDef, base: EffectContext): vo
     case 'projectile':
       host.spawnEffectProjectile(effect, ctx);
       return;
+    case 'fuse': {
+      // L'objet tombé reste au sol, mèche allumée, puis explose là où il est (les cibles ont pu s'écarter).
+      host.emit({ type: 'fuse', visual: effect.visual, x: ctx.x, y: ctx.y, duration: effect.delay });
+      const at = { ...ctx, target: undefined };
+      host.defer(effect.delay, () => runEffects(host, effect.effects, at));
+      return;
+    }
   }
 }
 

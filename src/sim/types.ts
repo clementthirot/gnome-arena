@@ -121,6 +121,8 @@ export type BattleEvent =
   | { type: 'rush'; unit: number }
   | { type: 'death'; unit: number; killer: number }
   | { type: 'zone'; scale: number }
+  /** Objet posé au sol, mèche allumée, qui explosera dans `duration` s (cadeau explosif). */
+  | { type: 'fuse'; visual: string; x: number; y: number; duration: number }
   /** Début de l'événement final (blizzard, pluie de cadeaux, invasion du public). */
   | { type: 'finale'; finale: 'blizzard' | 'gifts' | 'invasion' }
   | { type: 'special'; unit: number; ability: string; misfire: boolean }

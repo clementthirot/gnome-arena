@@ -13,7 +13,6 @@ import { Director } from '../director';
 import { FxLayer } from '../fx';
 import { GasLayer } from '../gas';
 import { BlizzardLayer } from '../storm';
-import { InvasionRing } from '../invasion';
 import { Juice } from '../juice';
 import { sound } from '../audio';
 import { runningGagCanvas, Show } from '../show';
@@ -201,8 +200,8 @@ export class ArenaScene extends Phaser.Scene {
   private zoneGfx!: Phaser.GameObjects.Graphics;
   /** Instant de la victoire (ms, horloge de la scène) : la limite de zone s'efface. */
   private zoneFadeAt?: number;
-  /** Invasion du public (événement final) : spectateurs qui encerclent la zone. */
-  private invasion?: InvasionRing;
+  /** Invasion du public (événement final) : les gradins se sont déjà vidés. */
+  private invaded = false;
   private hud!: { left: Phaser.GameObjects.Text; right: Phaser.GameObjects.Text; clock: Phaser.GameObjects.Text };
   private accumulator = 0;
   private running = false;
@@ -845,7 +844,6 @@ export class ArenaScene extends Phaser.Scene {
     this.placeIce();
     const frameDt = this.running && !this.paused ? (Math.min(delta, 100) / 1000) * this.timeScale * this.slowmo : 0;
     this.gas.update(frameDt, this.stormy ? this.battle.zone : this.battle.field);
-    this.invasion?.update(frameDt, this.battle.zone, !!this.battle.result);
     this.drawEffects(delta / 1000);
     this.animateCrowd(this.time.now / 1000);
     this.updateHud();
@@ -1229,6 +1227,9 @@ export class ArenaScene extends Phaser.Scene {
           // Le rayon finit dans le muret : les spectateurs juste derrière trinquent.
           if (e.width) this.hitStands(e.toX, e.toY, 16);
           if (e.width) this.cameras.main.shake(120, 0.004);
+          break;
+        case 'fuse':
+          this.fxLayer.fuse(e.visual, e.x, e.y, e.duration);
           break;
         case 'telegraph':
           this.fxLayer.telegraph(e.visual, e.x, e.y, e.radius, e.duration);
@@ -2106,15 +2107,45 @@ export class ArenaScene extends Phaser.Scene {
     return { color: fin.color, accent: fin.accent, veil: 0.1 };
   }
 
-  /** Invasion : les supporters des deux camps sautent des gradins et viennent encercler la zone. */
+  /**
+   * Invasion : tous les supporters des gradins plongent dans l'arène (sauts en cloche vers le terrain, rendu seulement) ;
+   * dans la simulation, ce sont les supporters du camp mené qui débarquent et se battent.
+   */
   private startInvasion(): void {
-    if (this.invasion) return;
-    const size = (key: string) => {
-      const entry = manifest.assets[key];
-      return entry && entry.type === 'spritesheet' ? entry.size : 14;
-    };
-    this.invasion = new InvasionRing(this, this.battle.field, SCALE, { unit_fan_gnome: size('fan_gnome'), unit_fan_goblin: size('fan_goblin') });
-    this.invasion.start(manifest.staging.finale.invasion.ring);
+    if (this.invaded) return;
+    this.invaded = true;
+    const f = this.battle.field;
+    const mid = f.y + f.height / 2;
+    for (const s of this.spectators) {
+      if (!s.sprite.visible || s === this.gagSpectator) continue;
+      const sx = s.sprite.x / SCALE;
+      const sy = s.baseY / SCALE;
+      const top = sy < mid;
+      // Une copie saute, l'original quitte les gradins : le balancement de la foule ne la rattrape pas.
+      const jumper = this.add.image(s.sprite.x, s.sprite.y, s.sprite.texture.key, s.sprite.frame.name)
+        .setOrigin(s.sprite.originX, s.sprite.originY).setScale(s.sprite.scaleX, s.sprite.scaleY).setFlipX(s.sprite.flipX).setDepth(9400);
+      if (s.tint !== undefined) jumper.setTint(s.tint);
+      this.tweens.killTweensOf(s.sprite);
+      s.sprite.setVisible(false);
+      const tx = Phaser.Math.Clamp(sx + (rand() - 0.5) * 30, f.x + 6, f.x + f.width - 6);
+      const ty = top ? f.y + 8 + rand() * 30 : f.y + f.height - 8 - rand() * 30;
+      const delay = rand() * 900;
+      const dur = 420 + rand() * 260;
+      const x0 = jumper.x;
+      const y0 = jumper.y;
+      // Saut en cloche : la ligne droite vers la place visée, moins une bosse.
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        delay,
+        duration: dur,
+        onUpdate: (tw) => {
+          const k = tw.getValue() ?? 0;
+          jumper.setPosition(x0 + (tx * SCALE - x0) * k, y0 + (ty * SCALE - y0) * k - Math.sin(k * Math.PI) * 18 * SCALE);
+        },
+      });
+      this.tweens.add({ targets: jumper, alpha: 0, delay: delay + dur, duration: 350, onComplete: () => jumper.destroy() });
+    }
     this.routeCameras();
   }
 

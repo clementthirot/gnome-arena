@@ -177,6 +177,8 @@ const EffectVisualSchema = z.object({
       anchor: z.enum(['center', 'bottom', 'roll', 'fly']).default('center'),
       /** fly : tours par seconde en vol (0 : ne tourne pas). */
       spin: z.number().min(0).default(0),
+      /** fly : l'objet se pose à l'arrivée sans éclater (cadeau explosif qui attend au sol, mèche allumée). */
+      land: z.boolean().default(false),
     })
     .optional(),
 });
@@ -381,8 +383,6 @@ const StagingSchema = z.object({
           banner: z.string().default('LE PUBLIC EN A MARRE, BAGARRE GÉNÉRALE !'),
           color: color.default('#ff8a3a'),
           accent: color.default('#ffe14a'),
-          /** Spectateurs qui descendent des gradins et encerclent la zone (rendu seulement). */
-          ring: z.number().int().min(0).default(28),
         })
         .default({}),
     })

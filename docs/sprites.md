@@ -422,8 +422,11 @@ invasion du public (« LE PUBLIC EN A MARRE, BAGARRE GÉNÉRALE ! »). L'invasio
 | fx/gift_bomb_green.png | `effects.gift_green` | idem, seed 6802 | idem, green wrapping paper with red ribbon bow |
 | fx/gift_bomb_purple.png | `effects.gift_purple` | idem, seed 6803 | idem, purple wrapping paper with white polka dots and gold ribbon |
 
-Rendu : image `anchor: "fly"` (16 px, tourne lentement) qui tombe du ciel sur son ombre ; l'explosion reprend
-`sprites/fx/explosion.png` aux couleurs du cadeau. Thème de base : boules de couleur, sans image.
+Rendu : image `anchor: "fly"` (16 px, tourne lentement, `land: true`) qui tombe du ciel comme le météore, se pose
+sans éclater, tremble et crépite pendant la mèche (effet `fuse`, 2,2 s) puis explose (`sprites/fx/explosion.png` aux
+couleurs du cadeau). Thème de base : boules de couleur, sans image.
+Invasion (retour de Clément du 29/11) : plus de zone qui se resserre, tous les spectateurs des gradins sautent dans
+l'arène (rendu) ; dans la simulation, 2 vagues de 6 supporters du camp mené, et plus personne ne fuit ni ne tire de loin.
 
 ## Bordure du rideau de transition d'après le croquis de Clément (PixelLab, 29/11/2026)
 

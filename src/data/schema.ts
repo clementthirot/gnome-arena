@@ -249,7 +249,17 @@ export type EffectDef =
   | z.infer<typeof SpawnEffect>
   | z.infer<typeof StunEffect>
   | z.infer<typeof TransformEffect>
-  | ProjectileEffectDef;
+  | ProjectileEffectDef
+  | FuseEffectDef;
+
+/** Mèche : l'objet reste posé au sol `delay` secondes, puis ses effets se déclenchent (cadeau explosif). */
+export interface FuseEffectDef {
+  type: 'fuse';
+  delay: number;
+  /** Image de l'objet posé (effets visuels du manifeste). */
+  visual: string;
+  effects: EffectDef[];
+}
 
 export interface ProjectileEffectDef {
   type: 'projectile';
@@ -285,6 +295,12 @@ export const EffectSchema: z.ZodType<EffectDef, z.ZodTypeDef, unknown> = z.lazy(
       visual: visualKey,
       duration: positive.optional(),
       fromSky: z.boolean().default(false),
+      effects: z.array(EffectSchema).min(1),
+    }),
+    z.object({
+      type: z.literal('fuse'),
+      delay: positive,
+      visual: visualKey,
       effects: z.array(EffectSchema).min(1),
     }),
   ]),
@@ -717,6 +733,10 @@ export const BattleConfigSchema = z.object({
         z.object({
           id: z.enum(['blizzard', 'gifts', 'invasion']),
           weight: positive,
+          /** La zone se resserre (blizzard, cadeaux) ; false : le terrain reste entier (invasion du public). */
+          shrink: z.boolean().default(true),
+          /** Bagarre générale : plus de fuite ni de tir à distance, tout le monde fonce dans la mêlée. */
+          brawl: z.boolean().default(false),
           /** Dégâts hors zone (fraction des PV max par seconde) ; par défaut ending.zoneDamage. 0 : la zone rapproche seulement les combattants. */
           zoneDamage: z.number().min(0).optional(),
           interval: positive.default(1),
@@ -726,7 +746,7 @@ export const BattleConfigSchema = z.object({
         }),
       )
       .min(1)
-      .default([{ id: 'blizzard', weight: 1, interval: 1, drops: 0, events: [] }]),
+      .default([{ id: 'blizzard', weight: 1, shrink: true, brawl: false, interval: 1, drops: 0, events: [] }]),
     /** Pendant l'événement final, les coups des unités font `damageMult` fois plus mal (atteint en `damageRamp` s). */
     damageMult: z.number().min(1).default(1),
     damageRamp: z.number().min(0).default(0),

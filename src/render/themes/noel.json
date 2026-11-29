@@ -3361,7 +3361,8 @@
           "url": "sprites/themes/noel/fx/gift_bomb_red.png",
           "size": 16,
           "anchor": "fly",
-          "spin": 0.4
+          "spin": 0.4,
+          "land": true
         }
       },
       "gift_green": {
@@ -3373,7 +3374,8 @@
           "url": "sprites/themes/noel/fx/gift_bomb_green.png",
           "size": 16,
           "anchor": "fly",
-          "spin": 0.4
+          "spin": 0.4,
+          "land": true
         }
       },
       "gift_purple": {
@@ -3385,7 +3387,8 @@
           "url": "sprites/themes/noel/fx/gift_bomb_purple.png",
           "size": 16,
           "anchor": "fly",
-          "spin": 0.4
+          "spin": 0.4,
+          "land": true
         }
       },
       "gift_blast": {

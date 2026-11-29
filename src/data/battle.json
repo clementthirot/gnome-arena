@@ -202,7 +202,7 @@
     "finales": [
       { "id": "blizzard", "weight": 1 },
       { "id": "gifts", "weight": 1, "zoneDamage": 0.1, "interval": 0.4, "events": ["finale_gift", "finale_gift_green", "finale_gift_purple"] },
-      { "id": "invasion", "weight": 1, "zoneDamage": 0.1, "interval": 0.8, "drops": 3, "events": ["finale_fans"] }
+      { "id": "invasion", "weight": 1, "shrink": false, "brawl": true, "interval": 0.5, "drops": 2, "events": ["finale_fans_losing"] }
     ]
   }
 }

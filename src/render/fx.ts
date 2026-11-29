@@ -37,8 +37,19 @@ interface Flying {
   seen: boolean;
 }
 
+/** Objet posé au sol, mèche allumée (cadeau explosif) : tremble de plus en plus fort jusqu'à l'explosion. */
+interface Fuse {
+  img: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  age: number;
+  life: number;
+  accent: number;
+}
+
 export class FxLayer {
   private lasting: Lasting[] = [];
+  private fuses: Fuse[] = [];
   private flying = new Map<number, Flying>();
   /**
    * Temps (s de combat) entre le départ du tir et le lâcher de l'objet, selon le tireur : l'animation de lancer
@@ -108,6 +119,45 @@ export class FxLayer {
     this.lasting.push({ visual: v, x: segments[0].fromX, y: segments[0].fromY, radius: 0, width, charge: segments, age: 0, life: duration, seed: rand() * 1000 });
   }
 
+  /** Objet posé qui explosera dans `duration` s : l'image du projectile reste au sol, mèche qui crépite. */
+  fuse(key: string, x: number, y: number, duration: number): void {
+    const scene = this.g.scene;
+    const tex = `fx_img_${key}`;
+    const v = effectVisual(key);
+    const S = this.scale;
+    const img = scene.textures.exists(tex)
+      ? scene.add.image(x * S, y * S, tex).setOrigin(0.5, 0.85)
+      : scene.add.image(x * S, y * S, '__WHITE').setTint(hex(v.color));
+    const size = v.sprite?.size ?? v.size;
+    img.setScale((size * S) / Math.max(img.width, img.height)).setDepth(y * 0.01);
+    this.fuses.push({ img, x, y, age: 0, life: duration, accent: hex(v.accent ?? '#ffe14a') });
+  }
+
+  private drawFuses(dt: number): void {
+    const S = this.scale;
+    for (let i = this.fuses.length - 1; i >= 0; i--) {
+      const f = this.fuses[i];
+      f.age += dt;
+      if (f.age >= f.life) {
+        f.img.destroy();
+        this.fuses.splice(i, 1);
+        continue;
+      }
+      const k = f.age / f.life;
+      // Tremble de plus en plus vite, clignote en rouge sur la fin.
+      const shake = Math.sin(f.age * (20 + 50 * k)) * (0.6 + 1.6 * k);
+      f.img.setPosition((f.x + shake * 0.5) * S, f.y * S).setRotation(shake * 0.06);
+      if (k > 0.6 && Math.floor(f.age * (6 + 16 * k)) % 2 === 0) f.img.setTint(0xff6a6a);
+      else f.img.clearTint();
+      // Étincelles de la mèche, au sommet de l'objet.
+      if (dt > 0 && noise() < 0.7) {
+        const top = f.y - f.img.displayHeight / S * 0.85;
+        this.particles.push({ x: f.x + (noise() - 0.5) * 2, y: top, vx: (noise() - 0.5) * 30, vy: -20 - noise() * 30, life: 0.3, maxLife: 0.3, color: noise() < 0.5 ? f.accent : 0xffffff, size: 1 });
+      }
+      this.ground.fillStyle(0x000000, 0.25).fillEllipse(f.x * S, f.y * S, f.img.displayWidth * 0.8, f.img.displayWidth * 0.35);
+    }
+  }
+
   /** Avertissement avant un incident : ombre qui grossit et contour qui clignote. */
   telegraph(key: string, x: number, y: number, radius: number, duration: number): void {
     this.lasting.push({ visual: effectVisual(key), x, y, radius, age: 0, life: duration, telegraph: true, seed: 0 });
@@ -127,6 +177,7 @@ export class FxLayer {
     const g = this.g;
     const ground = this.ground;
     ground.clear();
+    this.drawFuses(dt);
 
     for (let i = this.lasting.length - 1; i >= 0; i--) {
       const e = this.lasting[i];
@@ -205,7 +256,7 @@ export class FxLayer {
     // Objet arrivé : il éclate (éclats de verre, poussière de charbon) là où il touche.
     for (const [id, f] of this.flying) {
       if (f.seen) continue;
-      if (f.k > 0.7) this.burst(f.x, f.y, f.visual, 7, 45);
+      if (f.k > 0.7 && !f.visual.sprite?.land) this.burst(f.x, f.y, f.visual, 7, 45);
       f.img.destroy();
       this.flying.delete(id);
     }
@@ -242,8 +293,8 @@ export class FxLayer {
     const k = Math.min(1, (p.age - lead) / Math.max(0.01, p.flightTime - lead));
     const x = p.fromX + (p.toX - p.fromX) * k;
     const y = p.fromY + (p.toY - p.fromY) * k;
-    // Lâché à hauteur de main, puis la cloche.
-    const lift = Math.sin(k * Math.PI) * p.arc + 5 * (1 - k);
+    // Tombé du ciel : part de haut et accélère (comme le météore) ; sinon lâché à hauteur de main, puis la cloche.
+    const lift = p.fall ? p.arc * (1 - k * k) : Math.sin(k * Math.PI) * p.arc + 5 * (1 - k);
     f.x = x;
     f.y = y;
     f.k = k;
