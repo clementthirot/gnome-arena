@@ -9,7 +9,9 @@ import type { FieldRect, Unit } from '../sim/types';
 
 const CELL = 1;
 /** Assombrissement du liseré de la neige sale. */
-const EDGE = 0.8;
+const EDGE = 0.94;
+/** Teinte des bandes sombres de la tonte. */
+const STRIPE = 0.94;
 
 export interface SlushConfig {
   /** Côté qui salit (en haut au départ). */
@@ -20,6 +22,8 @@ export interface SlushConfig {
   wobble: number;
   /** Saleté déposée (ou retirée) par px parcouru, au centre de l'empreinte. */
   rate: number;
+  /** Nombre de bandes de tonte sur la longueur du terrain (0 = aucune). */
+  stripes: number;
   /** Rayon de l'empreinte, en multiple du rayon de collision (hitbox) de l'unité. */
   radius: number;
 }
@@ -105,8 +109,8 @@ export class SlushMap {
     this.threshold = new Float32Array(w * h);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        // Seuil presque constant : bords nets et ronds, à peine ondulés.
-        this.threshold[y * w + x] = 0.42 + valueNoise(x, y, 6, 17) * 0.16;
+        // Seuil bruité à deux échelles : bords ondulés, traces irrégulières sans moucheture.
+        this.threshold[y * w + x] = 0.3 + valueNoise(x, y, 5, 17) * 0.3 + valueNoise(x, y, 2, 23) * 0.1;
       }
     }
     this.compose();
@@ -121,7 +125,20 @@ export class SlushMap {
       this.ctx.fillStyle = pattern;
       this.ctx.fillRect(0, 0, width, height);
     }
-    return this.ctx.getImageData(0, 0, width, height).data;
+    const data = this.ctx.getImageData(0, 0, width, height).data;
+    // Bandes de tonte façon terrain de foot : une bande sur deux un peu plus sombre.
+    const bands = this.cfg.stripes;
+    if (bands > 0) {
+      for (let y = 0; y < height; y++) {
+        if (Math.floor((y / height) * bands) % 2 === 0) continue;
+        for (let o = y * width * 4, end = o + width * 4; o < end; o += 4) {
+          data[o] *= STRIPE;
+          data[o + 1] *= STRIPE;
+          data[o + 2] *= STRIPE;
+        }
+      }
+    }
+    return data;
   }
 
   /**
@@ -152,7 +169,8 @@ export class SlushMap {
         for (let cx = x0; cx <= x1; cx++) {
           const dx = cx * CELL + CELL / 2 - fx;
           const dy = cy * CELL + CELL / 2 - fy;
-          const r = Math.sqrt(dx * dx + dy * dy) / radius;
+          // Bord du cercle cabossé (bruit fixe sur le sol) : les traces ne sont pas des tubes réguliers.
+          const r = Math.sqrt(dx * dx + dy * dy) / (radius * (0.7 + 0.6 * valueNoise(cx, cy, 4, 41)));
           if (r >= 1) continue;
           const k = cy * this.cols + cx;
           const w = r < 0.75 ? 1 : (1 - r) * 4;
@@ -222,72 +240,18 @@ export class SlushMap {
   }
 }
 
-/** Couleur et opacité des lignes du terrain, à demi effacées par la neige (lisibles sur le blanc comme sur la gadoue). */
-export const RUGBY_LINE = 0xa8c4dc;
-export const RUGBY_ALPHA = 0.5;
+/** Couleur et opacité des lignes du terrain, à demi effacées par la neige (lisibles sur le blanc comme sur la gris). */
+export const PITCH_LINE = 0xffffff;
+export const PITCH_ALPHA = 0.7;
 
-/**
- * Lignes d'un terrain de rugby à la verticale (en-buts en haut et en bas), aux proportions d'un vrai terrain ramenées
- * à la longueur du terrain : 120 m = en-buts de 10 m + 100 m de jeu. Poteaux en H rayés sucre d'orge sur les lignes d'essai.
- */
-export function drawRugbyLines(g: Phaser.GameObjects.Graphics, field: FieldRect, scale: number): void {
-  const m = field.height / 120;
-  const left = field.x + 3;
-  const right = field.x + field.width - 3;
-  const top = field.y + 3;
-  const bottom = field.y + field.height - 3;
-  const midX = field.x + field.width / 2;
+/** Terrain de foot réduit à l'essentiel : la ligne médiane qui sépare les deux camps et le rond central. */
+export function drawPitchLines(g: Phaser.GameObjects.Graphics, field: FieldRect, scale: number, circle: number): void {
   const S = scale;
-  const hline = (y: number, dash = 0) => {
-    if (!dash) {
-      g.fillRect(left * S, Math.round(y) * S, (right - left) * S, S);
-      return;
-    }
-    for (let x = left; x < right; x += dash * 2) g.fillRect(x * S, Math.round(y) * S, Math.min(dash, right - x) * S, S);
-  };
-  const vline = (x: number, y0: number, y1: number, dash = 0) => {
-    if (!dash) {
-      g.fillRect(Math.round(x) * S, y0 * S, S, (y1 - y0) * S);
-      return;
-    }
-    for (let y = y0; y < y1; y += dash * 2) g.fillRect(Math.round(x) * S, y * S, S, Math.min(dash, y1 - y) * S);
-  };
-  g.fillStyle(RUGBY_LINE, RUGBY_ALPHA);
-  // Lignes de touche et de ballon mort.
-  vline(left, top, bottom);
-  vline(right - 1, top, bottom);
-  hline(top);
-  hline(bottom - 1);
-  for (const [end, dir] of [
-    [field.y, 1],
-    [field.y + field.height, -1],
-  ] as const) {
-    hline(end + dir * 10 * m); // ligne d'essai
-    hline(end + dir * 15 * m, 4); // 5 m
-    hline(end + dir * 32 * m); // 22 m
-  }
-  const mid = field.y + field.height / 2;
-  hline(mid); // ligne médiane
-  hline(mid - 10 * m, 4); // 10 m
-  hline(mid + 10 * m, 4);
-  // 5 m et 15 m des touches, en pointillés, entre les lignes d'essai.
-  const y0 = field.y + 10 * m;
-  const y1 = field.y + field.height - 10 * m;
-  for (const off of [5, 15]) {
-    vline(left + off * m, y0, y1, 4);
-    vline(right - 1 - off * m, y0, y1, 4);
-  }
-  // Poteaux : deux montants (vus de dessus) et la barre, rayés rouge et blanc.
-  const half = 2.8 * m;
-  for (const y of [field.y + 10 * m, field.y + field.height - 10 * m]) {
-    const yy = Math.round(y);
-    for (let x = Math.round(midX - half); x <= Math.round(midX + half); x++) {
-      g.fillStyle(Math.floor(x / 2) % 2 ? 0xd8282e : 0xf6f0e8, 1).fillRect(x * S, yy * S, S, S);
-    }
-    for (const px of [Math.round(midX - half) - 1, Math.round(midX + half)]) {
-      g.fillStyle(0x5e3016, 1).fillRect(px * S, (yy - 1) * S, 2 * S, 3 * S);
-      g.fillStyle(0xd8282e, 1).fillRect(px * S, (yy - 1) * S, 2 * S, 2 * S);
-      g.fillStyle(0xf6f0e8, 1).fillRect(px * S, (yy - 1) * S, S, S);
-    }
+  const cx = field.x + field.width / 2;
+  const cy = Math.round(field.y + field.height / 2);
+  g.fillStyle(PITCH_LINE, PITCH_ALPHA).fillRect(field.x * S, cy * S, field.width * S, S);
+  if (circle > 0) {
+    g.lineStyle(S, PITCH_LINE, PITCH_ALPHA).strokeCircle(cx * S, (cy + 0.5) * S, circle * S);
+    g.fillStyle(PITCH_LINE, PITCH_ALPHA).fillRect((cx - 1) * S, (cy - 0.5) * S, 2 * S, 2 * S);
   }
 }
