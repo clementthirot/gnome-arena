@@ -43,7 +43,7 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(`${key}_dance`, dj.dance, { frameWidth: dj.frame, frameHeight: dj.frame });
       this.load.spritesheet(`${key}_hype`, dj.hype, { frameWidth: dj.frame, frameHeight: dj.frame });
     }
-    for (const k of ['pattern', 'card', 'plaque', 'crown', 'gift', 'cloud', 'holly', 'bubble', 'curtainLock', 'curtainGarland'] as const) {
+    for (const k of ['pattern', 'card', 'plaque', 'crown', 'gift', 'cloud', 'holly', 'bubble', 'curtainPortrait', 'curtainGarland'] as const) {
       const url = manifest.art.menu[k];
       if (url) this.load.image(`ui_${k}`, url);
     }

@@ -427,13 +427,14 @@ Rendu : image `anchor: "fly"` (16 px, tourne lentement) qui tombe du ciel sur so
 
 ## Bordure du rideau de transition d'après le croquis de Clément (PixelLab, 29/11/2026)
 
-Le pan haut du rideau finit sur un simple liseré doré avec une serrure posée à cheval au milieu ; le pan bas commence
-par une bande bordée d'un double liseré, guirlande dedans (`border` dans `src/render/curtain.ts`). La serrure s'efface
-quand les rouleaux apparaissent (elle chevaucherait leurs cadres) et passe sous la plaque du titre.
+Le pan haut du rideau finit sur un simple liseré doré avec un cadre de portrait posé à cheval au milieu ; le pan bas
+commence par une bande bordée d'un double liseré, guirlande dedans (`border` dans `src/render/curtain.ts`). Dans le cadre :
+l'ombre chinoise du MVP au rideau « LE MEILLEUR ET LE PIRE... » (la plaque du titre descend sous le cadre), puis, au
+rideau de boucle, le héros qui recevra le prochain cadeau en couleurs (sinon le MVP).
 
 | Fichier (sous `sprites/themes/noel/`) | Clé | Génération | Prompt |
 | --- | --- | --- | --- |
-| ui/curtain_lock.png (57 × 56) | `art.menu.curtainLock` (×3) | `create-image-pixen` 64, vue `side`, seed 6901 (essai 6902 écarté) | small square ornate golden lock plate with a black keyhole in the center, holly sprig with red berries on top corner, Christmas, front view, flat |
+| ui/curtain_frame.png (54 × 57) | `art.menu.curtainPortrait` (×4, fenêtre transparente 28 px) | `create-image-pixen` 64, vue `side`, seed 6932 (essai doré 6931 écarté ; serrure 6901-6902 abandonnée à la demande de Clément) | small square gingerbread cookie picture frame with white icing border and gold corners, holly sprig on top, empty plain dark center, Christmas, front view, flat |
 | ui/curtain_garland.png (512 × 24) | `art.menu.curtainGarland` (×3, répétée) | `create-image-pixen` 256 × 32, seed 6921 (essai 6911 sucre d'orge écarté) ; recadrée à 24 px de haut et doublée en miroir pour se raccorder | long horizontal Christmas garland border band, dark green pine garland with small red baubles and gold ribbon between two thin gold rails, flat front view, repeating pattern |
 
-Sans ces fichiers (thème de base), bande unie à double liseré, sans serrure. 4 générations.
+Sans ces fichiers (thème de base), bande unie à double liseré, sans cadre ni portrait. 6 générations.

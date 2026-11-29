@@ -601,8 +601,8 @@ export const ManifestSchema = z.object({
           holly: z.string().optional(),
           /** Bulle de commentaire à côté de l'appel au vote. */
           bubble: z.string().optional(),
-          /** Serrure posée au milieu du bord bas du pan haut du rideau (croquis de Clément), sinon rien. */
-          curtainLock: z.string().optional(),
+          /** Cadre de portrait posé au milieu du bord bas du pan haut du rideau (croquis de Clément), sinon rien. */
+          curtainPortrait: z.string().optional(),
           /** Guirlande répétée dans la bande à double liseré du pan bas du rideau, sinon bande unie. */
           curtainGarland: z.string().optional(),
           /** Ce qui tombe du nuage du pire : pluie (gouttes bleues) ou neige (flocons blancs). */

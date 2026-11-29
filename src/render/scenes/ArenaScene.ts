@@ -17,7 +17,7 @@ import { InvasionRing } from '../invasion';
 import { Juice } from '../juice';
 import { sound } from '../audio';
 import { runningGagCanvas, Show } from '../show';
-import { closeCurtain } from '../curtain';
+import { closeCurtain, heroPortrait } from '../curtain';
 import { playOpening } from '../reveal';
 import { asPlaceholder, bricksFor, DIRECTIONS, effectVisual, hasEffect, manifest, resolveAsset } from '../manifest';
 import { drawAccessory, drawPlaceholder, drawSpectator } from '../placeholders';
@@ -1611,7 +1611,9 @@ export class ArenaScene extends Phaser.Scene {
       sound.play('gong');
       // Même MVP que l'étiquette posée dans l'arène par le plan du vainqueur.
       if (this.mvpLabel) result.mvpName = this.battle.units[this.mvpLabel.index].hero?.name;
-      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true }));
+      // Ombre chinoise du MVP dans le cadre du rideau : on le devine avant la carte qui le dévoile.
+      const portrait = heroPortrait(this.params, result.mvpName, true);
+      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true }), { portrait });
     });
   }
 

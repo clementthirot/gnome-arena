@@ -2,6 +2,7 @@
 // (même composition rejouée dans les deux scènes, pour un passage continu à l'écran). En toute fin, un rideau
 // sans titre se ferme sur la carte de vote et se rouvre sur la première image : la vidéo boucle.
 import type Phaser from 'phaser';
+import type { ArenaParams } from './scenes/ArenaScene';
 import { goldFrame } from './frame';
 import { manifest } from './manifest';
 import { drawAccessory } from './placeholders';
@@ -18,26 +19,50 @@ export interface Curtain {
   /** Titre, plaque, cadres et rouleaux qui apparaissent par fondu. */
   title: Phaser.GameObjects.GameObject[];
   reels: Phaser.GameObjects.Image[];
-  /** Serrure masquée sous les rouleaux : elle chevaucherait leurs cadres, elle s'efface quand ils apparaissent. */
+  /** Portrait masqué sous les rouleaux : il chevaucherait leurs cadres, il s'efface quand ils apparaissent. */
   hidden: Phaser.GameObjects.GameObject[];
 }
 
 /** Hauteur de la bande à double liseré du pan bas (croquis de Clément). */
 const BAND = 88;
-/** Nom de la serrure, pour la retrouver parmi les morceaux du pan haut. */
-const LOCK = 'curtain_lock';
-/** Agrandissement des pixels de la serrure et de la guirlande. */
+/** Nom des morceaux du portrait, pour les retrouver parmi ceux du pan haut. */
+const PORTRAIT = 'curtain_portrait';
+/** Agrandissement des pixels de la guirlande, puis du cadre du portrait. */
 const ART_SCALE = 3;
+const PORTRAIT_SCALE = 4;
+
+/** Hauteur de la fenêtre du cadre (px de l'image) où se pose le portrait. */
+const WINDOW = 28;
+
+/** Portrait posé dans le cadre au milieu du rideau. */
+export interface CurtainPortrait {
+  /** Texture d'unité (sheet, image 0 = vue de face). */
+  texture: string;
+  /** Ombre chinoise noire : on devine le héros avant de le dévoiler. */
+  silhouette?: boolean;
+}
 
 /**
- * Bordure du croquis de Clément : le pan haut finit sur un simple liseré doré, une serrure posée à cheval au milieu ;
- * le pan bas commence par une bande bordée d'un double liseré (guirlande du thème dedans, sinon bande unie).
+ * Bordure du croquis de Clément : le pan haut finit sur un simple liseré doré, un cadre avec un portrait posé à cheval
+ * au milieu ; le pan bas commence par une bande bordée d'un double liseré (guirlande du thème dedans, sinon bande unie).
  */
-function border(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom'): Phaser.GameObjects.GameObject[] {
+function border(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait): Phaser.GameObjects.GameObject[] {
   if (side === 'top') {
-    if (!scene.textures.exists('ui_curtainLock')) return [];
-    // Au-dessus du pan bas (la serrure déborde sur lui une fois fermé), sous la plaque du titre.
-    return [scene.add.image(w / 2, y + h, 'ui_curtainLock').setScale(ART_SCALE).setDepth(DEPTH + 0.5).setName(LOCK)];
+    if (!scene.textures.exists('ui_curtainPortrait')) return [];
+    // Au-dessus du pan bas (le cadre déborde sur lui une fois fermé), sous la plaque du titre.
+    const cy = y + h;
+    const inner = WINDOW * PORTRAIT_SCALE;
+    // Fond de neige pâle : l'ombre chinoise s'y découpe nettement.
+    const parts: Phaser.GameObjects.GameObject[] = [scene.add.rectangle(w / 2, cy, inner + 8, inner + 8, 0xcfe3f2).setDepth(DEPTH + 0.5)];
+    if (portrait && scene.textures.exists(portrait.texture)) {
+      const face = scene.add.sprite(w / 2, cy + 6, portrait.texture, 0).setDepth(DEPTH + 0.5);
+      fitIcon(face, inner * 1.15);
+      if (portrait.silhouette) face.setTintFill(0x000000);
+      parts.push(face);
+    }
+    parts.push(scene.add.image(w / 2, cy, 'ui_curtainPortrait').setScale(PORTRAIT_SCALE).setDepth(DEPTH + 0.5));
+    parts.forEach((o) => o.setName(PORTRAIT));
+    return parts;
   }
   const band: Phaser.GameObjects.GameObject[] = [scene.add.rectangle(0, y, w, BAND, 0x2a1020).setOrigin(0).setDepth(DEPTH)];
   if (scene.textures.exists('ui_curtainGarland')) {
@@ -49,10 +74,10 @@ function border(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top
 }
 
 /** Un pan du rideau : fond sombre, motif PixelLab qui défile en diagonale, liseré doré, bordure du croquis. */
-function panel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom'): Phaser.GameObjects.GameObject[] {
+function panel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait): Phaser.GameObjects.GameObject[] {
   const menu = manifest.art.menu;
   const bg = scene.add.rectangle(0, y, w, h, 0x1c1826).setOrigin(0).setDepth(DEPTH).setStrokeStyle(8, 0xffe14a);
-  if (!scene.textures.exists('ui_pattern')) return [bg.setFillStyle(0x3a1a4a), ...border(scene, y, w, h, side)];
+  if (!scene.textures.exists('ui_pattern')) return [bg.setFillStyle(0x3a1a4a), ...border(scene, y, w, h, side, portrait)];
   const tile = scene.add.tileSprite(0, y, w, h, 'ui_pattern').setOrigin(0).setTileScale(4).setAlpha(menu.patternAlpha).setDepth(DEPTH);
   const ev = scene.time.addEvent({
     delay: 16,
@@ -65,10 +90,16 @@ function panel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top'
     },
   });
   const parts: Phaser.GameObjects.GameObject[] = [bg, tile];
-  const deco = border(scene, y, w, h, side);
+  const deco = border(scene, y, w, h, side, portrait);
   // La bande du pan bas passe au-dessus du motif, le liseré du pan par-dessus le tout.
   const edge = scene.add.rectangle(0, y, w, h).setOrigin(0).setDepth(DEPTH).setStrokeStyle(8, 0xffe14a);
   return side === 'top' ? [...parts, edge, ...deco] : [...parts, ...deco, edge];
+}
+
+/** Portrait d'un héros par son nom (texture de sa sheet), ou undefined s'il est introuvable. */
+export function heroPortrait(params: ArenaParams, name: string | undefined, silhouette = false): CurtainPortrait | undefined {
+  const def = name ? (params.heroes ?? params.data.heroes).find((e) => e.name === name) : undefined;
+  return def && { texture: `unit_${def.visual}`, silhouette };
 }
 
 /** Icônes d'accessoires disponibles pour les rouleaux. */
@@ -87,15 +118,19 @@ export interface CurtainOptions {
   title?: string | null;
   /** Trois rouleaux (ou cadeaux) sous le titre. */
   icons?: boolean;
+  /** Héros dans le cadre au milieu du rideau (thème avec art.menu.curtainPortrait) ; sinon cadre vide. */
+  portrait?: CurtainPortrait;
 }
 
 function build(scene: Phaser.Scene, closed: boolean, opts: CurtainOptions = {}): Curtain {
   const text = opts.title === undefined ? manifest.staging.reveal.curtainTitle : opts.title;
   const { width: w, height: h } = scene.scale;
-  const top = panel(scene, closed ? 0 : -h / 2, w, h / 2, 'top');
+  const top = panel(scene, closed ? 0 : -h / 2, w, h / 2, 'top', opts.portrait);
   const bottom = panel(scene, closed ? h / 2 : h, w, h / 2, 'bottom');
   const title: Phaser.GameObjects.GameObject[] = [];
-  const plaqueY = opts.icons ? h / 2 - 170 : h / 2;
+  // Le cadre du portrait occupe le milieu : la plaque du titre descend juste sous lui.
+  const framed = scene.textures.exists('ui_curtainPortrait');
+  const plaqueY = opts.icons ? h / 2 - 170 : framed ? h / 2 + 270 : h / 2;
   const plaque = text === null ? undefined : goldFrame(scene, w / 2, plaqueY, 640, 250);
   if (plaque) {
     // Même cadre doré que l'écran de fin derrière le titre, couronne au sommet.
@@ -138,7 +173,7 @@ function build(scene: Phaser.Scene, closed: boolean, opts: CurtainOptions = {}):
       reels.forEach((r, k) => r.active && r.setTexture(textures[(i + k * 2) % textures.length]));
     },
   });
-  const hidden = opts.icons ? top.filter((o) => o.name === LOCK) : [];
+  const hidden = opts.icons ? top.filter((o) => o.name === PORTRAIT) : [];
   hidden.forEach((o) => (o as Phaser.GameObjects.Image).setAlpha(closed ? 0 : 1));
   return { parts: [...top, ...bottom, ...title, ...reels], top, bottom, title, reels, hidden };
 }

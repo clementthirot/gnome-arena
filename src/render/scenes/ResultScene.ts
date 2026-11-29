@@ -10,7 +10,7 @@ import { heroRole, votablePool } from '../../data/arc';
 import type { TeamId } from '../../data/schema';
 import { hashSeed, Rng } from '../../sim/rng';
 import { theme } from '../themes';
-import { closeCurtain, openCurtain } from '../curtain';
+import { closeCurtain, type CurtainPortrait, heroPortrait, openCurtain } from '../curtain';
 import { FRAME_INSET, FRAME_SCALE, goldFrame, hasGoldFrame } from '../frame';
 import { manifest } from '../manifest';
 import { drawOpeningTitle, fill, lastOpeningTitle, OPENING_FRAME } from '../reveal';
@@ -105,9 +105,11 @@ export class ResultScene extends Phaser.Scene {
       });
     }
     else this.celebrate(r);
-    if (r.curtain) openCurtain(this, 250, 450);
+    if (r.curtain) openCurtain(this, 250, 450, { portrait: heroPortrait(r.params, r.mvpName, true) });
     const hold = vote ? RESULT_HOLD_MS : RESULT_HOLD_NO_VOTE_MS;
-    this.time.delayedCall(hold - LOOP_MS, () => this.loopToFirstFrame());
+    // Rideau de boucle : le héros qui recevra le prochain cadeau dans le cadre, sinon le MVP, en couleurs.
+    const loopPortrait = heroPortrait(r.params, vote?.recipient ?? r.mvpName);
+    this.time.delayedCall(hold - LOOP_MS, () => this.loopToFirstFrame(loopPortrait));
     // Boucle terminée : hors enregistrement, la page relance le combat (main.ts).
     if (!r.params.record) this.time.delayedCall(hold + 400, () => this.game.events.emit('episode-looped'));
 
@@ -494,7 +496,7 @@ export class ResultScene extends Phaser.Scene {
    * Boucle : un rideau nu se ferme sur l'écran de fin, la première image (photographiée à l'ouverture, sinon
    * redessinée) se pose derrière, puis le rideau se rouvre dessus. La vidéo finit sur sa première image.
    */
-  private loopToFirstFrame(): void {
+  private loopToFirstFrame(portrait?: CurtainPortrait): void {
     const { width: w, height: h } = this.scale;
     closeCurtain(
       this,
@@ -510,10 +512,10 @@ export class ResultScene extends Phaser.Scene {
           if (title) drawOpeningTitle(this, title, 5001);
         }
         // Rideau identique qui se rouvre, posé par-dessus le premier : on peut retirer celui qui s'est fermé.
-        openCurtain(this, 0, LOOP_OPEN_MS, { title: null });
+        openCurtain(this, 0, LOOP_OPEN_MS, { title: null, portrait });
         closed.parts.forEach((p) => p.destroy());
       },
-      { title: null },
+      { title: null, portrait },
       LOOP_HOLD_MS,
     );
   }
