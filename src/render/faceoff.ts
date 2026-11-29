@@ -71,8 +71,8 @@ export function faceoffSpan(lines: readonly FaceoffLine[]): number {
 
 /**
  * Places des héros pendant le face-à-face (px monde de la simulation) : vilains en haut, lutins en bas,
- * face à face au centre du terrain. Chaque rang garde l'ordre gauche-droite des héros, pour qu'ils ne se
- * croisent pas en regagnant leur poste.
+ * face à face au centre du terrain. Chaque rang garde l'ordre gauche-droite des héros (sauf le nom le plus long,
+ * placé au milieu), pour qu'ils se croisent peu en regagnant leur poste.
  */
 export function lineup(heroes: readonly Unit[], field: FieldRect, cfg: Cfg): Map<number, { x: number; y: number }> {
   const cx = field.x + field.width / 2;
@@ -80,6 +80,12 @@ export function lineup(heroes: readonly Unit[], field: FieldRect, cfg: Cfg): Map
   const spots = new Map<number, { x: number; y: number }>();
   for (const team of ['goblins', 'gnomes'] as const) {
     const row = heroes.filter((u) => u.team === team).sort((a, b) => a.x - b.x);
+    // Le nom le plus long au milieu : au bord, l'étiquette serait repoussée vers l'intérieur et mordrait sur sa voisine.
+    if (row.length >= 3) {
+      const long = row.reduce((m, u) => ((u.hero?.name.length ?? 0) > (m.hero?.name.length ?? 0) ? u : m));
+      row.splice(row.indexOf(long), 1);
+      row.splice(Math.floor(row.length / 2), 0, long);
+    }
     const y = cy + ((team === 'goblins' ? -1 : 1) * cfg.rowGap) / 2;
     row.forEach((u, i) => spots.set(u.index, { x: cx + (i - (row.length - 1) / 2) * cfg.spacing, y }));
   }
