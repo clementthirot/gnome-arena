@@ -471,6 +471,13 @@ export const ManifestSchema = z.object({
       grounds: z.record(z.string(), z.string()).default({}),
       /** Texture des gradins, répétée et teintée aux couleurs du biome (sinon rangées dessinées). */
       stands: z.string().optional(),
+      /**
+       * Gradins en marches calées sur les rangées de supporters (pain d'épice du thème Noël) : art.stands posée sans
+       * teinte sur le dessus des marches, nez glacé à gouttes, contremarche, bonbons. Absent : texture teintée.
+       */
+      steps: z.object({ icing: z.string(), riser: z.string(), candies: z.array(z.string()).default([]) }).optional(),
+      /** Muret du terrain rayé en diagonale (deux couleurs, sucre d'orge) au lieu de la pierre. */
+      wallStripes: z.tuple([z.string(), z.string()]).optional(),
       /** Roi et son trône dans la loge (sinon l'empereur en pixel art ASCII). */
       king: z.string().optional(),
       throne: z.string().optional(),
@@ -486,6 +493,10 @@ export const ManifestSchema = z.object({
           crown: z.string().optional(),
           /** Cadeau du dévoilement des options (staging.reveal.style « gifts »). */
           gift: z.string().optional(),
+          /** Nuage boudeur au-dessus du pire joueur (carte « LE PIRE »), sinon nuage dessiné. */
+          cloud: z.string().optional(),
+          /** Ce qui tombe du nuage du pire : pluie (gouttes bleues) ou neige (flocons blancs). */
+          cloudFall: z.enum(['rain', 'snow']).default('rain'),
           /** Bords non étirés du cadre (px de l'image) : gauche, droite, haut, bas. */
           slice: z.tuple([z.number().int().min(1), z.number().int().min(1), z.number().int().min(1), z.number().int().min(1)]).default([20, 20, 22, 22]),
           /** Défilement du motif, en px écran par seconde (vers le bas à droite). */

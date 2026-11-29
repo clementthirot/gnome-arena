@@ -29,7 +29,7 @@ npm run sprites      # vérifie les sprite sheets de public/sprites
 | `?biome=neige` | biome de l'arène : `sable`, `foret`, `neige` (glissante), `volcan` |
 | `?up=bob:magic_sword+grenades,snik:laser_goggles` | équipe des héros à la main (essais) |
 | `?speed=4` | affichage accéléré |
-| `?theme=noel` | thème visuel (mêmes règles, autres assets) : voir docs/sprites.md, « Thèmes » |
+| `?theme=noel` | thème visuel (mêmes règles, autres assets) : voir docs/sprites.md, « Thèmes ». Noël par défaut ; `?theme=base` pour Gnomes vs Gobelins |
 | `?prev=kevin:laser_goggles:120,340,95` | simule le vote de l'épisode précédent (héros, upgrade gagnante, voix) pour voir la révélation d'ouverture sans arc |
 | `?safe=1` | dessine les zones couvertes par l'interface TikTok / Reels / Shorts (voir `src/render/safeZone.ts`) |
 | `?eggs=1` | force les easter eggs (public qui explose, ola, empereur qui tombe…) pour les vérifier |

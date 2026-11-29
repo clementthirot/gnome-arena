@@ -317,3 +317,20 @@ flèche perdue comme un spectateur. `create-image-pixen`, `view: low top-down`, 
 
 Placement : `x` en px monde, `stand` `top` | `bottom`, `row` 0 (bord du terrain) à 2, `size` hauteur en px monde, `flip`.
 Supprimer la liste `props` (ou un fichier) suffit à revenir aux gradins pleins de supporters.
+
+## Thème Noël par défaut, sol de neige, marches en pain d'épice, nuage du pire (PixelLab, 29/11/2026)
+
+Depuis le 29/11/2026, la page et la régie s'ouvrent dans le thème Noël sans paramètre (`DEFAULT_THEME` dans
+`src/render/themes.ts`) ; `?theme=base` (ou « Gnomes vs Gobelins » dans le menu de la régie) revient au thème de base.
+
+| Fichier (sous `sprites/themes/noel/`) | Clé | Génération | Prompt |
+| --- | --- | --- | --- |
+| arena/ground_snow.png (256 × 352) | `art.grounds.noel` | `create-tileset` 32 px, seed 6511, transition 0.25 (tileset 2f9f7f48-d4b4-4181-9de3-cfd10d1e881e) | lower « fresh white powder snow, soft pale blue shadows, tiny sparkles », upper « trampled packed snow with faint footprints, light blue grey » |
+| arena/stands_gingerbread.png (32 × 32) | `art.stands` (avec `art.steps`) | `create-tileset` 32 px, seed 6521 (tileset 4c61ed66-bfda-4e09-a2db-20790874328c) | lower « baked gingerbread cookie surface, warm golden brown, tiny crumbs » ; tuile pleine « lower » assombrie (×0,74 / 0,66 / 0,86) |
+| ui/sulk_cloud.png | `art.menu.cloud` (`cloudFall: "snow"`) | `create-image-pixen` 64, vue `side`, seed 6502 (essais 6501-6503) | small grumpy dark grey storm cloud with an angry frowning face, white snowflakes falling below it, Christmas winter style ; flocons dessinés retirés (la neige tombe en tweens) |
+
+Sol : assemblé en Wang à partir des 16 tuiles du tileset (neige fraîche partout, 5 plaques de neige tassée au
+centre), flocons du motif redistribués au hasard pour casser la répétition. Gradins : `art.steps` dessine une marche
+par rangée de supporters (`standRowY` dans `arenaArt.ts`) — dessus en biscuit, nez glacé à gouttes, contremarche,
+bonbons rouges / verts / dorés ; `art.wallStripes` raye le muret en sucre d'orge. Retirer `steps` revient à la
+texture teintée (`arena/stands.png`). 3 générations d'image + 2 tilesets.

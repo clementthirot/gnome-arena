@@ -11,11 +11,35 @@ function decorRandom(seed: number) {
   };
 }
 
+/** Ordonnée des pieds des supporters d'une rangée (0 = bord du terrain) : partagée par la foule et les marches des gradins. */
+export function standRowY(field: FieldRect, stand: 'top' | 'bottom', row: number): number {
+  return stand === 'top' ? field.y - 8 - row * 9 : field.y + field.height + 14 + row * 9;
+}
+
+/** Habillage facultatif du décor (manifeste art.steps, art.wallStripes). */
+export interface ArenaStyle {
+  /**
+   * Gradins en marches : la texture art.stands (sans teinte) fait le dessus de chaque marche, un liseré de glaçage
+   * à gouttes borde son nez, la contremarche est assombrie et des bonbons sont posés sur le glaçage.
+   */
+  steps?: { icing: string; candies: string[]; riser: string };
+  /** Muret rayé en diagonale (sucre d'orge) au lieu de la pierre. */
+  wallStripes?: [string, string];
+}
+
 /**
  * groundTile : tuile PixelLab facultative (manifeste art.grounds) répétée sur le terrain à la place des mouchetures.
- * standsTile : texture PixelLab des gradins (art.stands), teintée à la couleur des gradins du biome.
+ * standsTile : texture PixelLab des gradins (art.stands), teintée à la couleur des gradins du biome (sauf en marches).
  */
-export function drawArenaBackground(width: number, height: number, field: FieldRect, biome: BiomeDef, groundTile?: CanvasImageSource, standsTile?: CanvasImageSource): HTMLCanvasElement {
+export function drawArenaBackground(
+  width: number,
+  height: number,
+  field: FieldRect,
+  biome: BiomeDef,
+  groundTile?: CanvasImageSource,
+  standsTile?: CanvasImageSource,
+  style: ArenaStyle = {},
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -33,7 +57,11 @@ export function drawArenaBackground(width: number, height: number, field: FieldR
     ctx.fillRect(0, y + 8, width, 1);
   }
   const stands = standsTile && ctx.createPattern(standsTile, 'repeat');
-  if (stands) {
+  if (stands && style.steps) {
+    ctx.fillStyle = stands;
+    ctx.fillRect(0, 0, width, height);
+    drawSteps(ctx, width, field, p.standsLine, style.steps);
+  } else if (stands) {
     // La pierre garde son relief (luminosité) et prend la teinte des gradins du biome.
     ctx.fillStyle = p.stands[0];
     ctx.fillRect(0, 0, width, height);
@@ -47,10 +75,25 @@ export function drawArenaBackground(width: number, height: number, field: FieldR
   const wall = 4;
   ctx.fillStyle = p.wall;
   ctx.fillRect(field.x - wall, field.y - wall, field.width + wall * 2, field.height + wall * 2);
-  ctx.fillStyle = p.wallDark;
-  for (let x = field.x - wall; x < field.x + field.width + wall; x += 6) {
-    ctx.fillRect(x, field.y - wall, 1, wall);
-    ctx.fillRect(x + 3, field.y + field.height, 1, wall);
+  if (style.wallStripes) {
+    // Sucre d'orge : bandes diagonales de 3 px, liseré sombre côté gradins.
+    for (let y = field.y - wall; y < field.y + field.height + wall; y++) {
+      for (let x = field.x - wall; x < field.x + field.width + wall; x++) {
+        const inside = x >= field.x && x < field.x + field.width && y >= field.y && y < field.y + field.height;
+        if (inside) continue;
+        ctx.fillStyle = style.wallStripes[Math.floor((x + y) / 3) % 2];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    ctx.strokeStyle = p.wallDark;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(field.x - wall - 0.5, field.y - wall - 0.5, field.width + wall * 2 + 1, field.height + wall * 2 + 1);
+  } else {
+    ctx.fillStyle = p.wallDark;
+    for (let x = field.x - wall; x < field.x + field.width + wall; x += 6) {
+      ctx.fillRect(x, field.y - wall, 1, wall);
+      ctx.fillRect(x + 3, field.y + field.height, 1, wall);
+    }
   }
 
   // Sol du terrain : tuile répétée si fournie, sinon mouchetures et quelques cailloux.
@@ -93,4 +136,46 @@ export function drawArenaBackground(width: number, height: number, field: FieldR
   const mid = Math.round(field.y + field.height / 2);
   for (let x = field.x + 2; x < field.x + field.width - 2; x += 4) ctx.fillRect(x, mid, 2, 1);
   return canvas;
+}
+
+/**
+ * Marches des gradins, calées sur les rangées de supporters (standRowY) : dessus en biscuit (la texture déjà posée),
+ * nez de marche glacé avec des gouttes, contremarche sombre, bonbons sur le glaçage. Les côtés gardent le biscuit,
+ * bordé d'un glaçage vertical le long du muret.
+ */
+function drawSteps(ctx: CanvasRenderingContext2D, width: number, field: FieldRect, line: string, steps: NonNullable<ArenaStyle['steps']>): void {
+  const wall = 4;
+  const row = (y: number, index: number) => {
+    // y : nez de marche juste sous les pieds de la rangée.
+    ctx.fillStyle = steps.riser;
+    ctx.fillRect(0, y + 1, width, 2);
+    ctx.fillStyle = line;
+    ctx.fillRect(0, y + 2, width, 1);
+    ctx.fillStyle = steps.icing;
+    ctx.fillRect(0, y, width, 1);
+    // Gouttes de glaçage qui coulent sur la contremarche, irrégulières mais fixes.
+    for (let x = (index * 5) % 7; x < width; x += 7) {
+      const drop = 1 + ((x * 7 + index * 3) % 3 === 0 ? 1 : 0);
+      ctx.fillRect(x, y + 1, 2, drop);
+    }
+    // Bonbons posés sur le nez de la marche (2 x 2, reflet clair).
+    steps.candies.forEach((color, k) => {
+      for (let x = 6 + index * 11 + k * 13; x < width; x += 13 * steps.candies.length + 5) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y - 1, 2, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y - 1, 1, 1);
+      }
+    });
+  };
+  // Haut : rangées vers le haut depuis le bord du terrain ; bas : vers le bas.
+  for (let i = 0, y = standRowY(field, 'top', 0) + 1; y > -3; i++, y -= 9) row(y, i);
+  for (let i = 0, y = standRowY(field, 'bottom', 0) + 1; y < field.y + field.height + 200; i++, y += 9) row(y, i + 3);
+  // Côtés : glaçage vertical le long du muret entre les deux tribunes, et sous le muret du bas.
+  ctx.fillStyle = steps.icing;
+  const top = standRowY(field, 'top', 0) + 3;
+  const bottom = field.y + field.height + wall;
+  ctx.fillRect(field.x - wall - 2, top, 1, bottom - top + 2);
+  ctx.fillRect(field.x + field.width + wall + 1, top, 1, bottom - top + 2);
+  ctx.fillRect(field.x - wall - 2, bottom + 1, field.width + wall * 2 + 4, 1);
 }

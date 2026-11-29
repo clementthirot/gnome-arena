@@ -7,7 +7,7 @@ import { Battle, opposingTeam, TEAMS } from '../../sim/battle';
 import { hashSeed } from '../../sim/rng';
 import type { BattleEvent, Unit } from '../../sim/types';
 import { animKey, Bricks, directionOf, type BrickContext, type Gait, type Particle, type UnitView } from '../animations';
-import { drawArenaBackground } from '../arenaArt';
+import { drawArenaBackground, standRowY } from '../arenaArt';
 import { Director } from '../director';
 import { FxLayer } from '../fx';
 import { GasLayer } from '../gas';
@@ -315,7 +315,7 @@ export class ArenaScene extends Phaser.Scene {
     const groundKey = `art_ground_${this.battle.biome.id}`;
     const groundTile = this.textures.exists(groundKey) ? (this.textures.get(groundKey).getSourceImage() as HTMLImageElement) : undefined;
     const standsTile = this.textures.exists('art_stands') ? (this.textures.get('art_stands').getSourceImage() as HTMLImageElement) : undefined;
-    if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawArenaBackground(width, height, field, this.battle.biome, groundTile, standsTile));
+    if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawArenaBackground(width, height, field, this.battle.biome, groundTile, standsTile, { steps: manifest.art.steps, wallStripes: manifest.art.wallStripes }));
     this.add.image(0, 0, bgKey).setOrigin(0).setScale(SCALE).setDepth(-1000);
     this.createCrowd();
 
@@ -478,7 +478,7 @@ export class ArenaScene extends Phaser.Scene {
     };
     const sheets = { gnomes: fanSheet('gnomes'), goblins: fanSheet('goblins') };
     // Décors des gradins (pain d'épice du thème Noël) : posés d'abord, les supporters qui seraient dessous sont retirés.
-    const rowY = (stand: 'top' | 'bottom', row: number) => (stand === 'top' ? field.y - 8 - row * 9 : field.y + field.height + 14 + row * 9);
+    const rowY = (stand: 'top' | 'bottom', row: number) => standRowY(field, stand, row);
     const props: { x: number; y: number; w: number; h: number }[] = [];
     for (const prop of cfg.props) {
       const key = `crowd_prop_${prop.url}`;
@@ -521,8 +521,8 @@ export class ArenaScene extends Phaser.Scene {
     // Gobelins en haut (derrière leur armée), gnomes en bas, mélange sur les côtés.
     for (let row = 0; row < 3; row++) {
       for (let x = 8 + (row % 2) * 4; x < width - 4; x += 8 + Math.floor(rand() * 3)) {
-        place(x, field.y - 8 - row * 9, 'goblins', 'south');
-        place(x, field.y + field.height + 14 + row * 9, 'gnomes', 'north');
+        place(x, rowY('top', row), 'goblins', 'south');
+        place(x, rowY('bottom', row), 'gnomes', 'north');
       }
     }
     for (let y = field.y + 8; y < field.y + field.height; y += 10) {

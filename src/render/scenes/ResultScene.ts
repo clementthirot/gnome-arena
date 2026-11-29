@@ -264,15 +264,31 @@ export class ResultScene extends Phaser.Scene {
           this.tweens.add({ targets: p, angle: { from: 10, to: 4 }, duration: 900, yoyo: true, repeat: -1, delay: delay + 900, ease: 'Sine.easeInOut' });
         }
         const cloudY = top + 190;
-        const cloud = this.add.ellipse(x, cloudY, 150, 54, 0x6a6f86).setStrokeStyle(4, 0x000000).setDepth(5).setAlpha(0);
-        const cloud2 = this.add.ellipse(x - 30, cloudY - 22, 80, 50, 0x6a6f86).setDepth(5).setAlpha(0);
-        items.push(cloud2, cloud);
-        this.tweens.add({ targets: [cloud, cloud2], alpha: 1, duration: 300, delay: delay + 500 });
-        this.tweens.add({ targets: [cloud, cloud2], x: '+=10', duration: 700, yoyo: true, repeat: -1, delay: delay + 500 });
+        const menu = manifest.art.menu;
+        const snow = menu.cloudFall === 'snow';
+        let clouds: Phaser.GameObjects.GameObject[];
+        if (this.textures.exists('ui_cloud')) {
+          // Nuage PixelLab du thème (Noël : nuage boudeur aux yeux rouges), agrandi en pixels nets.
+          const img = this.add.image(x, cloudY, 'ui_cloud').setDepth(5).setAlpha(0);
+          img.setScale(170 / img.width);
+          clouds = [img];
+        } else {
+          const cloud = this.add.ellipse(x, cloudY, 150, 54, 0x6a6f86).setStrokeStyle(4, 0x000000).setDepth(5).setAlpha(0);
+          const cloud2 = this.add.ellipse(x - 30, cloudY - 22, 80, 50, 0x6a6f86).setDepth(5).setAlpha(0);
+          clouds = [cloud2, cloud];
+        }
+        items.push(...clouds);
+        this.tweens.add({ targets: clouds, alpha: 1, duration: 300, delay: delay + 500 });
+        this.tweens.add({ targets: clouds, x: '+=10', duration: 700, yoyo: true, repeat: -1, delay: delay + 500 });
         for (let k = 0; k < 10; k++) {
-          const drop = this.add.rectangle(x - 55 + k * 12, cloudY + 30, 4, 14, 0x7fb0ff).setDepth(5).setAlpha(0);
+          // Pluie : gouttes bleues ; neige : flocons blancs qui tombent plus lentement en dérivant.
+          const drop = snow
+            ? this.add.rectangle(x - 55 + k * 12, cloudY + 34, 6, 6, 0xffffff).setStrokeStyle(2, 0x9cc4ec).setDepth(5).setAlpha(0)
+            : this.add.rectangle(x - 55 + k * 12, cloudY + 30, 4, 14, 0x7fb0ff).setDepth(5).setAlpha(0);
           items.push(drop);
-          this.tweens.add({ targets: drop, alpha: { from: 1, to: 0.2 }, y: cloudY + 200, duration: 650, delay: delay + 700 + hash01(k + 31) * 650, repeat: -1 });
+          const fall = snow ? 1300 : 650;
+          this.tweens.add({ targets: drop, alpha: { from: 1, to: 0.2 }, y: cloudY + 200, duration: fall, delay: delay + 700 + hash01(k + 31) * fall, repeat: -1 });
+          if (snow) this.tweens.add({ targets: drop, x: `+=${hash01(k + 47) < 0.5 ? -12 : 12}`, angle: 90, duration: fall / 2, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: delay + 700 });
         }
       }
     });

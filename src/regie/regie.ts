@@ -3,7 +3,7 @@
 // écrits par le relais du serveur de dev (vite.config.ts), qui les valide avant d'écrire. Sans relais
 // (version en ligne sur GitHub Pages), ils sont gardés dans ce navigateur : voir store.ts.
 import { loadGameData } from '../data';
-import { applyThemeLabels, THEMES, themeId } from '../render/themes';
+import { applyThemeLabels, BASE_THEME, THEMES, themeId } from '../render/themes';
 import {
   cancelVote,
   canCancelVote,
@@ -64,9 +64,8 @@ function previewUrl(t: PreviewTarget): string {
   if (t.draft) q.set('draft', JSON.stringify(t.draft));
   if (t.vote) q.set('vote', `${t.vote.recipient}:${t.vote.options.join(',')}`);
   q.set('intro', '0');
-  // Thème de l'arc (pack), sinon celui de la régie ouverte avec ?theme=noel.
-  const theme = arc!.theme ?? new URLSearchParams(location.search).get('theme');
-  if (theme) q.set('theme', theme);
+  // Thème de l'arc (pack), sinon celui de la régie (Noël par défaut, ?theme=base pour le thème de base).
+  q.set('theme', arc!.theme ?? themeId ?? BASE_THEME);
   return `./?${q}`;
 }
 
@@ -703,8 +702,7 @@ themeSelect.value = themeId ?? '';
 /** Change le thème de la régie et de l'aperçu (rechargement : les noms du thème sont lus au démarrage). */
 themeSelect.onchange = () => {
   const q = new URLSearchParams(location.search);
-  if (themeSelect.value) q.set('theme', themeSelect.value);
-  else q.delete('theme');
+  q.set('theme', themeSelect.value || BASE_THEME);
   if (arc) q.set('arc', arc.id);
   location.replace(`${location.pathname}?${q}`);
 };

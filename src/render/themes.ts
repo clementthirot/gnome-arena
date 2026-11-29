@@ -1,6 +1,7 @@
 // Thèmes visuels : mêmes règles, autres assets. Un thème (src/render/themes/<id>.json) ne contient
 // que ce qui change par rapport au manifeste de base (assets.manifest.json) : il s'y superpose
-// clé par clé. On le choisit dans l'URL, ?theme=noel ; sans paramètre, le thème de base.
+// clé par clé. On le choisit dans l'URL, ?theme=noel ; sans paramètre, le thème par défaut (DEFAULT_THEME, Noël),
+// ?theme=base pour le thème de base (Gnomes vs Gobelins).
 //
 //   name      nom affiché (titre de l'onglet)
 //   teams     nom et couleurs des deux camps à l'écran (les identifiants gnomes / goblins ne changent pas)
@@ -48,9 +49,16 @@ try {
 
 export const THEMES: Record<string, ThemeFile> = Object.fromEntries(Object.entries(files).map(([path, file]) => [path.replace(/^.*\/(.+)\.json$/, '$1'), file]));
 
+/** Thème joué quand l'URL n'en demande aucun (page, régie, aperçu). ?theme=base revient au thème de base. */
+export const DEFAULT_THEME = 'noel';
+/** Valeur d'URL du thème de base (Gnomes vs Gobelins). */
+export const BASE_THEME = 'base';
+
 function requested(): string | undefined {
   if (typeof location === 'undefined') return undefined;
-  return new URLSearchParams(location.search).get('theme') ?? undefined;
+  const asked = new URLSearchParams(location.search).get('theme');
+  if (asked === BASE_THEME || asked === '') return undefined;
+  return asked ?? (THEMES[DEFAULT_THEME] ? DEFAULT_THEME : undefined);
 }
 
 const asked = requested();

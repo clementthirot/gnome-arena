@@ -3292,13 +3292,21 @@
     "art": {
       "title": null,
       "grounds": {
-        "noel": "sprites/arena/ground_neige.png"
+        "noel": "sprites/themes/noel/arena/ground_snow.png"
       },
-      "stands": "sprites/themes/noel/arena/stands.png",
+      "stands": "sprites/themes/noel/arena/stands_gingerbread.png",
+      "steps": {
+        "icing": "#fbf4ea",
+        "riser": "#5e3016",
+        "candies": ["#d8282e", "#2fa84a", "#f2c230"]
+      },
+      "wallStripes": ["#d8282e", "#f6f0e8"],
       "menu": {
         "pattern": "sprites/themes/noel/ui/pattern.png",
         "card": "sprites/themes/noel/ui/card.png",
         "gift": "sprites/themes/noel/ui/gift_box.png",
+        "cloud": "sprites/themes/noel/ui/sulk_cloud.png",
+        "cloudFall": "snow",
         "slice": [
           18,
           19,
