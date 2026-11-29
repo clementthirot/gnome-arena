@@ -1,5 +1,5 @@
 // Le spectacle autour du combat : l'empereur dans sa loge, les annonces du commentateur, les
-// répliques des héros en bulles, les cartons de duel entre rivaux. Uniquement visuel.
+// répliques des héros en bulles. Uniquement visuel.
 import type Phaser from 'phaser';
 import type { HeroDef, TeamId } from '../data/schema';
 import type { Battle } from '../sim/battle';
@@ -108,7 +108,6 @@ export class Show {
   private heroQuoteAt = new Map<number, number>();
   private recentKills = new Map<number, number[]>();
   private onFire = new Set<number>();
-  private duels = new Set<string>();
   private firstBlood = false;
   private leader: TeamId | null = null;
   private trailedBy = 0;
@@ -367,19 +366,7 @@ export class Show {
     if (this.battle.result || this.battle.time < this.nextCheck) return;
     this.nextCheck = this.battle.time + 0.5;
 
-    const alive = this.battle.units.filter((u) => u.hero && u.state !== 'dead');
-    for (const a of alive) {
-      const rival = this.heroes.find((h) => h.id === a.hero!.id)?.rival;
-      const b = alive.find((u) => u.hero!.id === rival);
-      if (!b) continue;
-      const key = [a.hero!.id, b.hero!.id].sort().join('-');
-      if (this.duels.has(key) || Math.hypot(a.x - b.x, a.y - b.y) > this.cfg.duelDistance) continue;
-      this.duels.add(key);
-      this.hooks.banner(`DUEL : ${a.hero!.name.toUpperCase()} contre ${b.hero!.name.toUpperCase()}`, '#ffe14a', 1300);
-      const sa = this.hooks.spriteOf(a.index);
-      const sb = this.hooks.spriteOf(b.index);
-      if (sa && sb) this.hooks.focus(() => ({ x: (sa.x + sb.x) / 2, y: (sa.y + sb.y) / 2 }));
-    }
+    // Plus de carton « DUEL : X contre Y » quand deux rivaux se croisent (demande de Clément, 29/11/2026).
 
     // Retournement : le camp qui a été nettement mené repasse devant.
     const sg = this.battle.strength('gnomes');

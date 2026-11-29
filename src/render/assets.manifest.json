@@ -3929,7 +3929,6 @@
       "announceGapMs": 2500,
       "streakWindow": 5,
       "onFireKills": 5,
-      "duelDistance": 35,
       "prono": {
         "title": "QUI VA GAGNER ?",
         "subtitle": "Dis-le en commentaire !",

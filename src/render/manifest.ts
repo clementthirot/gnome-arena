@@ -401,7 +401,7 @@ const StagingSchema = z.object({
     /** Gouttes projetées à chaque coup reçu. */
     dropsPerHit: z.number().int().min(0).default(2),
   }),
-  /** Spectacle : empereur, commentateur, répliques, duels, prono, compte à rebours, célébration. */
+  /** Spectacle : empereur, commentateur, répliques, prono, compte à rebours, célébration. */
   show: z.object({
     lines: z.object({
       start: z.string(),
@@ -423,8 +423,6 @@ const StagingSchema = z.object({
     streakWindow: z.number().positive().default(5),
     /** K.O. d'un héros pour « EN FEU ». */
     onFireKills: z.number().int().positive().default(5),
-    /** Distance (px monde) à laquelle deux rivaux déclenchent le carton DUEL. */
-    duelDistance: z.number().positive().default(35),
     prono: z.object({ title: z.string(), subtitle: z.string(), duration: z.number().positive().default(1.5) }),
     countdown: z.boolean().default(true),
     /** Durée de la fin (ralenti, annonce, célébration) avant l'écran de vote (s). */
