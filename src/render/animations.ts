@@ -3,7 +3,8 @@
 import Phaser from 'phaser';
 import type { Bricks as BrickSet } from './manifest';
 import { comicWord } from './comic';
-import { FONT } from './text';
+import { greyCorpse } from './corpse';
+import { textStyle } from './text';
 import { rand } from './random';
 
 /** Ce qu'une brique a le droit de manipuler : des décalages visuels, jamais la position simulée. */
@@ -136,9 +137,8 @@ export const Bricks = {
   lieDown(ctx: BrickContext, view: UnitView) {
     const s = view.sprite;
     if (view.bricks.death === 'stay') {
-      // La sheet a sa propre animation de chute : on se contente de griser le corps.
-      ctx.scene.time.delayedCall(400, () => s.active && s.setTint(0x9a9088));
-      ctx.scene.tweens.add({ targets: s, alpha: 0.7, delay: 400, duration: 300 });
+      // La sheet a sa propre animation de chute : une fois finie, le corps devient une silhouette grisée.
+      ctx.scene.time.delayedCall(400, () => greyCorpse(ctx.scene, s, 300));
       return;
     }
     if (view.bricks.death === 'fade') {
@@ -148,10 +148,9 @@ export const Bricks = {
     ctx.scene.tweens.add({
       targets: s,
       angle: 90 * (view.facing >= 0 ? -1 : 1),
-      alpha: 0.55,
       duration: 260,
       ease: 'Quad.easeIn',
-      onComplete: () => s.setTint(0x7a7068),
+      onComplete: () => greyCorpse(ctx.scene, s),
     });
     view.offY = -4;
     ctx.scene.tweens.add({ targets: view, offY: 0, duration: 260, ease: 'Bounce.easeOut' });
@@ -199,7 +198,7 @@ export const Bricks = {
     if (view.bricks.panic !== 'exclaim') return;
     const s = view.sprite;
     const t = ctx.scene.add
-      .text(s.x, s.y - s.displayHeight * 0.7, '!', { fontFamily: FONT, fontSize: '28px', color: '#ffffff', stroke: '#000000', strokeThickness: 6 })
+      .text(s.x, s.y - s.displayHeight * 0.7, '!', textStyle(28))
       .setOrigin(0.5, 1)
       .setDepth(9500);
     ctx.scene.tweens.add({ targets: t, y: t.y - 24, alpha: 0, duration: 900, ease: 'Quad.easeOut', onComplete: () => t.destroy() });

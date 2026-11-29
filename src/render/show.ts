@@ -1,12 +1,13 @@
 // Le spectacle autour du combat : l'empereur dans sa loge, les annonces du commentateur, les
 // répliques des héros en bulles. Uniquement visuel.
 import type Phaser from 'phaser';
+import { PRIORITY } from './announcer';
 import type { HeroDef, TeamId } from '../data/schema';
 import type { Battle } from '../sim/battle';
-import type { BattleEvent, Unit } from '../sim/types';
+import type { BattleEvent } from '../sim/types';
 import { manifest, type DjArt, type Staging } from './manifest';
 import { DARK_OUTLINE } from './pixels';
-import { rand, seedTick } from './random';
+import { seedTick } from './random';
 import { SAFE } from './safeZone';
 import { TEAM_COLORS, TEXT, textStyle } from './text';
 
@@ -86,7 +87,8 @@ interface Bubble {
 
 export interface ShowHooks {
   banner(text: string, color: string, hold?: number): void;
-  toast(text: string): void;
+  /** Annonce dans le bandeau unique, avec sa priorité (src/render/announcer.ts). */
+  toast(text: string, priority?: number): void;
   focus(target: () => { x: number; y: number }): void;
   spriteOf(unit: number): Phaser.GameObjects.Sprite | undefined;
   /** Exécute fn après `delay` secondes de combat (tick de simulation, pas framerate). */
@@ -103,9 +105,6 @@ export class Show {
   private readonly djBottom?: Phaser.GameObjects.Sprite;
   private readonly emperorPos: { x: number; y: number };
   private bubbles: Bubble[] = [];
-  private nextAnnounceAt = 0;
-  private nextQuoteAt = 0;
-  private heroQuoteAt = new Map<number, number>();
   private recentKills = new Map<number, number[]>();
   private onFire = new Set<number>();
   private firstBlood = false;
@@ -118,7 +117,7 @@ export class Show {
     private readonly battle: Battle,
     private readonly scale: number,
     private readonly cfg: Staging['show'],
-    private readonly heroes: readonly HeroDef[],
+    _heroes: readonly HeroDef[],
     private readonly hooks: ShowHooks,
   ) {
     const f = battle.field;
@@ -235,19 +234,13 @@ export class Show {
     }
   }
 
-  /** Annonce du commentateur : portée par l'empereur, jamais deux à la fois. */
-  private announce(text: string, gesture: 'raise' | 'up' | 'down' | 'none' = 'raise'): void {
-    const now = this.battle.time;
-    if (now < this.nextAnnounceAt) return;
-    this.nextAnnounceAt = now + this.cfg.announceGapMs / 1000;
-    // Le texte passe en bandeau (interface fixe, lisible même en gros plan) ; l'empereur fait le geste.
-    this.gesture(gesture);
-    this.hooks.toast(text);
-  }
-
-  private gesture(gesture: 'raise' | 'up' | 'down' | 'none'): void {
-    if (gesture === 'raise' || gesture === 'none') this.hype();
-    else this.emperorSays(gesture === 'up' ? '!!!' : '...', 900, gesture);
+  /**
+   * Annonce du commentateur : le texte passe dans le bandeau unique (file par priorité, il choisit ce qui s'affiche),
+   * l'empereur ou le DJ fait le geste. Plus de bulle dans l'arène pendant le combat (brief du 29/11).
+   */
+  private announce(text: string, priority: number = PRIORITY.minor): void {
+    this.hype();
+    this.hooks.toast(text, priority);
   }
 
   /** Geste d'annonce : le DJ lève les bras (puis reprend ses platines), le roi sautille sur son trône. */
@@ -268,35 +261,17 @@ export class Show {
     this.scene.tweens.killTweensOf(e);
     this.scene.tweens.add({ targets: e, angle: 100, x: x0 + 10 * this.scale, y: y0 + 9 * this.scale, duration: 420, ease: 'Bounce.easeOut' });
     this.scene.tweens.add({ targets: e, angle: 0, x: x0, y: y0, delay: 1900, duration: 380, ease: 'Back.easeOut' });
-    this.emperorSays(line, 1800, 'none');
-  }
-
-  private heroLine(u: Unit, kind: 'cry' | 'fear' | 'win', chance = 1): void {
-    const def = this.heroes.find((h) => h.id === u.hero?.id);
-    const lines = def?.quotes[kind] ?? [];
-    const now = this.battle.time;
-    if (!lines.length || now < this.nextQuoteAt || now < (this.heroQuoteAt.get(u.index) ?? 0) || rand() > chance) return;
-    this.nextQuoteAt = now + 1.5;
-    this.heroQuoteAt.set(u.index, now + 4);
-    const sprite = this.hooks.spriteOf(u.index);
-    if (!sprite) return;
-    this.bubble(lines[Math.floor(rand() * lines.length)], () => ({ x: sprite.x, y: sprite.y - sprite.displayHeight - 46 }), 1400);
+    // Sans bulle pendant le combat : la chute se suffit à elle-même.
+    void line;
   }
 
   /** Coup d'envoi : l'empereur lance le combat, deux héros poussent leur cri de guerre (sauf après le face-à-face, où ils ont déjà parlé). */
   start(cries = true): void {
     // Appelé hors d'un tick (fin de l'intro) : on réamorce le flux pour ne dépendre que de la seed.
     seedTick(this.battle.tick);
-    this.emperorSays(this.cfg.lines.start, 1800, 'raise');
-    if (!cries) return;
-    const heroes = this.battle.units.filter((u) => u.hero);
-    for (let i = 0; i < 2 && heroes.length; i++) {
-      const u = heroes.splice(Math.floor(rand() * heroes.length), 1)[0];
-      this.hooks.later(0.7 + i * 0.9, () => {
-        this.nextQuoteAt = 0;
-        this.heroLine(u, 'cry');
-      });
-    }
+    // Le DJ lève les bras ; plus de bulle ni de cri de guerre : « COMBAT ! » suffit (un seul gros texte à la fois).
+    void cries;
+    this.hype();
   }
 
   onEvent(e: BattleEvent): void {
@@ -306,31 +281,26 @@ export class Show {
       const killer = e.killer >= 0 ? units[e.killer] : undefined;
       if (!this.firstBlood) {
         this.firstBlood = true;
-        this.announce(this.cfg.lines.firstBlood);
+        this.announce(this.cfg.lines.firstBlood, PRIORITY.minor);
       }
-      if (victim.hero) {
-        this.announce(this.cfg.lines.heroDown.replace('{hero}', victim.hero.name), 'down');
-      }
+      // Héros K.O. : annoncé par la scène (« X est K.O. ! », priorité haute), pas une deuxième fois ici.
       if (killer && killer.team !== victim.team) {
         const now = this.battle.time;
         const list = (this.recentKills.get(killer.index) ?? []).filter((t) => now - t < this.cfg.streakWindow);
         list.push(now);
         this.recentKills.set(killer.index, list);
         const name = killer.hero?.name;
-        if (list.length === 3) this.announce(name ? this.cfg.lines.tripleHero.replace('{hero}', name) : this.cfg.lines.triple);
+        if (list.length === 3) this.announce(name ? this.cfg.lines.tripleHero.replace('{hero}', name) : this.cfg.lines.triple, PRIORITY.minor);
         if (killer.hero && killer.kills >= this.cfg.onFireKills && !this.onFire.has(killer.index)) {
           this.onFire.add(killer.index);
-          this.announce(this.cfg.lines.onFire.replace('{hero}', killer.hero.name));
+          this.announce(this.cfg.lines.onFire.replace('{hero}', killer.hero.name), PRIORITY.incident);
         }
-        if (killer.hero) this.heroLine(killer, 'win', 0.35);
       }
-    } else if (e.type === 'panic') {
-      const u = units[e.unit];
-      if (u.hero) this.heroLine(u, 'fear');
+      // Plus de répliques de héros en bulle pendant le combat : dans l'arène, seules restent les onomatopées.
     } else if (e.type === 'incident' && e.event === 'meteor') {
-      this.announce(this.cfg.lines.meteor);
+      this.announce(this.cfg.lines.meteor, PRIORITY.minor);
     } else if (e.type === 'gag' && e.kind === 'headClash') {
-      this.announce(this.cfg.lines.headClash);
+      this.announce(this.cfg.lines.headClash, PRIORITY.minor);
     }
   }
 
@@ -375,7 +345,7 @@ export class Show {
     const lead: TeamId | null = Math.abs(sg - sb) < 0.04 ? this.leader : sg > sb ? 'gnomes' : 'goblins';
     const gap = Math.abs(sg - sb) / Math.max(sg, sb, 0.01);
     if (lead && this.leader && lead !== this.leader && this.trailedBy > 0.25) {
-      this.announce(this.cfg.lines.comeback.replace('{team}', TEAM_COLORS[lead].label));
+      this.announce(this.cfg.lines.comeback.replace('{team}', TEAM_COLORS[lead].label), PRIORITY.incident);
       this.hooks.comeback?.(lead);
       this.trailedBy = 0;
     }
@@ -386,7 +356,8 @@ export class Show {
 
   /** Fin : pouce levé vers le vainqueur (ou baissé sur un nul). */
   victory(winner: TeamId | 'draw'): void {
-    if (winner === 'draw') this.emperorSays(this.cfg.lines.draw, 1800, 'down');
-    else this.emperorSays(this.cfg.lines.victory.replace('{team}', TEAM_COLORS[winner].label), 1700, 'up');
+    // La victoire est déjà dans le bandeau : le DJ fait seulement son geste.
+    void winner;
+    this.hype();
   }
 }

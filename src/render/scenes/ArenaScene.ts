@@ -24,6 +24,8 @@ import { drawAccessory, drawPlaceholder, drawSpectator } from '../placeholders';
 import { rand, randAt, seedNoise, seedRender, seedTick, streamFrom } from '../random';
 import { overlayRects, SAFE } from '../safeZone';
 import { comicWord } from '../comic';
+import { Announcer, PRIORITY } from '../announcer';
+import { CHARTE } from '../charte';
 import { bossScale, Eggs, overlayColors, overlayTexture } from '../eggs';
 import { TEAM_COLORS, TEXT, textStyle } from '../text';
 import { upgradeFx } from '../upgradeFx';
@@ -139,21 +141,21 @@ interface Spectator {
 }
 
 /** Rayures diagonales en deux couleurs, raccordées verticalement (tuile de la barre sucre d'orge). */
-function stripeCanvas(width: number, period: number, [a, b]: [string, string]): HTMLCanvasElement {
+function stripeCanvas(height: number, period: number, [a, b]: [string, string]): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = period;
+  canvas.width = period;
+  canvas.height = height;
   const ctx = canvas.getContext('2d')!;
-  for (let y = 0; y < period; y++)
-    for (let x = 0; x < width; x++) {
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < period; x++) {
       ctx.fillStyle = (x + y) % period < period / 2 ? a : b;
       ctx.fillRect(x, y, 1, 1);
     }
   return canvas;
 }
 
-/** Barre de rapport de force verticale, sur le bord gauche (le seul sans overlay). */
-const BALANCE = { x: 18, w: 36, top: 304, bottom: 1160 } as const;
+/** Jauge de rapport de force horizontale, en haut, juste sous l'en-tête des réseaux (charte). */
+const BALANCE = CHARTE.gauge;
 
 /** Thème avec textBacking : aplat uni derrière le texte (règle « fond uni sous tout texte »). */
 function backed(extra: Phaser.Types.GameObjects.Text.TextStyle, pad: number): Phaser.Types.GameObjects.Text.TextStyle {
@@ -211,7 +213,9 @@ export class ArenaScene extends Phaser.Scene {
   private paused = false;
   private timeScale = 1;
   private ending = false;
-  private currentBanner?: Phaser.GameObjects.Text;
+  private announcer!: Announcer;
+  /** Dernière annonce de chaque sort de mini-boss (héros:capacité → s de combat). */
+  private spellSaidAt = new Map<string, number>();
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private director!: Director;
   private routed = new WeakSet<Phaser.GameObjects.GameObject>();
@@ -349,7 +353,7 @@ export class ArenaScene extends Phaser.Scene {
     this.juice = new Juice(this, this.particles, SCALE, manifest.staging.juice, manifest.staging.gore);
     this.show = new Show(this, this.battle, SCALE, manifest.staging.show, this.params.heroes ?? data.heroes, {
       banner: (text, color, hold) => this.banner(text, color, hold),
-      toast: (text) => this.toast(text),
+      toast: (text, priority) => this.toast(text, priority),
       focus: (target) => this.director.request('heroDuel', target, this.battle.time),
       spriteOf: (unit) => this.views[unit]?.sprite,
       later: (delay, fn) => this.atSim(delay, fn),
@@ -560,8 +564,8 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /**
-   * Interface permanente sur le bord gauche (seul côté sans overlay des réseaux) : barre de rapport de
-   * force verticale, gobelins en haut (ils partent du haut), gnomes en bas, effectifs à chaque bout.
+   * Interface permanente en haut (charte, brief du 29/11) : jauge de rapport de force horizontale juste sous l'en-tête
+   * des réseaux, vilains à gauche, lutins à droite, effectifs à chaque bout ; le bandeau d'annonce juste dessous.
    */
   private createHud(): void {
     this.balanceBar = this.add.graphics().setDepth(9902);
@@ -569,20 +573,21 @@ export class ArenaScene extends Phaser.Scene {
     const stripes = manifest.staging.balance.stripes;
     if (stripes) {
       const make = (team: 'gnomes' | 'goblins') => {
-        const key = `balance_stripes_${team}`;
-        if (!this.textures.exists(key)) this.textures.addCanvas(key, stripeCanvas(BALANCE.w, manifest.staging.balance.period, stripes[team]));
-        return this.add.tileSprite(BALANCE.x, BALANCE.top, BALANCE.w, 1, key).setOrigin(0).setDepth(9901);
+        const key = `balance_stripes_h_${team}`;
+        if (!this.textures.exists(key)) this.textures.addCanvas(key, stripeCanvas(BALANCE.h, manifest.staging.balance.period, stripes[team]));
+        return this.add.tileSprite(BALANCE.x, BALANCE.y, 1, BALANCE.h, key).setOrigin(0).setDepth(9901);
       };
       this.balanceStripes = { goblins: make('goblins'), gnomes: make('gnomes') };
     }
-    const cx = BALANCE.x + BALANCE.w / 2;
+    const cy = BALANCE.y + BALANCE.h / 2;
     this.hud = {
-      // Gobelins en haut de la barre, gnomes en bas.
-      right: this.add.text(cx, BALANCE.top - 10, '', textStyle(TEXT.S + 4, TEAM_COLORS.goblins.main)).setOrigin(0.5, 1).setDepth(9903),
-      left: this.add.text(cx, BALANCE.bottom + 10, '', textStyle(TEXT.S + 4, TEAM_COLORS.gnomes.main)).setOrigin(0.5, 0).setDepth(9903),
-      // Chrono discret, à côté du haut de la barre ; absent de la vidéo enregistrée (il n'apporte rien).
-      clock: this.add.text(BALANCE.x + BALANCE.w + 14, BALANCE.top + 4, '', textStyle(TEXT.XS, '#ffffff')).setOrigin(0, 0).setDepth(9903).setAlpha(0.7).setVisible(!this.params.record),
+      // Vilains à gauche de la jauge, lutins à droite.
+      right: this.add.text(BALANCE.x - 16, cy, '', textStyle(TEXT.S + 4, TEAM_COLORS.goblins.main)).setOrigin(1, 0.5).setDepth(9903),
+      left: this.add.text(BALANCE.x + BALANCE.w + 16, cy, '', textStyle(TEXT.S + 4, TEAM_COLORS.gnomes.main)).setOrigin(0, 0.5).setDepth(9903),
+      // Chrono discret, sous le bout gauche de la jauge ; absent de la vidéo enregistrée (il n'apporte rien).
+      clock: this.add.text(BALANCE.x - 16, cy + 30, '', textStyle(TEXT.XS, '#ffffff')).setOrigin(1, 0).setDepth(9903).setAlpha(0.7).setVisible(!this.params.record),
     };
+    this.announcer = new Announcer(this, { x: this.scale.width / 2, y: CHARTE.banner.y, w: CHARTE.banner.w, h: CHARTE.banner.h, depth: 9960 });
     // La seed n'a rien à faire dans la vidéo : seulement hors enregistrement, dans la zone basse.
     if (!this.params.record) {
       this.add
@@ -873,49 +878,27 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
 
-  private banner(text: string, color = '#ffffff', hold = 1600): void {
-    const { width: w, height: h } = this.scale;
-    // Un seul carton à la fois : le plus récent remplace le précédent.
-    if (this.currentBanner?.active) {
-      this.tweens.killTweensOf(this.currentBanner);
-      this.currentBanner.destroy();
-    }
-    void w;
-    void h;
-    // Bas de la zone sûre (tiers inférieur, au-dessus de la légende) : le carton ne couvre plus l'action qu'il annonce.
-    const t = this.add
-      .text(SAFE.centered.x + SAFE.centered.w / 2, SAFE.captionTop - 110, text, textStyle(52, color, backed({ wordWrap: { width: SAFE.centered.w - 40 }, align: 'center' }, 12)))
-      .setOrigin(0.5)
-      .setDepth(9960);
-    this.currentBanner = t;
-    t.setScale(0.4).setAlpha(0);
-    this.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 220, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: t, alpha: 0, delay: hold, duration: 300, onComplete: () => t.destroy() });
+  /** Annonce dans le bandeau unique (src/render/announcer.ts), par priorité. */
+  private banner(text: string, color = '#ffffff', hold = 1600, priority: number = PRIORITY.incident): void {
+    this.announcer.say(text, color, priority, hold);
   }
 
-  /** Annonce discrète en haut de l'écran (incidents d'arène). */
-  private toast(text: string): void {
-    const t = this.add
-      .text(SAFE.centered.x + SAFE.centered.w / 2, SAFE.top + 20, text, textStyle(TEXT.M - 4, '#ffb347', backed({ wordWrap: { width: SAFE.centered.w - 40 }, align: 'center' }, 8)))
-      .setOrigin(0.5)
-      .setDepth(9955)
-      .setAlpha(0);
-    this.tweens.add({ targets: t, alpha: 1, y: SAFE.top + 40, duration: 180 });
-    this.tweens.add({ targets: t, alpha: 0, delay: 1400, duration: 300, onComplete: () => t.destroy() });
+  /** Annonce secondaire (incidents, commentaires du DJ) : même bandeau, priorité donnée. */
+  private toast(text: string, priority: number = PRIORITY.incident): void {
+    this.announcer.say(text, CHARTE.palette.warn, priority);
   }
 
   /** Petit texte qui jaillit au-dessus d'une unité (attaque spéciale, raté). */
   /** Texte au-dessus d'une unité ; « comic » : interjection à la petite taille des onomatopées (staging.comic). */
-  private popup(u: Unit, text: string, color: string, size: number | 'comic'): void {
+  private popup(u: Unit, text: string, color: string, _size: 'comic' = 'comic'): void {
     const v = this.views[u.index];
-    const px = size === 'comic' ? manifest.staging.comic.size : Math.max(TEXT.XS + 2, size);
-    const t = this.add.text(v.sprite.x, v.sprite.y - v.sprite.displayHeight - 40, text, textStyle(px, color, backed({}, 4))).setOrigin(0.5, 1).setDepth(9850);
-    this.tweens.add({ targets: t, y: t.y - 40, alpha: 0, delay: 350, duration: 650, onComplete: () => t.destroy() });
+    comicWord(this, v.sprite.x, v.sprite.y - v.sprite.displayHeight - 30, text, color, rand, 0);
   }
 
   // ---------------------------------------------------------------- boucle
 
   update(_time: number, delta: number): void {
+    this.announcer?.update();
     const dtMs = this.battle.dt * 1000;
     if (this.seekTo !== undefined && this.running) this.advanceSeek(delta);
     else if (this.running && !this.paused) {
@@ -1209,11 +1192,16 @@ export class ArenaScene extends Phaser.Scene {
             if (cin.heroDeath.enabled && early && !this.ending) this.bulletTime(target, cin.heroDeath);
             else if (k) this.director.request('heroDuel', target, this.battle.time);
             else this.director.request('heroDeath', target, this.battle.time);
+            // Barre de vie retirée tout de suite ; le nom s'estompe puis disparaît (le K.O. est annoncé dans le bandeau).
             const hud = this.heroHud.get(e.unit);
-            hud?.name.setAlpha(0.6);
+            if (hud) {
+              hud.bar.clear().setVisible(false);
+              this.tweens.killTweensOf(hud.name);
+              this.tweens.add({ targets: hud.name, alpha: 0, duration: CHARTE.heroDown.nameFadeMs, ease: 'Quad.easeIn', onComplete: () => hud.name.setVisible(false) });
+            }
             this.balanceFlash = 1;
             this.balanceKick = 1;
-            this.banner(`${u.hero.name} est K.O. !`, TEAM_COLORS[u.team].main, 1200);
+            this.banner(`${u.hero.name} est K.O. !`, TEAM_COLORS[u.team].main, 1800, PRIORITY.heroDown);
           }
           break;
         }
@@ -1295,7 +1283,16 @@ export class ArenaScene extends Phaser.Scene {
             const s = this.views[e.unit].sprite;
             this.director.request('misfire', () => s, this.battle.time);
           }
-          else if (eq) this.popup(u, eq.short.toUpperCase() + ' !', '#ffe14a', TEXT.XS + 2);
+          // Actions courantes (capacités innées : roulade, batte…) : plus de texte, l'animation suffit.
+          // Sorts des mini-boss (upgrades votées) : annoncés dans le bandeau, une fois de temps en temps.
+          const def = u.equipment.find((x) => x.id === e.ability);
+          if (!e.misfire && eq && def && u.hero && !def.innate) {
+            const key = `${u.index}:${eq.id}`;
+            if (this.battle.time >= (this.spellSaidAt.get(key) ?? -Infinity)) {
+              this.spellSaidAt.set(key, this.battle.time + 14);
+              this.banner(`${u.hero.name} : ${def.label.toUpperCase()} !`, TEAM_COLORS[u.team].main, 1500, PRIORITY.spell);
+            }
+          }
           // Coup spécial au contact (batte de Triple T) : le héros frappe avec son animation de coup.
           const first = eq?.special?.effects[0];
           if (!e.misfire && first?.type === 'damage' && first.radius === 0) this.playStrike(this.views[e.unit], 'attack', 0);
@@ -1329,7 +1326,7 @@ export class ArenaScene extends Phaser.Scene {
           this.fxLayer.telegraph(e.visual, e.x, e.y, e.radius, e.duration);
           break;
         case 'incident':
-          this.toast(e.label);
+          this.toast(e.label, PRIORITY.incident);
           this.cheer('gnomes', 0.3);
           this.cheer('goblins', 0.3);
           break;
@@ -1533,8 +1530,7 @@ export class ArenaScene extends Phaser.Scene {
     this.time.delayedCall(250, () => (s.tint === undefined ? s.sprite.clearTint() : s.sprite.setTint(s.tint)));
     this.tweens.add({ targets: s.sprite, y: s.baseY - 5 * SCALE, duration: 110, yoyo: true });
     if (!shout) return;
-    const ouch = this.add.text(Math.min(s.sprite.x, 820), s.baseY - 9 * SCALE, 'AÏE !', textStyle(manifest.staging.comic.size, '#ffffff')).setOrigin(0.5, 1).setDepth(9850);
-    this.tweens.add({ targets: ouch, y: ouch.y - 30, alpha: 0, delay: 300, duration: 500, onComplete: () => ouch.destroy() });
+    comicWord(this, Math.min(s.sprite.x, 820), s.baseY - 12 * SCALE, 'AÏE !', '#ffffff', rand, 0);
   }
 
   private ejectSpectator(s: Spectator, shout: boolean, rand: () => number): void {
@@ -1567,8 +1563,7 @@ export class ArenaScene extends Phaser.Scene {
       onComplete: () => sprite.destroy(),
     });
     if (shout) {
-      const ouch = this.add.text(Math.min(Math.max(x0, 100), 820), s.baseY - 9 * SCALE, 'AÏE !', textStyle(manifest.staging.comic.size, '#ffffff')).setOrigin(0.5, 1).setDepth(9850);
-      this.tweens.add({ targets: ouch, y: ouch.y - 30, alpha: 0, delay: 300, duration: 500, onComplete: () => ouch.destroy() });
+      comicWord(this, Math.min(Math.max(x0, 100), 820), s.baseY - 12 * SCALE, 'AÏE !', '#ffffff', rand, 0);
     }
   }
 
@@ -1673,7 +1668,7 @@ export class ArenaScene extends Phaser.Scene {
     const center = { x: this.scale.width / 2, y: SAFE.centerY };
     if (cin.lastKO.enabled) {
       this.bulletTime(last ? () => last : () => center, cin.lastKO, true);
-      if (r.winner !== 'draw') this.banner(cin.lastKOText, '#ffffff', Math.max(400, cin.lastKO.ms - 300));
+      if (r.winner !== 'draw') this.banner(cin.lastKOText, '#ffffff', Math.max(400, cin.lastKO.ms - 300), PRIORITY.end);
     } else {
       this.slowmo = cfg.slowmo;
       if (last) this.director.request('lastStand', () => last, this.battle.time, 1.2);
@@ -1684,7 +1679,7 @@ export class ArenaScene extends Phaser.Scene {
       this.director.release(this.battle.time);
       if (r.winner !== 'draw') this.winnerShot(r.winner);
       const label = r.winner === 'draw' ? 'MATCH NUL !' : `VICTOIRE DES ${TEAM_COLORS[r.winner].label} !`;
-      this.banner(label, r.winner === 'draw' ? '#ffffff' : TEAM_COLORS[r.winner].main, 2200);
+      this.banner(label, r.winner === 'draw' ? '#ffffff' : TEAM_COLORS[r.winner].main, 2200, PRIORITY.end);
       this.show.victory(r.winner);
       if (r.winner !== 'draw') this.celebrate(r.winner);
       this.finalGag();
@@ -1858,7 +1853,9 @@ export class ArenaScene extends Phaser.Scene {
     const units = this.battle.units;
     for (let i = 0; i < units.length; i++) {
       const v = this.views[i];
-      const a = 1 - 0.55 * this.stormFade(units[i].x, units[i].y);
+      const fade = 1 - 0.55 * this.stormFade(units[i].x, units[i].y);
+      // Corps : déjà plus transparent (charte), la tempête l'estompe encore.
+      const a = units[i].state === 'dead' && v.sprite.texture.key.endsWith('__grey') ? CHARTE.corpse.alpha * fade : fade;
       if (v.sprite.alpha === a) continue;
       v.sprite.setAlpha(a);
       v.skin?.setAlpha(a);
@@ -1867,9 +1864,9 @@ export class ArenaScene extends Phaser.Scene {
       fx?.crown?.setAlpha(a);
       fx?.aura?.setAlpha(0.85 * a);
       const hud = this.heroHud.get(i);
-      if (hud) {
+      if (hud && units[i].state !== 'dead') {
         hud.bar.setAlpha(a);
-        hud.name.setAlpha((units[i].state === 'dead' ? 0.6 : 1) * a);
+        hud.name.setAlpha(a);
       }
     }
   }
@@ -1901,7 +1898,7 @@ export class ArenaScene extends Phaser.Scene {
     this.cameras.main.shake(260, 0.012);
     sound.play('explosion');
     sound.play('cheer');
-    this.show.emperorSays(cfg.line, 1600, 'none');
+    // Plus de bulle du DJ pendant le combat (brief du 29/11) : l'explosion du public se suffit.
     this.atSim(cfg.respawnMs / 1000, () => {
       for (const s of block) {
         // Il revient, sonné : gris, il titube.
@@ -2328,32 +2325,31 @@ export class ArenaScene extends Phaser.Scene {
    */
   private drawBalance(): void {
     const g = this.balanceBar;
-    const { x, w: bw, top, bottom } = BALANCE;
-    const bh = bottom - top;
+    const { x, y, w: bw, h: bh } = BALANCE;
     // La jonction tremble sur les gros coups (oscillation en temps de combat, pas de tirage).
     const jitter = Math.sin(this.battle.time * 97) * 14 * this.balanceKick;
-    const split = Math.round(Phaser.Math.Clamp(top + bh * (1 - this.balanceShown) + jitter, top, bottom));
+    // Vilains à gauche (leur part : 1 - balanceShown), lutins à droite.
+    const split = Math.round(Phaser.Math.Clamp(x + bw * (1 - this.balanceShown) + jitter, x, x + bw));
     g.clear();
     const stripes = this.balanceStripes;
+    // Contour noir unique (charte) ; les rayures passent dedans.
+    g.fillStyle(0x000000, 1).fillRect(x - 5, y - 5, bw + 10, 5).fillRect(x - 5, y + bh, bw + 10, 5).fillRect(x - 5, y, 5, bh).fillRect(x + bw, y, 5, bh);
     if (stripes) {
-      // Sucre d'orge : le cadre noir passe derrière les rayures (graphics au-dessus : on ne dessine que le contour).
-      g.fillStyle(0x000000, 1).fillRect(x - 5, top - 5, bw + 10, 5).fillRect(x - 5, bottom, bw + 10, 5).fillRect(x - 5, top, 5, bh).fillRect(x + bw, top, 5, bh);
-      stripes.goblins.setPosition(x, top).setSize(bw, Math.max(1, split - top)).setVisible(split > top);
-      stripes.gnomes.setPosition(x, split).setSize(bw, Math.max(1, bottom - split)).setVisible(bottom > split);
-      stripes.goblins.tilePositionY = this.balanceScroll;
-      stripes.gnomes.tilePositionY = this.balanceScroll + (split - top);
+      stripes.goblins.setPosition(x, y).setSize(Math.max(1, split - x), bh).setVisible(split > x);
+      stripes.gnomes.setPosition(split, y).setSize(Math.max(1, x + bw - split), bh).setVisible(x + bw > split);
+      stripes.goblins.tilePositionX = this.balanceScroll;
+      stripes.gnomes.tilePositionX = this.balanceScroll + (split - x);
     } else {
-      g.fillStyle(0x000000, 1).fillRect(x - 5, top - 5, bw + 10, bh + 10);
-      g.fillStyle(TEAM_COLORS.goblins.bar, 1).fillRect(x, top, bw, split - top);
-      g.fillStyle(TEAM_COLORS.gnomes.bar, 1).fillRect(x, split, bw, bottom - split);
+      g.fillStyle(TEAM_COLORS.goblins.bar, 1).fillRect(x, y, split - x, bh);
+      g.fillStyle(TEAM_COLORS.gnomes.bar, 1).fillRect(split, y, x + bw - split, bh);
     }
-    // Reflet sur le côté, jonction qui brille sur les gros coups (et flashe quand un héros tombe).
-    g.fillStyle(0xffffff, 0.25).fillRect(x, top, 6, bh);
+    // Reflet en haut, jonction qui brille sur les gros coups (et flashe quand un héros tombe).
+    g.fillStyle(0xffffff, 0.25).fillRect(x, y, bw, 6);
     const glow = 0.6 + 0.4 * this.balanceKick;
-    g.fillStyle(0xffffff, glow).fillRect(x - 8, split - 3, bw + 16, 6);
+    g.fillStyle(0xffffff, glow).fillRect(split - 3, y - 8, 6, bh + 16);
     if (this.balanceFlash > 0) {
-      g.fillStyle(0xffffff, this.balanceFlash * 0.7).fillRect(x, top, bw, bh);
-      g.fillStyle(0xffe14a, this.balanceFlash).fillRect(x - 12, split - 6, bw + 24, 12);
+      g.fillStyle(0xffffff, this.balanceFlash * 0.7).fillRect(x, y, bw, bh);
+      g.fillStyle(0xffe14a, this.balanceFlash).fillRect(split - 6, y - 12, 12, bh + 24);
     }
   }
 

@@ -14,7 +14,8 @@
 //   ?prev=kevin:laser_goggles:120,340,95   vote précédent à révéler en ouverture (essais ; voix facultatives)
 //   ?finale=gifts       fin de combat : blizzard (défaut à l'accueil), gifts (cadeaux explosifs), invasion (le public), hasard (tirage par seed, défaut dans un arc)
 //   ?theme=noel         thème visuel (src/render/themes/noel.json) : mêmes règles, autres assets ; Noël par défaut, ?theme=base pour le thème de base
-import '@fontsource/press-start-2p';
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/pixelify-sans/700.css';
 import Phaser from 'phaser';
 import { startRecording } from './capture/recorder';
 import { sound } from './render/audio';
@@ -28,11 +29,13 @@ import { ResultScene } from './render/scenes/ResultScene';
 import { startBenchPage } from './tools/benchPage';
 import { applyThemeLabels, theme, themeId } from './render/themes';
 import { findArc } from './regie/store';
+import { installCrispText } from './render/text';
 
 const params = new URLSearchParams(location.search);
 async function main() {
   if (theme.name) document.title = theme.name;
-  await document.fonts.load('16px "Press Start 2P"');
+  await document.fonts.load('22px "Pixelify Sans"');
+  installCrispText(Phaser.GameObjects.Text);
   if (params.get('mode') === 'bench') {
     startBenchPage(document.getElementById('game')!, params);
     return;
@@ -82,7 +85,7 @@ async function main() {
     game.events.once(Phaser.Core.Events.READY, () => {
       const name = [params.get('arc'), arena.episode && `ep${String(arena.episode.number).padStart(2, '0')}`, `seed${arena.seed}`].filter(Boolean).join('-');
       const badge = document.createElement('div');
-      badge.style.cssText = 'position:fixed;top:8px;left:8px;color:#ff5050;font:12px "Press Start 2P",monospace;z-index:10';
+      badge.style.cssText = 'position:fixed;top:8px;left:8px;color:#ff5050;font:12px "Pixelify Sans",monospace;z-index:10';
       document.body.append(badge);
       let recording: ReturnType<typeof startRecording>;
       try {
@@ -106,7 +109,7 @@ function waitForClick(label: string): Promise<void> {
     const button = document.createElement('button');
     button.textContent = label;
     button.style.cssText =
-      'position:fixed;inset:0;margin:auto;width:min(80vw,520px);height:120px;font:18px "Press Start 2P",monospace;color:#fff;background:#d83b3b;border:6px solid #000;cursor:pointer;z-index:20';
+      'position:fixed;inset:0;margin:auto;width:min(80vw,520px);height:120px;font:18px "Pixelify Sans",monospace;color:#fff;background:#d83b3b;border:6px solid #000;cursor:pointer;z-index:20';
     button.onclick = () => {
       button.remove();
       resolve();
@@ -218,7 +221,7 @@ function warnIfEpisodeDiverged(arena: ArenaParams): void {
   console.warn(message);
   const badge = document.createElement('div');
   badge.textContent = message;
-  badge.style.cssText = 'position:fixed;bottom:8px;left:8px;right:8px;color:#ffb347;font:11px/1.5 "Press Start 2P",monospace;z-index:10';
+  badge.style.cssText = 'position:fixed;bottom:8px;left:8px;right:8px;color:#ffb347;font:11px/1.5 "Pixelify Sans",monospace;z-index:10';
   document.body.append(badge);
 }
 
@@ -272,6 +275,6 @@ main().catch((e) => {
   console.error(e);
   const box = document.createElement('div');
   box.textContent = `✗ ${(e as Error).message}`;
-  box.style.cssText = 'position:fixed;inset:16px;color:#ff6b6b;font:12px/1.6 "Press Start 2P",monospace;white-space:pre-wrap;z-index:30';
+  box.style.cssText = 'position:fixed;inset:16px;color:#ff6b6b;font:12px/1.6 "Pixelify Sans",monospace;white-space:pre-wrap;z-index:30';
   document.body.append(box);
 });

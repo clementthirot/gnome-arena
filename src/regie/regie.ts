@@ -2,6 +2,7 @@
 // (biome, effectifs, incidents, gags), compter les votes, clore un arc. Les arcs sont lus et
 // écrits par le relais du serveur de dev (vite.config.ts), qui les valide avant d'écrire. Sans relais
 // (version en ligne sur GitHub Pages), ils sont gardés dans ce navigateur : voir store.ts.
+import '@fontsource/pixelify-sans/400.css';
 import { loadGameData } from '../data';
 import { applyThemeLabels, BASE_THEME, THEMES, themeId } from '../render/themes';
 import {

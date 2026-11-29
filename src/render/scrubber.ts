@@ -48,7 +48,7 @@ function button(text: string, title: string): HTMLButtonElement {
   b.title = title;
   b.setAttribute('aria-label', title);
   b.style.cssText =
-    'flex:1 1 auto;min-width:36px;height:40px;padding:0 4px;white-space:nowrap;font:11px "Press Start 2P",monospace;color:#fff;background:#2a2438;border:2px solid #000;border-radius:8px;cursor:pointer;touch-action:manipulation';
+    'flex:1 1 auto;min-width:36px;height:40px;padding:0 4px;white-space:nowrap;font:11px "Pixelify Sans",monospace;color:#fff;background:#2a2438;border:2px solid #000;border-radius:8px;cursor:pointer;touch-action:manipulation';
   return b;
 }
 
@@ -59,7 +59,7 @@ function build(): void {
   root.style.cssText =
     'position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(96vw,640px);box-sizing:border-box;' +
     'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;background:rgba(14,12,20,.88);border:2px solid #000;border-radius:12px;' +
-    'color:#e8e0f8;font:11px "Press Start 2P",monospace;z-index:15;transition:opacity .25s;touch-action:manipulation';
+    'color:#e8e0f8;font:11px "Pixelify Sans",monospace;z-index:15;transition:opacity .25s;touch-action:manipulation';
 
   // ---- affichage façon lecteur vidéo
   let visible = false;
