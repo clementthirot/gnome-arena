@@ -304,7 +304,17 @@ export class Battle implements EffectHost {
     this.tick++;
     this.grid.rebuild(this.units, (u) => u.state !== 'dead');
     for (const u of this.units) {
-      if (u.state !== 'dead' && u.z <= 0) u.vx = u.vy = 0;
+      if (u.state !== 'dead' && u.z <= 0) {
+        // Combat fini : les survivants s'arrêtent net là où ils sont (plus d'errance ni de bousculade),
+        // seul le recul du dernier coup finit de s'amortir. Le rendu les fait fêter sur place.
+        u.vx = u.vy = 0;
+        u.x += u.kx * this.dt;
+        u.y += u.ky * this.dt;
+        u.kx *= this.decayPerTick;
+        u.ky *= this.decayPerTick;
+        this.clampToField(u);
+        continue;
+      }
       this.move(u);
     }
     // Les projectiles encore en vol finissent leur course, sans effet.

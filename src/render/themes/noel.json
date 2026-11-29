@@ -3381,6 +3381,110 @@
           "roulette": "Place aux cadeaux !",
           "victory": "Joyeux Noël aux {team} !"
         }
+      },
+      "crowd": {
+        "props": [
+          {
+            "url": "sprites/themes/noel/arena/gingerbread_house.png",
+            "size": 26,
+            "x": 38,
+            "stand": "top",
+            "row": 2
+          },
+          {
+            "url": "sprites/themes/noel/arena/candy_cane.png",
+            "size": 15,
+            "x": 62,
+            "stand": "top",
+            "row": 0
+          },
+          {
+            "url": "sprites/themes/noel/arena/gingerbread_man_cheer.png",
+            "size": 16,
+            "cheer": true,
+            "x": 92,
+            "stand": "top",
+            "row": 1
+          },
+          {
+            "url": "sprites/themes/noel/arena/gingerbread_man_wave.png",
+            "size": 16,
+            "cheer": true,
+            "x": 180,
+            "stand": "top",
+            "row": 1,
+            "flip": true
+          },
+          {
+            "url": "sprites/themes/noel/arena/candy_cane.png",
+            "size": 15,
+            "x": 208,
+            "stand": "top",
+            "row": 0,
+            "flip": true
+          },
+          {
+            "url": "sprites/themes/noel/arena/gingerbread_house.png",
+            "size": 26,
+            "x": 232,
+            "stand": "top",
+            "row": 2,
+            "flip": true
+          },
+          {
+            "url": "sprites/themes/noel/arena/gingerbread_man_wave.png",
+            "size": 16,
+            "cheer": true,
+            "x": 36,
+            "stand": "bottom",
+            "row": 1
+          },
+          {
+            "url": "sprites/themes/noel/arena/gumdrops.png",
+            "size": 10,
+            "x": 70,
+            "stand": "bottom",
+            "row": 0
+          },
+          {
+            "url": "sprites/themes/noel/arena/candy_cane.png",
+            "size": 15,
+            "x": 104,
+            "stand": "bottom",
+            "row": 0
+          },
+          {
+            "url": "sprites/themes/noel/arena/gingerbread_house.png",
+            "size": 26,
+            "x": 135,
+            "stand": "bottom",
+            "row": 2
+          },
+          {
+            "url": "sprites/themes/noel/arena/candy_cane.png",
+            "size": 15,
+            "x": 166,
+            "stand": "bottom",
+            "row": 0,
+            "flip": true
+          },
+          {
+            "url": "sprites/themes/noel/arena/gumdrops.png",
+            "size": 10,
+            "x": 200,
+            "stand": "bottom",
+            "row": 0
+          },
+          {
+            "url": "sprites/themes/noel/arena/gingerbread_man_cheer.png",
+            "size": 16,
+            "cheer": true,
+            "x": 234,
+            "stand": "bottom",
+            "row": 1,
+            "flip": true
+          }
+        ]
       }
     }
   }

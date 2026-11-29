@@ -477,8 +477,23 @@ export class ArenaScene extends Phaser.Scene {
       return { entry, texture, columns };
     };
     const sheets = { gnomes: fanSheet('gnomes'), goblins: fanSheet('goblins') };
+    // Décors des gradins (pain d'épice du thème Noël) : posés d'abord, les supporters qui seraient dessous sont retirés.
+    const rowY = (stand: 'top' | 'bottom', row: number) => (stand === 'top' ? field.y - 8 - row * 9 : field.y + field.height + 14 + row * 9);
+    const props: { x: number; y: number; w: number; h: number }[] = [];
+    for (const prop of cfg.props) {
+      const key = `crowd_prop_${prop.url}`;
+      if (!this.textures.exists(key) || failed?.has(key)) continue;
+      const y = rowY(prop.stand, prop.row) + 2;
+      const img = this.add.image(Math.round(prop.x) * SCALE, y * SCALE, key).setOrigin(0.5, 1).setFlipX(prop.flip);
+      const k = prop.size / img.height;
+      img.setScale(k * SCALE).setDepth(-900 + y);
+      props.push({ x: prop.x, y, w: img.width * k, h: prop.size });
+      if (prop.cheer) this.spectators.push({ sprite: img, baseY: y * SCALE, phase: rand() * Math.PI * 2, side: prop.stand === 'top' ? 'goblins' : 'gnomes' });
+    }
+    const underProp = (x: number, y: number) => props.some((p) => Math.abs(x - p.x) < p.w / 2 + 3 && y > p.y - p.h - 2 && y < p.y + 7);
     const place = (x: number, y: number, side: 'gnomes' | 'goblins', facing: 'south' | 'north' | 'east' | 'west') => {
       if (Show.logeContains(field, x, y)) return;
+      if (underProp(x, y)) return;
       if (manifest.staging.show.runningGag && Math.abs(x - this.gagSpot.x) < 4 && Math.abs(y - this.gagSpot.y) < 6) return;
       const sheet = sheets[side];
       if (sheet) {
