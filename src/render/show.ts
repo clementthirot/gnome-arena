@@ -166,12 +166,13 @@ export class Show {
     // En bas, le DJ se tient devant sa cabine (pieds sous elle) ; en haut, derrière, mains sur le plateau.
     const pos = { x: cx, y: side === 'top' ? top + 9 * s + 16 * s * 1.25 : top + booth.height * s + 4 };
     const sprite = scene.add.sprite(cx * scale, pos.y * scale, `${key}_dance`, 0).setScale(scale * s * 1.25).setOrigin(0.5, 1);
-    sprite.setDepth(side === 'top' ? -301 : -299);
+    // Sous le voile du blizzard (-405) comme les gradins : DJ et cabines s'assombrissent avec la tempête.
+    sprite.setDepth(side === 'top' ? -411 : -409);
     sprite.play(`${key}_dance`);
     sprite.on(`animationcomplete-${key}_hype`, () => sprite.play(`${key}_dance`));
-    scene.add.image(cx * scale, top * scale, `${key}_booth`).setScale(scale * s).setOrigin(0.5, 0).setDepth(-300);
+    scene.add.image(cx * scale, top * scale, `${key}_booth`).setScale(scale * s).setOrigin(0.5, 0).setDepth(-410);
     // Disques qui tournent : un reflet blanc fait le tour de chaque étiquette.
-    const glints = dj.records.map(() => scene.add.rectangle(0, 0, scale * 0.8, scale * 0.8, 0xffffff).setDepth(-299.5));
+    const glints = dj.records.map(() => scene.add.rectangle(0, 0, scale * 0.8, scale * 0.8, 0xffffff).setDepth(-409.5));
     if (glints.length) {
       const k = scale * s;
       const turn = side === 'top' ? 1 : -1;
