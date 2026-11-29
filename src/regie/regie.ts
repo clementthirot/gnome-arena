@@ -22,6 +22,7 @@ import {
 import type { TeamId } from '../data/schema';
 import { END_LABEL, WINNER_LABEL } from '../tools/metrics';
 import { freezeEpisode } from './freeze';
+import { mechanicsSection } from './mechanics';
 import { scenettesFor } from '../render/hook';
 import { localArcs, offlineArcs, relayArcs, resetLocalArcs, saveLocalArc } from './store';
 import type { ScoutMessage, ScoutRequest, ScoutRow } from './scout.worker';
@@ -803,11 +804,11 @@ function render(): void {
   themeSelect.title = arc?.theme ? `Thème imposé par l'arc ${arc.id}` : 'Thème de la régie et de l’aperçu';
   if (offline) app.append(offlineSection());
   if (!arc) {
-    app.append(endSection({ id: 'arc', title: '', heroes: [], status: 'closed', settings: {}, episodes: [] } as Arc));
+    app.append(endSection({ id: 'arc', title: '', heroes: [], status: 'closed', settings: {}, episodes: [] } as Arc), mechanicsSection(data, el));
     return;
   }
   arcInfo.textContent = `${arc.episodes.length} épisode(s) · ${arc.status === 'open' ? 'ouvert' : 'clos'}`;
-  app.append(nextSection(arc), arcSection(arc), settingsSection(arc), endSection(arc));
+  app.append(nextSection(arc), arcSection(arc), settingsSection(arc), endSection(arc), mechanicsSection(data, el));
 }
 
 arcSelect.onchange = () => {

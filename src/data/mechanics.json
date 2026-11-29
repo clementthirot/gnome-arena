@@ -1,0 +1,614 @@
+{
+  "$comment": "Catalogue des mécaniques du jeu, affiché dans la régie (section MÉCANIQUES) pour faire le tri et mettre à jour les assets. assets = clés du manifeste (assets, effects, accessories, overlays) dont la régie montre l'état : image, dessin de secours ou absent. Les upgrades, incidents et signatures des héros sont listés automatiquement depuis les données.",
+  "mechanics": [
+    {
+      "id": "roles",
+      "category": "Combat : unités",
+      "name": "Rôles de troupe",
+      "what": "Fantassin, archer, chargeur, tirailleur, lanceur de sorts : portée, distance gardée, attaques.",
+      "data": "roles.json",
+      "assets": [
+        "gnome_melee",
+        "gnome_archer",
+        "gnome_charger",
+        "gnome_mage",
+        "goblin_melee",
+        "goblin_archer",
+        "goblin_charger",
+        "goblin_shaman"
+      ]
+    },
+    {
+      "id": "personalities",
+      "category": "Combat : unités",
+      "name": "Personnalités",
+      "what": "Ordinaire, peureux, téméraire, vaillant, prudent, fourbe : tendances (distance, panique, caprice, vitesse).",
+      "data": "personalities.json",
+      "assets": []
+    },
+    {
+      "id": "deployment",
+      "category": "Combat : unités",
+      "name": "Déploiement et réserve",
+      "what": "Rangs lâches, mêlée devant ; une part des troupes entre plus tard par l'arrière.",
+      "data": "battle.json deployment",
+      "assets": []
+    },
+    {
+      "id": "flank",
+      "category": "Combat : unités",
+      "name": "Contournement par les flancs",
+      "what": "Quelques fantassins du premier rang passent par un côté avant d'engager.",
+      "data": "battle.json deployment.flankShare",
+      "assets": []
+    },
+    {
+      "id": "targeting",
+      "category": "Combat : unités",
+      "name": "Choix de cible",
+      "what": "Cible la plus proche pondérée : évite les cibles saturées, attiré par les fuyards, change si bloqué.",
+      "data": "battle.json rules.tuning.targeting",
+      "assets": []
+    },
+    {
+      "id": "melee",
+      "category": "Combat : unités",
+      "name": "Coup de poing et coup de pied",
+      "what": "Coup au contact avec temps d'armé ; parfois un coup de pied plus fort.",
+      "data": "battle.json rules.tuning.melee",
+      "assets": [
+        "gnome_melee"
+      ]
+    },
+    {
+      "id": "ranged",
+      "category": "Combat : unités",
+      "name": "Tirs",
+      "what": "Projectile en cloche vers la position visée, avec dispersion : la cible peut esquiver.",
+      "data": "roles.json attacks",
+      "assets": [
+        "arrow"
+      ]
+    },
+    {
+      "id": "keepdistance",
+      "category": "Combat : unités",
+      "name": "Garder ses distances",
+      "what": "Les tireurs reculent, tiennent leur position en glissant, se retournent acculés au mur.",
+      "data": "battle.json rules.tuning.ranged",
+      "assets": []
+    },
+    {
+      "id": "charge",
+      "category": "Combat : unités",
+      "name": "Charge",
+      "what": "Ruée en ligne droite, impact qui projette la cible et écarte les voisins.",
+      "data": "roles.json charge",
+      "assets": [
+        "dust"
+      ]
+    },
+    {
+      "id": "morale",
+      "category": "Combat : unités",
+      "name": "Moral, panique et ruée téméraire",
+      "what": "Le moral baisse sous les coups et les morts voisines ; panique et fuite, ou ruée d'un peureux.",
+      "data": "battle.json rules",
+      "assets": []
+    },
+    {
+      "id": "underdog",
+      "category": "Combat : unités",
+      "name": "Rage du camp mené",
+      "what": "Le camp en retard frappe plus fort : empêche l'effet boule de neige.",
+      "data": "battle.json rules.underdog",
+      "assets": []
+    },
+    {
+      "id": "specials",
+      "category": "Combat : unités",
+      "name": "Capacités spéciales",
+      "what": "Portée, recharge, raté éventuel (vers un allié, sur soi, au hasard), plafond par combat, anticipation, déclenchement sur seuil de PV.",
+      "data": "equipment.json special",
+      "assets": []
+    },
+    {
+      "id": "spells",
+      "category": "Combat : unités",
+      "name": "Sorts des lanceurs",
+      "what": "Orbe magique : recul, ralentissement et dégâts de zone.",
+      "data": "roles.json caster.spell",
+      "assets": [
+        "magic_orb",
+        "magic_ring"
+      ]
+    },
+    {
+      "id": "knockback",
+      "category": "Combat : physique",
+      "name": "Recul",
+      "what": "Les coups repoussent selon la masse ; amorti dans le temps (selon le biome).",
+      "data": "battle.json rules.knockbackDecay",
+      "assets": []
+    },
+    {
+      "id": "airborne",
+      "category": "Combat : physique",
+      "name": "Projection en l'air",
+      "what": "Gros recul = envol ; vol balistique, rebonds, atterrissage avec dégâts et étourdissement.",
+      "data": "battle.json rules.tuning.airborne / bounce",
+      "assets": []
+    },
+    {
+      "id": "kolaunch",
+      "category": "Combat : physique",
+      "name": "K.O. aérien",
+      "what": "Le vaincu s'envole parfois avant de retomber (toujours pour un héros).",
+      "data": "battle.json rules.tuning.koLaunch",
+      "assets": []
+    },
+    {
+      "id": "separation",
+      "category": "Combat : physique",
+      "name": "Séparation et murs",
+      "what": "Les corps se repoussent, les murs poussent doucement vers l'intérieur.",
+      "data": "battle.json rules.tuning.separation / walls",
+      "assets": []
+    },
+    {
+      "id": "slow",
+      "category": "Combat : physique",
+      "name": "Ralentissement",
+      "what": "Glu, boue, aura de givre : vitesse réduite un moment.",
+      "data": "effet slow",
+      "assets": [
+        "glue",
+        "mud"
+      ]
+    },
+    {
+      "id": "stun",
+      "category": "Combat : physique",
+      "name": "Étourdissement",
+      "what": "Étoiles au-dessus de la tête, l'unité titube puis reprend.",
+      "data": "effet stun",
+      "assets": []
+    },
+    {
+      "id": "transform",
+      "category": "Combat : physique",
+      "name": "Transformation",
+      "what": "Nuage « POUF ! » : 3 à 5 ennemis deviennent biscuits ou charbons, inoffensifs ; immunité pendant l'effet.",
+      "data": "effet transform",
+      "assets": [
+        "skin_gingerbread",
+        "skin_coal",
+        "poof_gingerbread",
+        "poof_coal"
+      ]
+    },
+    {
+      "id": "roll",
+      "category": "Combat : physique",
+      "name": "Roulade",
+      "what": "Le lanceur roule comme une boule de billard, rebondit sur les murs, renverse, finit étourdi.",
+      "data": "effet roll",
+      "assets": [
+        "snow_burst"
+      ]
+    },
+    {
+      "id": "swallow",
+      "category": "Combat : physique",
+      "name": "Bouchée",
+      "what": "Une cible disparaît dans le lanceur puis est recrachée en vrille.",
+      "data": "effet swallow",
+      "assets": []
+    },
+    {
+      "id": "buff",
+      "category": "Combat : physique",
+      "name": "Bonus temporaire",
+      "what": "Dégâts, cadence, vitesse, armure, soin au déclenchement (mode Giga).",
+      "data": "effet buff",
+      "assets": [
+        "giga_burst"
+      ]
+    },
+    {
+      "id": "beam",
+      "category": "Combat : physique",
+      "name": "Rayon",
+      "what": "Trait qui traverse tout jusqu'au mur et rebondit ; peut se charger avant de tirer.",
+      "data": "effet beam",
+      "assets": [
+        "laser_beam",
+        "snowball_roll",
+        "rolling_pin"
+      ]
+    },
+    {
+      "id": "ricochet",
+      "category": "Combat : physique",
+      "name": "Ricochet",
+      "what": "Éclair qui saute d'unité en unité.",
+      "data": "effet ricochet",
+      "assets": [
+        "lightning"
+      ]
+    },
+    {
+      "id": "fuse",
+      "category": "Combat : physique",
+      "name": "Mèche",
+      "what": "Objet posé au sol qui explose après un délai (cadeau piégé).",
+      "data": "effet fuse",
+      "assets": [
+        "gift",
+        "gift_blast"
+      ]
+    },
+    {
+      "id": "spawn",
+      "category": "Combat : physique",
+      "name": "Renforts et invocations",
+      "what": "Supporters qui sautent le muret, ou unités qui surgissent du lanceur.",
+      "data": "effet spawn",
+      "assets": [
+        "gnome_fan",
+        "goblin_fan",
+        "toy_soldier",
+        "mimic_gift"
+      ]
+    },
+    {
+      "id": "grafts",
+      "category": "Combat : physique",
+      "name": "Attaques et auras d'upgrade",
+      "what": "Taille, attaque de base en plus, effets au contact, vol de vie, épines, aura périodique.",
+      "data": "equipment.json (attack, onHit, lifesteal, thorns, passive, stats.size)",
+      "assets": []
+    },
+    {
+      "id": "headclash",
+      "category": "Gags",
+      "name": "Choc de têtes",
+      "what": "Deux chargeurs se percutent et restent assommés (« BONK ! »).",
+      "data": "battle.json gags.headClash",
+      "assets": []
+    },
+    {
+      "id": "dance",
+      "category": "Gags",
+      "name": "Danse de victoire",
+      "what": "Un vainqueur isolé danse trop tôt ; interrompue par un coup. Gros Glaçon danse après une belle roulade.",
+      "data": "battle.json gags.victoryDance",
+      "assets": []
+    },
+    {
+      "id": "lostweapon",
+      "category": "Gags",
+      "name": "Arme perdue",
+      "what": "Sur un gros coup, l'arme s'envole et l'unité court la ramasser.",
+      "data": "battle.json gags.lostWeapon",
+      "assets": [
+        "acc_sword"
+      ]
+    },
+    {
+      "id": "bowling",
+      "category": "Gags",
+      "name": "Effet bowling",
+      "what": "Une unité qui retombe renverse et étourdit ceux sur qui elle tombe.",
+      "data": "battle.json gags.bowling",
+      "assets": []
+    },
+    {
+      "id": "straysh",
+      "category": "Gags",
+      "name": "Flèche perdue dans le public",
+      "what": "Une flèche ratée près du bord file dans les gradins.",
+      "data": "manifest staging.strayShots",
+      "assets": []
+    },
+    {
+      "id": "aura",
+      "category": "Gags",
+      "name": "Pose « aura farming »",
+      "what": "Le Grunge prend une pose satisfaite après chaque sort.",
+      "data": "manifest assets.hero_grunge.afterCast",
+      "assets": []
+    },
+    {
+      "id": "zone",
+      "category": "Fins de combat",
+      "name": "Zone qui rétrécit",
+      "what": "Hors zone : on revient vers le centre et on perd des PV.",
+      "data": "battle.json ending",
+      "assets": []
+    },
+    {
+      "id": "blizzard",
+      "category": "Fins de combat",
+      "name": "Blizzard",
+      "what": "Tempête qui monte, brouillard, les morts gèlent en blocs de glace.",
+      "data": "battle.json ending.finales / manifest staging.gas",
+      "assets": [
+        "fog_1",
+        "fog_2",
+        "ice_block"
+      ]
+    },
+    {
+      "id": "gifts",
+      "category": "Fins de combat",
+      "name": "Pluie de cadeaux",
+      "what": "Cadeaux explosifs de plus en plus fréquents ; bagarre générale à la fin.",
+      "data": "battle.json ending.finales gifts",
+      "assets": [
+        "gift",
+        "gift_green",
+        "gift_purple"
+      ]
+    },
+    {
+      "id": "invasion",
+      "category": "Fins de combat",
+      "name": "Invasion du public",
+      "what": "Les vrais spectateurs, furieux (rouge, fumée), descendent un par un ; bagarre générale.",
+      "data": "battle.json ending.finales invasion / manifest staging.finale.invasion",
+      "assets": [
+        "gnome_fan",
+        "goblin_fan"
+      ]
+    },
+    {
+      "id": "timeout",
+      "category": "Fins de combat",
+      "name": "Fin aux points",
+      "what": "Au temps limite, le camp le plus fort l'emporte.",
+      "data": "battle.json ending.hardCap",
+      "assets": []
+    },
+    {
+      "id": "hook",
+      "category": "Mise en scène",
+      "name": "Scénette d'ouverture",
+      "what": "Plan serré, deux répliques, projectile du hors-champ, silence, dézoom sur le riff.",
+      "data": "scenettes.json / manifest staging.hook",
+      "assets": []
+    },
+    {
+      "id": "faceoff",
+      "category": "Mise en scène",
+      "name": "Face-à-face des héros",
+      "what": "Zoom sur les héros, répliques, dézoom (remplacé par la scénette en thème Noël).",
+      "data": "manifest staging.faceoff",
+      "assets": []
+    },
+    {
+      "id": "reveal",
+      "category": "Mise en scène",
+      "name": "Révélation du vote",
+      "what": "Machine à sous de l'upgrade gagnée à l'épisode précédent.",
+      "data": "manifest staging.reveal",
+      "assets": [
+        "ui_slot_frame"
+      ]
+    },
+    {
+      "id": "announcer",
+      "category": "Mise en scène",
+      "name": "Bandeau d'annonce",
+      "what": "Un seul gros texte à la fois, par priorité (sorts, incidents, K.O., fin).",
+      "data": "src/render/announcer.ts",
+      "assets": []
+    },
+    {
+      "id": "comic",
+      "category": "Mise en scène",
+      "name": "Onomatopées",
+      "what": "Petits mots brefs (au plus 3 à l'écran).",
+      "data": "manifest staging.comic / koSplash",
+      "assets": []
+    },
+    {
+      "id": "camera",
+      "category": "Mise en scène",
+      "name": "Caméra",
+      "what": "Zooms rares sur les grands moments (héros qui charge, gros impact, dernier debout).",
+      "data": "manifest staging.camera",
+      "assets": []
+    },
+    {
+      "id": "cinema",
+      "category": "Mise en scène",
+      "name": "Ralenti cinéma",
+      "what": "Ralenti, bandes noires et zoom sur la chute d'un héros et le dernier K.O.",
+      "data": "manifest staging.cinema",
+      "assets": []
+    },
+    {
+      "id": "hitstop",
+      "category": "Mise en scène",
+      "name": "Arrêt sur image",
+      "what": "Micro-pause sur les gros coups.",
+      "data": "manifest staging.juice.hitStopMs",
+      "assets": []
+    },
+    {
+      "id": "signatures",
+      "category": "Mise en scène",
+      "name": "Anticipation des signatures",
+      "what": "Batte armée, prise d'élan, bras levés, bouche ouverte ; Giga en noir et blanc.",
+      "data": "src/render/signatures.ts",
+      "assets": []
+    },
+    {
+      "id": "miniboss",
+      "category": "Mise en scène",
+      "name": "Mini-boss",
+      "what": "Un héros grossit avec ses upgrades ; couronne et aura au-delà d'un seuil.",
+      "data": "manifest staging.miniBoss",
+      "assets": [
+        "boss_crown"
+      ]
+    },
+    {
+      "id": "accessories",
+      "category": "Mise en scène",
+      "name": "Accessoires d'upgrade",
+      "what": "Chaque upgrade votée se voit sur le héros (lunettes, épée, casserole…).",
+      "data": "manifest accessories",
+      "assets": []
+    },
+    {
+      "id": "curtain",
+      "category": "Mise en scène",
+      "name": "Rideau de fin, MVP et vote",
+      "what": "Rideau sur l'arène, vainqueur et MVP, cadeaux du public, carte de vote, boucle.",
+      "data": "manifest staging.show / ResultScene",
+      "assets": []
+    },
+    {
+      "id": "trample",
+      "category": "Mise en scène",
+      "name": "Neige piétinée",
+      "what": "Le sol se marque sous les pas, plus profond là où ça se bat.",
+      "data": "manifest art.trample",
+      "assets": [
+        "ground_snow"
+      ]
+    },
+    {
+      "id": "gore",
+      "category": "Mise en scène",
+      "name": "Flaques et corps",
+      "what": "Gouttes et flaques qui sèchent ; corps grisés et transparents.",
+      "data": "manifest staging.gore / charte corpse",
+      "assets": []
+    },
+    {
+      "id": "crowd",
+      "category": "Public et décor",
+      "name": "Gradins et supporters",
+      "what": "Spectateurs qui exultent, ola sur un retournement, décors en pain d'épices.",
+      "data": "manifest staging.crowd",
+      "assets": [
+        "fan_gnome",
+        "fan_goblin",
+        "stands_gingerbread",
+        "gingerbread_man_cheer",
+        "gingerbread_man_wave"
+      ]
+    },
+    {
+      "id": "dj",
+      "category": "Public et décor",
+      "name": "DJ",
+      "what": "DJ en haut et en bas de l'arène, qui danse et lève les bras.",
+      "data": "manifest art.dj",
+      "assets": [
+        "dj_booth_villain",
+        "dj_villain_dance",
+        "dj_villain_hype"
+      ]
+    },
+    {
+      "id": "runninggag",
+      "category": "Public et décor",
+      "name": "Spectateur récurrent",
+      "what": "Toujours au même endroit, avec un accessoire différent à chaque épisode.",
+      "data": "manifest staging.show.runningGag / easterEggs.gagAccessories",
+      "assets": []
+    },
+    {
+      "id": "eggs",
+      "category": "Public et décor",
+      "name": "Easter eggs",
+      "what": "Bloc de spectateurs soufflé par une explosion, chute de l'empereur, ola.",
+      "data": "manifest staging.easterEggs",
+      "assets": []
+    },
+    {
+      "id": "gauge",
+      "category": "Interface",
+      "name": "Jauge de rapport de force",
+      "what": "Horizontale en haut, effectifs à chaque bout.",
+      "data": "src/render/charte.ts gauge",
+      "assets": []
+    },
+    {
+      "id": "herohud",
+      "category": "Interface",
+      "name": "Nom et vie des héros",
+      "what": "Barre de vie et nom au-dessus de chaque héros ; retirés au K.O.",
+      "data": "src/render/scenes/ArenaScene.ts",
+      "assets": []
+    },
+    {
+      "id": "safezone",
+      "category": "Interface",
+      "name": "Zones sûres des réseaux",
+      "what": "Masques TikTok, Reels, Shorts (?safe=).",
+      "data": "src/render/safeZone.ts",
+      "assets": []
+    },
+    {
+      "id": "scrubber",
+      "category": "Interface",
+      "name": "Tête de lecture",
+      "what": "Pause, vitesse, saut à un moment (déterministe).",
+      "data": "src/render/scrubber.ts",
+      "assets": []
+    },
+    {
+      "id": "music",
+      "category": "Son",
+      "name": "Musique",
+      "what": "Boucle chiptune ou riff façon metal ; boîte à musique de la scénette.",
+      "data": "src/render/audio.ts / manifest staging.combatMusic",
+      "assets": []
+    },
+    {
+      "id": "sfx",
+      "category": "Son",
+      "name": "Bruitages",
+      "what": "Coups, flèches, explosions, foule ; synthétisés aujourd'hui (aucun fichier son).",
+      "data": "src/render/audio.ts",
+      "assets": []
+    },
+    {
+      "id": "arcs",
+      "category": "Outils",
+      "name": "Arcs et épisodes",
+      "what": "Un arc = une suite d'épisodes avec héros, upgrades gagnées et vote.",
+      "data": "src/data/arcs, npm run episode",
+      "assets": []
+    },
+    {
+      "id": "bench",
+      "category": "Outils",
+      "name": "Bench",
+      "what": "Équilibre, durée et retournements sur N seeds ; npm run signatures pour les héros.",
+      "data": "npm run bench",
+      "assets": []
+    },
+    {
+      "id": "record",
+      "category": "Outils",
+      "name": "Enregistrement vidéo",
+      "what": "Capture 1080 × 1920 de l'épisode (?record=1).",
+      "data": "src/capture/recorder.ts",
+      "assets": []
+    },
+    {
+      "id": "audit",
+      "category": "Outils",
+      "name": "Audit des assets",
+      "what": "Fichiers sans référence et doublons (npm run audit).",
+      "data": "scripts/assets-audit.ts",
+      "assets": []
+    }
+  ]
+}
