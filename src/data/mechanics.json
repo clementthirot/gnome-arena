@@ -563,22 +563,6 @@
       "assets": []
     },
     {
-      "id": "music",
-      "category": "Son",
-      "name": "Musique",
-      "what": "Boucle chiptune ou riff façon metal ; boîte à musique de la scénette.",
-      "data": "src/render/audio.ts / manifest staging.combatMusic",
-      "assets": []
-    },
-    {
-      "id": "sfx",
-      "category": "Son",
-      "name": "Bruitages",
-      "what": "Coups, flèches, explosions, foule ; synthétisés aujourd'hui (aucun fichier son).",
-      "data": "src/render/audio.ts",
-      "assets": []
-    },
-    {
       "id": "arcs",
       "category": "Outils",
       "name": "Arcs et épisodes",

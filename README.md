@@ -202,7 +202,7 @@ Les effets de zone peuvent se centrer sur le lanceur (`"at": "self"`, le tourbil
 - **Barre de rapport de force** en haut de l'écran (PV restants de chaque camp).
 - **Fin** : ralenti sur le dernier K.O., l'arène continue de vivre, bannières, confettis, spectateur récurrent au chapeau jaune
   qui finit toujours touché ; carte de vote avec portrait, rouleaux façon machine à sous, K.O. cumulés de l'arc, raté de l'épisode.
-- **Son** synthétisé (WebAudio) : jingle, compte à rebours, boucle musicale, coups, explosions, laser, public.
+- **Son** synthétisé (WebAudio) par défaut : jingle, compte à rebours, boucle musicale, coups, explosions, laser, public, signatures des héros. Chaque son a un emplacement dans `src/render/audio.manifest.json` où un fichier de `public/audio/` remplace le synthé : voir [docs/audio.md](docs/audio.md).
 
 - **Présentation des héros** avant « COMBAT ! » : nom, surnom, upgrades portées.
 - **Caméra** : zoom bref sur un héros qui tombe, un duel de héros gagné, un tir raté, et suivi continu d'un héros seul contre trois ennemis ou plus. L'interface reste fixe (seconde caméra). Les charges de héros sont désactivées par défaut (`triggers.heroCharge`).

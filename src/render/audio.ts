@@ -1,5 +1,7 @@
-// Son synthétisé (WebAudio) : aucun fichier, tout est généré. Un flux est exposé pour que
+// Son du jeu (WebAudio). Chaque son et chaque musique a un emplacement dans audio.manifest.json : un fichier
+// déposé dans public/audio/ y remplace le son synthétisé, sinon le synthé joue. Un flux est exposé pour que
 // l'enregistrement vidéo embarque le son.
+import { audioManifest, type AudioManifest } from './audioManifest';
 
 export type SoundKind =
   | 'hit'
@@ -19,15 +21,29 @@ export type SoundKind =
   | 'arrow'
   | 'splat'
   | 'wind'
-  | 'hail';
+  | 'hail'
+  | 'swallow'
+  | 'spit'
+  | 'roll'
+  | 'giga'
+  | 'transform'
+  | 'angry';
 
 /** Écart minimal entre deux sons identiques (ms), pour ne pas saturer pendant la mêlée. */
-const GAP: Partial<Record<SoundKind, number>> = { hit: 45, heavy: 80, arrow: 60, whoosh: 90, land: 70, tick: 30, cheer: 600, ooh: 900, wind: 900, hail: 55 };
+const GAP: Partial<Record<SoundKind, number>> = { hit: 45, heavy: 80, arrow: 60, whoosh: 90, land: 70, tick: 30, cheer: 600, ooh: 900, wind: 900, hail: 55, angry: 400, transform: 120 };
+
+type MusicSlot = 'combat_chip' | 'combat_metal' | 'music_box' | 'fanfare' | 'drumroll';
 
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private musicGain!: GainNode;
+  private sfxGain!: GainNode;
+  /** Fichiers décodés par emplacement (« sfx:hit », « music:fanfare ») et variante à jouer ensuite. */
+  private samples = new Map<string, AudioBuffer[]>();
+  private turn = new Map<string, number>();
+  private musicSource: AudioBufferSourceNode | null = null;
+  private boxSource: AudioBufferSourceNode | null = null;
   private noise!: AudioBuffer;
   private last = new Map<SoundKind, number>();
   private musicTimer: number | null = null;
@@ -40,7 +56,11 @@ export class Sound {
   private noiseOffset = 0;
   muted = false;
 
-  constructor(private readonly volume = 0.5) {}
+  private readonly volume: number;
+
+  constructor(private readonly config: AudioManifest = audioManifest) {
+    this.volume = config.mix.master;
+  }
 
   /** Crée le contexte (à appeler après un geste de l'utilisateur, sinon il reste suspendu). */
   init(): void {
@@ -55,8 +75,11 @@ export class Sound {
     this.master.gain.value = this.volume;
     this.master.connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.18;
+    this.musicGain.gain.value = this.config.mix.music;
     this.musicGain.connect(this.master);
+    this.sfxGain = this.ctx.createGain();
+    this.sfxGain.gain.value = this.config.mix.sfx;
+    this.sfxGain.connect(this.master);
     this.dest = this.ctx.createMediaStreamDestination();
     this.master.connect(this.dest);
     const len = this.ctx.sampleRate;
@@ -68,6 +91,60 @@ export class Sound {
       s = (s * 1103515245 + 12345) >>> 0;
       d[i] = (s / 4294967296) * 2 - 1;
     }
+    void this.load();
+  }
+
+  /** Charge les fichiers du manifeste ; un fichier absent ou illisible laisse le synthé jouer. */
+  private async load(): Promise<void> {
+    const c = this.ctx!;
+    const root = `${import.meta.env?.BASE_URL ?? '/'}${this.config.base}`;
+    const groups = [...Object.entries(this.config.music).map(([k, v]) => [`music:${k}`, v.files] as const), ...Object.entries(this.config.sfx).map(([k, v]) => [`sfx:${k}`, v.files] as const)];
+    await Promise.all(
+      groups
+        .filter(([, files]) => files.length)
+        .map(async ([key, files]) => {
+          const buffers = await Promise.all(
+            files.map(async (f) => {
+              try {
+                const res = await fetch(root + f);
+                if (!res.ok) throw new Error(`${res.status}`);
+                return await c.decodeAudioData(await res.arrayBuffer());
+              } catch (err) {
+                console.warn(`[son] ${f} non chargé, synthé conservé`, err);
+                return null;
+              }
+            }),
+          );
+          const ok = buffers.filter((b): b is AudioBuffer => !!b);
+          if (ok.length) this.samples.set(key, ok);
+        }),
+    );
+  }
+
+  /** Emplacements qui jouent un fichier (pour la régie et le débogage). */
+  get loaded(): string[] {
+    return [...this.samples.keys()];
+  }
+
+  /** Joue le fichier d'un emplacement s'il y en a un ; renvoie la source, ou null pour laisser le synthé. */
+  private sample(key: string, out: AudioNode, opts: { loop?: boolean; at?: number; volume?: number } = {}): AudioBufferSourceNode | null {
+    const list = this.samples.get(key);
+    if (!list || !this.ctx) return null;
+    const i = this.turn.get(key) ?? 0;
+    this.turn.set(key, i + 1);
+    const src = this.ctx.createBufferSource();
+    src.buffer = list[i % list.length];
+    src.loop = !!opts.loop;
+    const g = this.ctx.createGain();
+    g.gain.value = opts.volume ?? 1;
+    src.connect(g).connect(out);
+    src.start(this.ctx.currentTime + (opts.at ?? 0));
+    return src;
+  }
+
+  private musicSample(slot: MusicSlot, out: AudioNode, at = 0): AudioBufferSourceNode | null {
+    const m = this.config.music[slot];
+    return m ? this.sample(`music:${slot}`, out, { loop: m.loop, volume: m.volume, at }) : null;
   }
 
   get ready(): boolean {
@@ -94,7 +171,7 @@ export class Sound {
     o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + duration);
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.sfxGain);
     o.start(t);
     o.stop(t + duration + 0.02);
   }
@@ -111,7 +188,7 @@ export class Sound {
     const g = c.createGain();
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.sfxGain);
     this.noiseOffset = (this.noiseOffset + 0.137) % 0.5;
     src.start(t, this.noiseOffset);
     src.stop(t + duration + 0.02);
@@ -123,6 +200,7 @@ export class Sound {
     const gap = GAP[kind] ?? 0;
     if (now - (this.last.get(kind) ?? -1e9) < gap) return;
     this.last.set(kind, now);
+    if (this.sample(`sfx:${kind}`, this.sfxGain, { volume: this.config.sfx[kind]?.volume })) return;
     switch (kind) {
       case 'hit':
         this.burst(0.06, 0.25, 'bandpass', 1800, 600);
@@ -189,12 +267,47 @@ export class Sound {
       case 'hail':
         this.burst(0.03, 0.12, 'highpass', 5200, 3800);
         break;
+      case 'swallow':
+        // Glouf : une note qui plonge, étouffée.
+        this.tone('sine', 420, 70, 0.28, 0.3);
+        this.burst(0.12, 0.12, 'lowpass', 700, 150, 0.05);
+        break;
+      case 'spit':
+        // Rot : grave qui grésille puis petit « pop ».
+        this.tone('sawtooth', 90, 60, 0.35, 0.12);
+        this.burst(0.3, 0.1, 'lowpass', 500, 200);
+        this.tone('sine', 500, 900, 0.06, 0.12, 0.32);
+        break;
+      case 'roll':
+        this.burst(0.6, 0.16, 'lowpass', 300, 600);
+        this.tone('triangle', 70, 110, 0.5, 0.14);
+        break;
+      case 'giga':
+        this.tone('sawtooth', 110, 440, 0.5, 0.14);
+        this.tone('square', 220, 880, 0.5, 0.08, 0.05);
+        this.burst(0.3, 0.3, 'lowpass', 1500, 200, 0.45);
+        break;
+      case 'transform':
+        // Pouf : souffle doux et clochette.
+        this.burst(0.25, 0.16, 'bandpass', 2400, 700);
+        this.tone('triangle', 1568, 1568, 0.25, 0.08, 0.08);
+        break;
+      case 'angry':
+        // Grognement de foule.
+        this.tone('sawtooth', 140, 95, 0.45, 0.07);
+        this.burst(0.45, 0.08, 'bandpass', 500, 350);
+        break;
     }
   }
 
   /** Roulement de tambour (attente de la roulette) : coups de caisse claire de plus en plus serrés. */
   drumroll(duration: number): void {
     if (!this.ready || this.muted) return;
+    const file = this.musicSample('drumroll', this.sfxGain);
+    if (file) {
+      file.stop(this.ctx!.currentTime + duration + 0.4);
+      return;
+    }
     let at = 0;
     let gap = 0.09;
     while (at < duration) {
@@ -208,6 +321,7 @@ export class Sound {
   /** Fanfare d'intro : quelques notes carrées, façon 16 bits. */
   fanfare(): void {
     if (!this.ready || this.muted) return;
+    if (this.musicSample('fanfare', this.sfxGain)) return;
     const notes = [523, 659, 784, 1047, 784, 1047];
     const lengths = [0.12, 0.12, 0.12, 0.3, 0.12, 0.5];
     let at = 0;
@@ -223,7 +337,9 @@ export class Sound {
    * façon Doom (accords de quinte en mi grave étouffés, batterie), lancé pile au dézoom de la scénette d'ouverture.
    */
   startMusic(style: 'chip' | 'metal' = 'chip'): void {
-    if (!this.ready || this.musicTimer !== null) return;
+    if (!this.ready || this.musicTimer !== null || this.musicSource) return;
+    this.musicSource = this.musicSample(style === 'metal' ? 'combat_metal' : 'combat_chip', this.musicGain);
+    if (this.musicSource) return;
     if (style === 'metal') {
       this.startRiff();
       return;
@@ -350,6 +466,11 @@ export class Sound {
     this.boxGain.gain.value = 1;
     this.boxGain.connect(this.musicGain);
     const out = this.boxGain;
+    this.boxSource = this.musicSample('music_box', out);
+    if (this.boxSource) {
+      this.boxTimer = -1;
+      return;
+    }
     // Mi mi mi, mi mi mi, mi sol do ré mi… (une croche = 0,2 s), deux octaves au-dessus pour le timbre de boîte.
     const E = 1318.5, G = 1568, C = 1046.5, D = 1174.7, F = 1396.9;
     const tune: [number, number][] = [
@@ -389,8 +510,10 @@ export class Sound {
 
   /** Coupure nette de la boîte à musique (impact du projectile) : silence immédiat. */
   cutMusicBox(): void {
-    if (this.boxTimer !== null) window.clearInterval(this.boxTimer);
+    if (this.boxTimer !== null && this.boxTimer >= 0) window.clearInterval(this.boxTimer);
     this.boxTimer = null;
+    this.boxSource?.stop();
+    this.boxSource = null;
     if (this.boxGain && this.ctx) {
       this.boxGain.gain.cancelScheduledValues(this.ctx.currentTime);
       this.boxGain.gain.setValueAtTime(0, this.ctx.currentTime);
@@ -403,6 +526,8 @@ export class Sound {
   stopMusic(): void {
     if (this.musicTimer !== null) window.clearInterval(this.musicTimer);
     this.musicTimer = null;
+    this.musicSource?.stop();
+    this.musicSource = null;
     this.cutMusicBox();
   }
 }

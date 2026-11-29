@@ -1,0 +1,38 @@
+{
+  "$comment": "Pistes audio et bruitages. Chaque emplacement a un son synthétisé de secours : déposer un fichier dans public/audio/ et l'ajouter à files suffit à le remplacer (plusieurs fichiers = variantes jouées à tour de rôle). Un thème peut surcharger ce fichier avec sa clé audio. Voir docs/audio.md.",
+  "base": "audio/",
+  "mix": { "master": 0.5, "music": 0.18, "sfx": 1 },
+  "music": {
+    "combat_chip": { "files": [], "volume": 1, "loop": true, "note": "Boucle de combat du thème de base (chiptune, 128 bpm)." },
+    "combat_metal": { "files": [], "volume": 1, "loop": true, "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël)." },
+    "music_box": { "files": [], "volume": 1, "loop": true, "note": "Boîte à musique de la scénette d'ouverture, coupée net à l'impact." },
+    "fanfare": { "files": [], "volume": 1, "loop": false, "note": "Fanfare d'intro et de dévoilement des options." },
+    "drumroll": { "files": [], "volume": 1, "loop": false, "note": "Roulement de tambour de la roulette (étiré à la durée demandée si le fichier est plus long)." }
+  },
+  "sfx": {
+    "hit": { "files": [], "volume": 1, "note": "Coup de mêlée léger." },
+    "heavy": { "files": [], "volume": 1, "note": "Gros coup, petit impact de zone." },
+    "explosion": { "files": [], "volume": 1, "note": "Grosse explosion (grenade, impact large)." },
+    "laserCharge": { "files": [], "volume": 1, "note": "Charge du laser." },
+    "laser": { "files": [], "volume": 1, "note": "Tir du laser." },
+    "whoosh": { "files": [], "volume": 1, "note": "Unité projetée en l'air, transitions." },
+    "land": { "files": [], "volume": 1, "note": "Atterrissage, rebond au sol." },
+    "bonk": { "files": [], "volume": 1, "note": "Choc de têtes (gag)." },
+    "cheer": { "files": [], "volume": 1, "note": "Foule qui acclame." },
+    "ooh": { "files": [], "volume": 1, "note": "Foule qui s'étonne (incident, mort d'un héros)." },
+    "beep": { "files": [], "volume": 1, "note": "Compte à rebours." },
+    "gong": { "files": [], "volume": 1, "note": "Début et fin de combat." },
+    "tick": { "files": [], "volume": 1, "note": "Cran de la machine à sous." },
+    "ding": { "files": [], "volume": 1, "note": "Résultat de la roulette, carte révélée." },
+    "arrow": { "files": [], "volume": 1, "note": "Tir à distance (flèche, boule de neige)." },
+    "splat": { "files": [], "volume": 1, "note": "Tomate qui s'écrase." },
+    "wind": { "files": [], "volume": 1, "note": "Rafale de la tempête." },
+    "hail": { "files": [], "volume": 1, "note": "Grêlon qui tombe." },
+    "swallow": { "files": [], "volume": 1, "note": "Le Mimique avale un lutin (glouf)." },
+    "spit": { "files": [], "volume": 1, "note": "Le Mimique recrache (rot)." },
+    "roll": { "files": [], "volume": 1, "note": "Départ d'une roulade (Gros Glaçon, luge)." },
+    "giga": { "files": [], "volume": 1, "note": "Karl passe en mode Giga." },
+    "transform": { "files": [], "volume": 1, "note": "Nuage qui transforme (pain d'épices, charbon) : pouf." },
+    "angry": { "files": [], "volume": 1, "note": "Spectateur furieux qui descend dans l'arène." }
+  }
+}

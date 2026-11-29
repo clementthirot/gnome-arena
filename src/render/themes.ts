@@ -10,6 +10,7 @@
 //   heroes    roster du pack quand aucun arc n'est ouvert (?theme=noel&seed=3) ; un arc garde le sien
 //   biome     biome par défaut sans arc (décor seulement si ses règles physiques sont neutres)
 //   upgrades  pool d'upgrades votables proposé par la régie pour un nouvel arc de ce thème
+//   audio     morceaux du manifeste audio à remplacer (musiques et bruitages du thème)
 //   labels    noms affichés à l'écran (upgrades, unités, incidents, héros) : du texte seulement, les règles ne changent pas
 
 export interface TeamLook {
@@ -39,6 +40,8 @@ export interface ThemeFile {
   upgrades?: string[];
   labels?: ThemeLabels;
   manifest?: Record<string, unknown>;
+  /** Morceaux du manifeste audio (src/render/audio.manifest.json) à remplacer, même règle que manifest. */
+  audio?: Record<string, unknown>;
 }
 
 // Vite remplace l'appel par les fichiers du dossier ; hors Vite (scripts tsx), aucun thème.

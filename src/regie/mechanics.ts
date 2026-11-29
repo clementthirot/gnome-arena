@@ -5,6 +5,7 @@
 import catalog from '../data/mechanics.json';
 import type { GameData } from '../data/schema';
 import { manifest } from '../render/manifest';
+import { audioManifest, audioSlots } from '../render/audioManifest';
 
 export interface Mechanic {
   id: string;
@@ -46,6 +47,12 @@ const serialized = JSON.stringify(manifest);
 
 /** État d'une clé visuelle dans le manifeste du thème courant. */
 export function assetState(key: string): AssetState {
+  // Son : un fichier déclaré dans audio.manifest.json, sinon le synthé (le « dessin de secours » du son).
+  const [kind, name] = key.split(':');
+  if (name && (kind === 'sfx' || kind === 'music')) {
+    const slot = kind === 'sfx' ? audioManifest.sfx[name] : audioManifest.music[name];
+    return !slot ? 'absent' : slot.files.length ? 'image' : 'dessin';
+  }
   const a = manifest.assets[key];
   if (a) return a.type === 'spritesheet' ? 'image' : 'dessin';
   const fx = manifest.effects[key];
@@ -101,6 +108,16 @@ export function allMechanics(data: GameData): Mechanic[] {
       assets: [ev.visual, ...visualsOf(ev.effects)],
     });
   }
+  for (const a of audioSlots()) {
+    out.push({
+      id: `audio_${a.key.replace(':', '_')}`,
+      category: a.key.startsWith('music:') ? 'Son : musiques' : 'Son : bruitages',
+      name: a.key.split(':')[1],
+      what: a.note,
+      data: `audio.manifest.json${a.files.length ? ` · ${a.files.join(', ')}` : ''}`,
+      assets: [a.key],
+    });
+  }
   return out;
 }
 
@@ -128,7 +145,7 @@ export function mechanicsSection(data: GameData, el: El): HTMLElement {
       el('span', { style: STATE_STYLE.dessin }, 'dessin de secours'),
       ', ',
       el('span', { style: STATE_STYLE.absent }, 'absent'),
-      ` (${missing} mécaniques sans image complète). Le tri reste dans ce navigateur.`,
+      ` (${missing} mécaniques sans image complète). Pour le son, vert = fichier, jaune = synthé ; déposer les fichiers dans public/audio/ et les déclarer dans src/render/audio.manifest.json. Le tri reste dans ce navigateur.`,
     ),
   );
   const filter = el('select', { 'aria-label': 'Filtre' });

@@ -1852,6 +1852,22 @@ export class ArenaScene extends Phaser.Scene {
       case 'gag':
         if (e.kind === 'headClash') sound.play('bonk');
         break;
+      case 'swallow':
+        sound.play('swallow');
+        break;
+      case 'spit':
+        sound.play('spit');
+        break;
+      case 'roll':
+        if (e.phase === 'start') sound.play('roll');
+        else if (e.phase === 'bounce') sound.play('land');
+        break;
+      case 'buff':
+        sound.play('giga');
+        break;
+      case 'transform':
+        sound.play('transform');
+        break;
       case 'incident':
         sound.play('ooh');
         break;
@@ -1873,6 +1889,7 @@ export class ArenaScene extends Phaser.Scene {
 
   /** Un supporter saute dans l'arène : il apparaît, et sa place dans les gradins se vide. */
   private addReinforcement(u: Unit): void {
+    sound.play('angry');
     this.createUnitView(u);
     this.prev.push({ x: u.x, y: u.y, z: u.z });
     let best: Spectator | undefined;
