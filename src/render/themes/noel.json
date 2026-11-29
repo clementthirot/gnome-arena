@@ -366,6 +366,18 @@
               73
             ],
             "fps": 9
+          },
+          "throw": {
+            "frames": [
+              74,
+              75,
+              76,
+              77,
+              78,
+              79
+            ],
+            "fps": 16,
+            "hit": 3
           }
         },
         "bricks": {
@@ -1052,6 +1064,18 @@
               66
             ],
             "fps": 9
+          },
+          "throw": {
+            "frames": [
+              67,
+              68,
+              69,
+              70,
+              71,
+              72
+            ],
+            "fps": 16,
+            "hit": 3
           }
         },
         "placeholder": {
@@ -1928,6 +1952,17 @@
               60
             ],
             "fps": 9
+          },
+          "throw": {
+            "frames": [
+              61,
+              62,
+              63,
+              64,
+              65
+            ],
+            "fps": 16,
+            "hit": 3
           }
         },
         "bricks": {
@@ -2353,6 +2388,17 @@
               60
             ],
             "fps": 9
+          },
+          "throw": {
+            "frames": [
+              61,
+              62,
+              63,
+              64,
+              65
+            ],
+            "fps": 16,
+            "hit": 3
           }
         },
         "bricks": {
@@ -2608,6 +2654,17 @@
               60
             ],
             "fps": 9
+          },
+          "throw": {
+            "frames": [
+              61,
+              62,
+              63,
+              64,
+              65
+            ],
+            "fps": 16,
+            "hit": 3
           }
         },
         "bricks": {
@@ -2993,6 +3050,17 @@
               60
             ],
             "fps": 9
+          },
+          "throw": {
+            "frames": [
+              61,
+              62,
+              63,
+              64,
+              65
+            ],
+            "fps": 16,
+            "hit": 3
           }
         },
         "bricks": {
@@ -3248,6 +3316,30 @@
       }
     },
     "effects": {
+      "arrow_gnomes": {
+        "kind": "arrow",
+        "color": "#d8282e",
+        "accent": "#ffd23a",
+        "size": 1,
+        "sprite": {
+          "url": "sprites/themes/noel/fx/bauble.png",
+          "size": 8,
+          "anchor": "fly",
+          "spin": 1.5
+        }
+      },
+      "arrow_goblins": {
+        "kind": "arrow",
+        "color": "#2a2630",
+        "accent": "#ff7a2a",
+        "size": 1,
+        "sprite": {
+          "url": "sprites/themes/noel/fx/coal.png",
+          "size": 8,
+          "anchor": "fly",
+          "spin": 2
+        }
+      },
       "meteor": {
         "color": "#6a2a9a",
         "accent": "#ffd23a"

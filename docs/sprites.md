@@ -334,3 +334,18 @@ centre), flocons du motif redistribués au hasard pour casser la répétition. G
 par rangée de supporters (`standRowY` dans `arenaArt.ts`) — dessus en biscuit, nez glacé à gouttes, contremarche,
 bonbons rouges / verts / dorés ; `art.wallStripes` raye le muret en sucre d'orge. Retirer `steps` revient à la
 texture teintée (`arena/stands.png`). 3 générations d'image + 2 tilesets.
+
+## Lancers et projectiles de Noël (PixelLab, 29/11/2026)
+
+Thème Noël seulement : les tireurs lancent au lieu de rester figés, et les flèches deviennent des objets.
+
+| Quoi | Génération | Où |
+| --- | --- | --- |
+| Animation `throw` | template `throw-object` (`POST /characters/animations`, 1 génération par direction, 32 au total) sur le lutin, le voleur (recoloré comme ses sheets : rouges et bruns → violet, jaunes → orange), Mère Noël et le Père Fouettard | colonnes ajoutées à `gnome_archer`, `goblin_archer`, `hero_mere_noel` (aussi Kevin), `hero_fouettard` (aussi Snik) ; troupes : images 0-4 et 6 du modèle (la 5, presque couchée, écartée), héros : 0-3 et 6 ; 16 i/s, `hit: 3` = lâcher |
+| fx/bauble.png | `create-image-pixen` 16 px, seed 6611 : « shiny round red Christmas bauble ornament, small golden cap on top, white glossy highlight » | `effects.arrow_gnomes` (boule de Noël des Lutins) |
+| fx/coal.png | idem, seed 6601 : « small lump of black coal, rough chunky faceted rock, glossy dark grey highlights, faint glowing orange ember cracks » | `effects.arrow_goblins` (charbon des Vilains) |
+
+Rendu : une flèche ordinaire prend `effects.arrow_<camp>` quand le thème le fournit. Une image `anchor: "fly"`
+remplace le dessin du projectile : elle part de la main à l'image `hit` du lancer (le vol est raccourci d'autant,
+l'impact ne bouge pas), tourne (`spin`, tours/s), garde une ombre au sol et éclate en éclats aux couleurs de l'effet
+à l'arrivée. Les tirs perdus dans le public utilisent la même image. Rien ne change dans la simulation ni dans le thème de base.

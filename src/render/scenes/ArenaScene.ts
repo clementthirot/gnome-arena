@@ -17,7 +17,7 @@ import { sound } from '../audio';
 import { runningGagCanvas, Show } from '../show';
 import { closeCurtain } from '../curtain';
 import { playOpening } from '../reveal';
-import { asPlaceholder, bricksFor, DIRECTIONS, effectVisual, manifest, resolveAsset } from '../manifest';
+import { asPlaceholder, bricksFor, DIRECTIONS, effectVisual, hasEffect, manifest, resolveAsset } from '../manifest';
 import { drawAccessory, drawPlaceholder, drawSpectator } from '../placeholders';
 import { rand, randAt, seedNoise, seedRender, seedTick, streamFrom } from '../random';
 import { overlayRects, SAFE } from '../safeZone';
@@ -358,6 +358,7 @@ export class ArenaScene extends Phaser.Scene {
     this.prev = this.battle.units.map((u) => ({ x: u.x, y: u.y, z: u.z }));
     this.fx = this.add.graphics().setDepth(9000);
     this.fxLayer = new FxLayer(this.fx, groundFx, this.particles, SCALE, field.y);
+    this.fxLayer.leadFor = (owner) => this.throwLead(owner);
     this.createHud();
     // Deux caméras : le jeu (qui peut zoomer sur un héros) et l'interface (fixe).
     const w = width * SCALE;
@@ -1004,8 +1005,8 @@ export class ArenaScene extends Phaser.Scene {
             if (windup > 0) this.time.delayedCall((windup * 1000) / this.simRate(), lunge);
             else lunge();
           } else {
-            // Un skin en 8 directions n'a pas d'animation de tir : on ne joue pas un coup de poing à distance.
-            if (this.views[e.unit].dir === undefined) this.playOnce(this.views[e.unit], 'attack');
+            // Geste de lancer si la sheet en a un ; sinon, un skin en 8 directions ne joue pas un coup de poing à distance.
+            if (!this.playThrow(this.views[e.unit]) && this.views[e.unit].dir === undefined) this.playOnce(this.views[e.unit], 'attack');
             Bricks.shoot(ctx, this.views[e.unit], (t.x - u.x) / d, (t.y - u.y) / d);
           }
           break;
@@ -1262,11 +1263,36 @@ export class ArenaScene extends Phaser.Scene {
     view.sprite.play({ key, frameRate: fps });
   }
 
+  /** Animation de lancer d'une unité (tir à distance), si sa sheet en a une. */
+  private throwAnim(view: UnitView): { frames: number[]; fps: number; hit?: number } | undefined {
+    const entry = manifest.assets[view.sprite.texture.key.replace(/^unit_/, '')];
+    const anim = entry?.type === 'spritesheet' ? entry.animations.throw : undefined;
+    return anim && this.anims.exists(animKey(view, 'throw')) ? anim : undefined;
+  }
+
+  /** Temps (s de combat) entre le début du lancer et le lâcher de l'objet, 0 sans animation de lancer. */
+  private throwLead(owner: number): number {
+    const view = this.views[owner];
+    const anim = view && this.throwAnim(view);
+    return anim ? (anim.hit ?? 0) / anim.fps : 0;
+  }
+
+  /** Tir à distance : le bras s'arme puis lance ; l'objet quitte la main à l'image hit (voir FxLayer.leadFor). */
+  private playThrow(view: UnitView): boolean {
+    const anim = this.throwAnim(view);
+    if (!anim) return false;
+    view.sprite.anims.timeScale = 1;
+    view.gait = undefined;
+    view.strikeHit = anim.hit;
+    view.sprite.play({ key: animKey(view, 'throw'), frameRate: anim.fps * this.simRate() });
+    return true;
+  }
+
   /** Réaction (coup encaissé, relevé) : n'interrompt pas un coup en train de partir. */
   private playReaction(view: UnitView, name: 'hurt' | 'getup'): void {
     const key = animKey(view, name);
     const current = view.sprite.anims.currentAnim?.key ?? '';
-    if (view.sprite.anims.isPlaying && /_(attack|kick)/.test(current)) return;
+    if (view.sprite.anims.isPlaying && /_(attack|kick|throw)/.test(current)) return;
     const anim = this.anims.get(key);
     if (!anim) return;
     view.sprite.anims.timeScale = 1;
@@ -1311,7 +1337,14 @@ export class ArenaScene extends Phaser.Scene {
     const target = best;
     // Le spectateur s'envole plus tard (fin du vol de la flèche) : ses tirages sont faits maintenant, dans le tick.
     const rnd = streamFrom(rand());
-    const arrow = this.add.rectangle(x * SCALE, y * SCALE, 5 * SCALE, SCALE, 0xf4f0e0).setRotation(Math.atan2(dy, dx)).setDepth(9000);
+    // Objet lancé du thème (boule de Noël, charbon) s'il y en a un pour ce camp, sinon une flèche.
+    const own = `arrow_${shooter.team}`;
+    const img = hasEffect(own) ? effectVisual(own).sprite : undefined;
+    const arrow =
+      img?.anchor === 'fly' && this.textures.exists(`fx_img_${own}`)
+        ? this.add.image(x * SCALE, y * SCALE, `fx_img_${own}`).setDepth(9000)
+        : this.add.rectangle(x * SCALE, y * SCALE, 5 * SCALE, SCALE, 0xf4f0e0).setRotation(Math.atan2(dy, dx)).setDepth(9000);
+    if (img && arrow instanceof Phaser.GameObjects.Image) arrow.setScale((img.size * SCALE) / Math.max(arrow.width, arrow.height));
     this.tweens.add({
       targets: arrow,
       x: target.sprite.x,
@@ -1864,7 +1897,7 @@ export class ArenaScene extends Phaser.Scene {
       // une réaction (coup encaissé, relevé) cède dès que l'unité repart.
       const current = v.sprite.anims.currentAnim?.key ?? '';
       const rank = (v.sprite.anims.currentFrame?.index ?? 1) - 1;
-      const striking = /_(attack|kick)/.test(current) && !(moving && rank > (v.strikeHit ?? Infinity));
+      const striking = /_(attack|kick|throw)/.test(current) && !(moving && rank > (v.strikeHit ?? Infinity));
       const busy = v.sprite.anims.isPlaying && (striking || (/_(hurt|getup)/.test(current) && !moving));
       if (v.dir === undefined) v.sprite.setFlipX(u.facing < 0);
       else if (!busy) {

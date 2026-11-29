@@ -70,6 +70,8 @@ const SpriteSheetSchema = z.object({
     /** Course. */
     walk: AnimationSchema.optional(),
     attack: AnimationSchema.optional(),
+    /** Lancer (tir à distance) ; hit = image où l'objet quitte la main. À défaut, aucun geste au tir. */
+    throw: AnimationSchema.optional(),
     /** Attaque secondaire (coup de pied) ; à défaut, l'attaque principale est rejouée. */
     kick: AnimationSchema.optional(),
     /** Réaction à un coup encaissé. */
@@ -168,8 +170,13 @@ const EffectVisualSchema = z.object({
       url: z.string(),
       /** Taille minimale en px monde (plus grand côté) ; un gros rayon d'effet l'agrandit. */
       size: z.number().positive().default(16),
-      /** center : centrée sur l'impact ; bottom : posée sur l'impact (éclair qui tombe) ; roll : roule le long d'un rayon (rouleau, boule de neige). */
-      anchor: z.enum(['center', 'bottom', 'roll']).default('center'),
+      /**
+       * center : centrée sur l'impact ; bottom : posée sur l'impact (éclair qui tombe) ; roll : roule le long d'un rayon (rouleau, boule de neige) ;
+       * fly : remplace le dessin d'un projectile en vol (objet lancé qui tourne sur lui-même et éclate à l'arrivée).
+       */
+      anchor: z.enum(['center', 'bottom', 'roll', 'fly']).default('center'),
+      /** fly : tours par seconde en vol (0 : ne tourne pas). */
+      spin: z.number().min(0).default(0),
     })
     .optional(),
 });
@@ -535,6 +542,10 @@ export function resolveAsset(key: string, team: 'gnomes' | 'goblins'): AssetEntr
 }
 
 const FALLBACK_EFFECT: EffectVisual = { kind: 'spark', color: '#ffffff', size: 2, duration: 0.35, spinSource: false };
+
+export function hasEffect(key: string): boolean {
+  return key in manifest.effects;
+}
 
 export function effectVisual(key: string): EffectVisual {
   return manifest.effects[key] ?? FALLBACK_EFFECT;

@@ -3,7 +3,7 @@
 import type Phaser from 'phaser';
 import type { BeamSegment, Projectile } from '../sim/types';
 import type { Particle } from './animations';
-import { effectVisual, type EffectVisual } from './manifest';
+import { effectVisual, hasEffect, type EffectVisual } from './manifest';
 import { noise, rand } from './random';
 
 interface Lasting {
@@ -27,8 +27,24 @@ interface Lasting {
 
 const hex = (c: string) => parseInt(c.slice(1), 16);
 
+/** Objet lancé en vol (image fly) : suivi d'une image à l'autre pour le faire éclater à l'arrivée. */
+interface Flying {
+  img: Phaser.GameObjects.Image;
+  visual: EffectVisual;
+  x: number;
+  y: number;
+  k: number;
+  seen: boolean;
+}
+
 export class FxLayer {
   private lasting: Lasting[] = [];
+  private flying = new Map<number, Flying>();
+  /**
+   * Temps (s de combat) entre le départ du tir et le lâcher de l'objet, selon le tireur : l'animation de lancer
+   * arme le bras avant que l'objet parte. Le vol est raccourci d'autant, l'impact ne bouge pas (rendu seulement).
+   */
+  leadFor: (owner: number) => number = () => 0;
 
   constructor(
     private readonly g: Phaser.GameObjects.Graphics,
@@ -55,7 +71,7 @@ export class FxLayer {
   private spriteFx(key: string, v: EffectVisual, x: number, y: number, radius: number): void {
     const scene = this.g.scene;
     const tex = `fx_img_${key}`;
-    if (!v.sprite || v.sprite.anchor === 'roll' || !scene.textures.exists(tex)) return;
+    if (!v.sprite || v.sprite.anchor === 'roll' || v.sprite.anchor === 'fly' || !scene.textures.exists(tex)) return;
     const S = this.scale;
     const img = scene.add.image(x * S, y * S, tex).setDepth(this.g.depth + 1);
     if (v.sprite.anchor === 'bottom') img.setOrigin(0.5, 1);
@@ -184,7 +200,58 @@ export class FxLayer {
       }
     }
 
-    for (const p of projectiles) this.drawProjectile(p);
+    for (const f of this.flying.values()) f.seen = false;
+    for (const p of projectiles) this.drawProjectile(p, dt);
+    // Objet arrivé : il éclate (éclats de verre, poussière de charbon) là où il touche.
+    for (const [id, f] of this.flying) {
+      if (f.seen) continue;
+      if (f.k > 0.7) this.burst(f.x, f.y, f.visual, 7, 45);
+      f.img.destroy();
+      this.flying.delete(id);
+    }
+  }
+
+  /** Clé de rendu d'un projectile : une flèche ordinaire prend celle de son camp si le thème la fournit (arrow_gnomes…). */
+  private projectileKey(p: Projectile): string {
+    if (p.visual === 'arrow' && p.team) {
+      const own = `arrow_${p.team}`;
+      if (hasEffect(own)) return own;
+    }
+    return p.visual;
+  }
+
+  /** Objet lancé (image fly) : part de la main au lâcher, décrit sa cloche en tournant et arrive à l'heure de l'impact. */
+  private drawFlying(p: Projectile, key: string, v: EffectVisual, dt: number): boolean {
+    const scene = this.g.scene;
+    const tex = `fx_img_${key}`;
+    if (v.sprite?.anchor !== 'fly' || !scene.textures.exists(tex)) return false;
+    const S = this.scale;
+    let f = this.flying.get(p.id);
+    if (!f) {
+      const img = scene.add.image(0, 0, tex).setDepth(this.g.depth + 1);
+      img.setScale((v.sprite.size * S) / Math.max(img.width, img.height)).setRotation(rand() * Math.PI * 2);
+      f = { img, visual: v, x: p.fromX, y: p.fromY, k: 0, seen: true };
+      this.flying.set(p.id, f);
+    }
+    f.seen = true;
+    const lead = Math.min(this.leadFor(p.owner), p.flightTime * 0.5);
+    if (p.age < lead) {
+      f.img.setVisible(false);
+      return true;
+    }
+    const k = Math.min(1, (p.age - lead) / Math.max(0.01, p.flightTime - lead));
+    const x = p.fromX + (p.toX - p.fromX) * k;
+    const y = p.fromY + (p.toY - p.fromY) * k;
+    // Lâché à hauteur de main, puis la cloche.
+    const lift = Math.sin(k * Math.PI) * p.arc + 5 * (1 - k);
+    f.x = x;
+    f.y = y;
+    f.k = k;
+    const dir = p.toX >= p.fromX ? 1 : -1;
+    f.img.setVisible(true).setPosition(x * S, (y - lift) * S);
+    if (v.sprite.spin) f.img.rotation += dir * v.sprite.spin * Math.PI * 2 * dt;
+    this.ground.fillStyle(0x000000, 0.25).fillEllipse(x * S, y * S, v.sprite.size * 0.8 * S, v.sprite.size * 0.4 * S);
+    return true;
   }
 
   /** Charge : un trait fin qui avance sur la trajectoire, un noyau lumineux qui grossit au départ. */
@@ -224,10 +291,12 @@ export class FxLayer {
     }
   }
 
-  private drawProjectile(p: Projectile): void {
+  private drawProjectile(p: Projectile, dt: number): void {
     const S = this.scale;
     const g = this.g;
-    const v = effectVisual(p.visual);
+    const key = this.projectileKey(p);
+    const v = effectVisual(key);
+    if (this.drawFlying(p, key, v, dt)) return;
     const dx = p.toX - p.fromX;
     const dy = p.toY - p.fromY;
     const l = Math.hypot(dx, dy) || 1;
