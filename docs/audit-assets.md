@@ -3,16 +3,11 @@
 Généré par `npm run audit -- --write` (scripts/assets-audit.ts) le 2026-11-29.
 Rien n'est supprimé automatiquement : chaque ligne attend la validation de Clément (règle « économie d'assets », docs/charte.md).
 
-162 fichiers dans public/, 6 sans référence, 10 groupes de doublons exacts.
+156 fichiers dans public/, 0 sans référence, 10 groupes de doublons exacts.
 
 ## Sans référence (candidats à la suppression ou à l'archivage)
 
-- [ ] `public/sprites/fx/impact.png` (2 Ko)
-- [ ] `public/sprites/themes/noel/arena/gingerbread_house.png` (3 Ko)
-- [ ] `public/sprites/themes/noel/arena/ground_slush.png` (7 Ko)
-- [ ] `public/sprites/themes/noel/arena/ground_snow_light.png` (9 Ko)
-- [ ] `public/sprites/themes/noel/arena/stands.png` (1 Ko)
-- [ ] `public/sprites/themes/noel/fx/trap_bauble.png` (1 Ko)
+Aucun.
 
 ## Réserve de l'outil sprites (non chargée par le jeu, gardée)
 
