@@ -248,6 +248,13 @@ const StagingSchema = z.object({
     /** Titre qui ouvre la partie vote, après le MVP. */
     giftsTitle: z.string().default('ROULETTE\nDES UPGRADES'),
     /**
+     * Bulle du perdant (carte « LE PIRE ») : une phrase tirée au sort (seed et héros), toujours la même pour un combat.
+     * Liste vide : pas de bulle.
+     */
+    comeback: z
+      .array(z.string())
+      .default(['DEMAIN JE REVIENS PLUS FORT !', 'VOUS NE PERDEZ RIEN POUR ATTENDRE !', 'LA REVANCHE, C\'EST DEMAIN !', 'RIRA BIEN QUI RIRA DEMAIN !']),
+    /**
      * Rareté affichée à l'ouverture des cadeaux (clé : id de l'équipement ; absent = commun). Rendu seulement :
      * lueur, rayons et étincelles à la couleur de la rareté, étiquette sous l'objet.
      */

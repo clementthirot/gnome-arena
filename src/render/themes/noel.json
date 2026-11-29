@@ -3494,7 +3494,7 @@
         "hookFirst": "{gnomes} LUTINS vs {goblins} VILAINS",
         "chose": "LE CADEAU DU PUBLIC…",
         "voteFor": "RECEVRA LE PROCHAIN CADEAU",
-        "voteCall": "VOTEZ EN COMMENTAIRE !",
+        "voteCall": "VOTEZ POUR L'AMÉLIORATION DE {hero} !",
         "confetti": [
           "#d83b3b",
           "#3fa84a",
@@ -3502,7 +3502,8 @@
           "#ffffff",
           "#7a4ac8"
         ],
-        "giftsTitle": "LES CADEAUX\nDU PUBLIC",
+        "giftsTitle": "AIDEZ LES {team}\nEN COMMENTAIRE",
+        "comeback": ["DEMAIN JE REVIENS PLUS FORT !", "VOUS NE PERDEZ RIEN POUR ATTENDRE !", "LA REVANCHE, C'EST DEMAIN !", "RIRA BIEN QUI RIRA DEMAIN !"],
         "rarity": {
           "giant_snowball": "legendary",
           "chicken_launcher": "epic",

@@ -1,7 +1,7 @@
 // Fin de vidéo en 4 temps : (1) victoire et célébration dans l'arène (ArenaScene), puis le rideau se ferme
 // (« LE MEILLEUR ET LE PIRE... ») et se rouvre sur cet écran, tout dans la zone sûre des réseaux sociaux :
-//   0 - 4 s      (2) le MVP à gauche qui fête, le pire à droite qui boude, côte à côte ;
-//   4 - 5,5 s    (3) titre de la partie vote (« LES CADEAUX DU PUBLIC ») ;
+//   0 - 4 s      (2) le MVP à gauche qui fête, le pire à droite qui boude (bulle « DEMAIN JE REVIENS PLUS FORT ! »), côte à côte ;
+//   4 - 5,5 s    (3) titre de la partie vote (« AIDEZ LES VILAINS EN COMMENTAIRE », camp du perdant) ;
 //   5,5 s - …    la carte de vote : le pire reçoit le prochain cadeau, options dévoilées une à une, appel au vote, temps de lecture ;
 //   fin          (4) un rideau nu se ferme puis se rouvre sur la première image de la vidéo : elle boucle.
 // Pas de boutons : rejouer ou changer de seed se fait depuis la régie. En enregistrement, la fin du fondu clôt la vidéo.
@@ -97,7 +97,7 @@ export class ResultScene extends Phaser.Scene {
     if (vote) {
       this.time.delayedCall(VERDICT_MS, () => {
         this.tweens.add({ targets: verdict, alpha: 0, duration: 220, onComplete: () => verdict.forEach((o) => o.destroy()) });
-        const title = this.giftsTitle();
+        const title = this.giftsTitle(vote.team);
         this.time.delayedCall(GIFTS_TITLE_MS, () => {
           this.tweens.add({ targets: title, alpha: 0, duration: 200, onComplete: () => title.forEach((o) => o.destroy()) });
           this.voteCard(vote, r);
@@ -209,7 +209,7 @@ export class ResultScene extends Phaser.Scene {
     const gap = 16;
     const cardW = (SAFE.centered.w - gap) / 2;
     const top = 370;
-    const cardH = 840;
+    const cardH = 700;
     const cards: [typeof mvp | undefined, 'best' | 'worst', number][] = [
       [mvp, 'best', SAFE.centered.x + cardW / 2],
       [worst, 'worst', SAFE.centered.x + cardW + gap + cardW / 2],
@@ -228,14 +228,14 @@ export class ResultScene extends Phaser.Scene {
       // Animation de fin de la sheet (vue de face) : chope levée ou bras levés pour le MVP, à genoux pour le pire.
       const pose = tex && (best ? ['toast', 'cheer'] : ['sulk']).map((a) => `${tex}_${a}_0`).find((k) => this.anims.exists(k));
       if (tex && this.textures.exists(tex)) {
-        portrait = this.add.sprite(0, -20, tex, 0);
+        portrait = this.add.sprite(0, -40, tex, 0);
         fitIcon(portrait, Math.min(300, inner));
         if (!best) portrait.setTint(0x9aa0b8);
         card.add(portrait);
       }
       // Un mot par ligne (« MARCEL / L'ENCLUME »), jamais coupé au milieu ; réduit s'il déborde encore.
-      card.add(this.fitWidth(this.add.text(0, 220, hero.name.toUpperCase().replace(/ /g, '\n'), textStyle(36, TEAM_COLORS[hero.team].main, { align: 'center', lineSpacing: 10 })).setOrigin(0.5), inner));
-      card.add(this.add.text(0, 330, `${hero.kills} K.O.`, textStyle(36, best ? '#ffffff' : '#a8b0c8')).setOrigin(0.5));
+      card.add(this.fitWidth(this.add.text(0, 170, hero.name.toUpperCase().replace(/ /g, '\n'), textStyle(36, TEAM_COLORS[hero.team].main, { align: 'center', lineSpacing: 10 })).setOrigin(0.5), inner));
+      card.add(this.add.text(0, 270, `${hero.kills} K.O.`, textStyle(36, best ? '#ffffff' : '#a8b0c8')).setOrigin(0.5));
       items.push(card);
       const delay = 250 + i * 350;
       this.tweens.add({ targets: card, scale: 1, duration: 360, delay, ease: 'Back.easeOut' });
@@ -263,7 +263,8 @@ export class ResultScene extends Phaser.Scene {
           this.tweens.add({ targets: p, y: y0 + 18, scaleY: p.scaleY * 0.9, angle: 10, duration: 500, delay: delay + 400, ease: 'Quad.easeOut' });
           this.tweens.add({ targets: p, angle: { from: 10, to: 4 }, duration: 900, yoyo: true, repeat: -1, delay: delay + 900, ease: 'Sine.easeInOut' });
         }
-        const cloudY = top + 190;
+        items.push(...this.comebackBubble(r, hero.name, x, top + cardH, delay + 1300));
+        const cloudY = top + 175;
         const menu = manifest.art.menu;
         const snow = menu.cloudFall === 'snow';
         let clouds: Phaser.GameObjects.GameObject[];
@@ -301,13 +302,42 @@ export class ResultScene extends Phaser.Scene {
     return items;
   }
 
-  /** Entre le MVP et la carte de vote : « LES CADEAUX DU PUBLIC » seul, dans son cadre. */
-  private giftsTitle(): Phaser.GameObjects.GameObject[] {
+  /**
+   * Bulle du perdant sous sa carte, pointe vers lui : « DEMAIN JE REVIENS PLUS FORT ! » ou une variante
+   * (staging.reveal.comeback), tirée au sort sur la seed et le héros : la même à chaque lecture du combat.
+   */
+  private comebackBubble(r: ResultData, name: string, heroX: number, cardBottom: number, delay: number): Phaser.GameObjects.GameObject[] {
+    const lines = manifest.staging.reveal.comeback;
+    if (!lines.length) return [];
+    const line = lines[new Rng(hashSeed(`comeback|${r.params.seed}|${name}`)).int(0, lines.length - 1)];
+    const w = 600;
+    const x = Math.min(heroX, SAFE.centered.x + SAFE.centered.w - w / 2);
+    const tail = 26;
+    const text = this.add.text(0, 0, line, { ...textStyle(30, '#1c1826', { align: 'center', lineSpacing: 12, wordWrap: { width: w - 48 } }), strokeThickness: 0 }).setOrigin(0.5);
+    const h = Math.max(text.height + 36, 80);
+    const y = cardBottom + tail + h / 2 + 4;
+    const g = this.add.graphics();
+    g.fillStyle(0xffffff).lineStyle(6, 0x000000);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 22).strokeRoundedRect(-w / 2, -h / 2, w, h, 22);
+    // Pointe vers le héros, au-dessus de la bulle (tracée par-dessus le bord pour le couper).
+    const tx = heroX - x;
+    g.fillTriangle(tx - 20, -h / 2 + 3, tx + 20, -h / 2 + 3, tx + 6, -h / 2 - tail);
+    g.lineBetween(tx - 20, -h / 2, tx + 6, -h / 2 - tail).lineBetween(tx + 20, -h / 2, tx + 6, -h / 2 - tail);
+    const bubble = this.add.container(x, y, [g, text]).setDepth(6).setScale(0);
+    this.tweens.add({ targets: bubble, scale: 1, duration: 320, delay, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: bubble, angle: { from: -1.5, to: 1.5 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: delay + 320 });
+    return [bubble];
+  }
+
+  /** Entre le MVP et la carte de vote : « AIDEZ LES VILAINS EN COMMENTAIRE » (camp du perdant) seul, dans son cadre. */
+  private giftsTitle(team: TeamId): Phaser.GameObjects.GameObject[] {
     const y = 700;
-    const text = this.add.text(CX, y, manifest.staging.reveal.giftsTitle, textStyle(64, '#ffe14a', { align: 'center', lineSpacing: 18 })).setOrigin(0.5).setScale(0.4).setAlpha(0);
-    const items = [...this.plaque(y, text.height + 140), text];
+    const text = this.add.text(CX, y, fill(manifest.staging.reveal.giftsTitle, { team: TEAM_COLORS[team].label }), textStyle(64, '#ffe14a', { align: 'center', lineSpacing: 18 })).setOrigin(0.5).setScale(0.4).setAlpha(0);
+    // Titre plus large que la bande (« AIDEZ LES VILAINS ») : réduit pour tenir dans le cadre.
+    const fit = Math.min(1, (SAFE.centered.w - 2 * FRAME_INSET.x - 40) / text.width);
+    const items = [...this.plaque(y, text.height * fit + 140), text];
     if (!hasGoldFrame(this) && manifest.staging.reveal.textBacking) items.unshift(this.backing(CX, y, SAFE.centered.w, text.height + 100));
-    this.tweens.add({ targets: text, alpha: 1, scale: 1, duration: 350, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: text, alpha: 1, scale: fit, duration: 350, ease: 'Back.easeOut' });
     return items;
   }
 
@@ -317,7 +347,7 @@ export class ResultScene extends Phaser.Scene {
    *                 à droite son portrait en grand, dans un cadre orné de houx ;
    *   y 650 - 990   trois cartes, numéro dans le coin haut droit, cadeau qui s'ouvre sur l'option ;
    *   y 1000 - 1084 sous chaque carte, une étiquette de cadeau avec le libellé de l'option ;
-   *   y 1110 - 1230 l'appel au vote (« VOTEZ EN COMMENTAIRE ! ») et sa bulle, une fois le dernier cadeau ouvert.
+   *   y 1095 - 1235 l'appel au vote (« VOTEZ POUR L'AMÉLIORATION DE … ! ») et sa bulle, une fois le dernier cadeau ouvert.
    */
   private voteCard(vote: Vote, r0: ResultData): void {
     const cfg = manifest.staging.reveal;
@@ -373,12 +403,13 @@ export class ResultScene extends Phaser.Scene {
     this.tweens.add({ targets: head, alpha: 1, duration: 250, delay: this.tweens.stagger(60, { start: 100 }) });
 
     // Appel au vote, sous les étiquettes, avec sa bulle de commentaire à gauche.
-    const callY = 1172;
+    const callY = 1165;
     const bubbleSize = this.textures.exists('ui_bubble') ? 96 : 0;
     const callW = band.w - bubbleSize - (bubbleSize ? 20 : 0);
-    const call = this.add.text(0, callY, cfg.voteCall, textStyle(38, '#ffe14a', { wordWrap: { width: callW - 20 }, lineSpacing: 18, align: 'center' })).setOrigin(0.5);
-    const groupW = bubbleSize + (bubbleSize ? 20 : 0) + call.width;
-    call.setX(CX - groupW / 2 + groupW - call.width / 2);
+    const call = this.add.text(0, callY, fill(cfg.voteCall, { hero: vote.recipient.toUpperCase().replace(/ /g, '\u00a0') }), textStyle(28, '#ffe14a', { wordWrap: { width: callW - 20 }, lineSpacing: 14, align: 'center' })).setOrigin(0.5);
+    this.fitWidth(call, callW - 20);
+    const groupW = bubbleSize + (bubbleSize ? 20 : 0) + call.displayWidth;
+    call.setX(CX - groupW / 2 + groupW - call.displayWidth / 2);
     const callItems: Phaser.GameObjects.GameObject[] = [call];
     if (bubbleSize) {
       const bubble = this.add.image(CX - groupW / 2 + bubbleSize / 2, callY, 'ui_bubble');
@@ -398,7 +429,7 @@ export class ResultScene extends Phaser.Scene {
     const cardGap = 12;
     const cardW = (band.w - cardGap * (n - 1)) / n;
     const top = 650;
-    const cardH = 340;
+    const cardH = 320;
     const inner = cardW - 2 * FRAME_INSET.x;
     const tagTop = top + cardH + 10;
     const tagH = 84;
