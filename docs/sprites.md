@@ -375,15 +375,15 @@ l'impact ne bouge pas), tourne (`spin`, tours/s), garde une ombre au sol et écl
 
 Nouvelle mise en page de la carte de vote (`voteCard` dans `ResultScene.ts`) : texte à gauche (jour, nom du
 bénéficiaire, « recevra le prochain cadeau »), portrait en grand à droite, trois cartes numérotées dans le coin, une
-étiquette de cadeau sous chacune avec le libellé, puis « VOTEZ EN COMMENTAIRE ! » avec une bulle.
+nom du cadeau en bas de chaque carte, puis « VOTEZ POUR L'AMÉLIORATION DE … ! » avec une bulle, dans le cadre pain d'épice
+(l'étiquette kraft, seed 6701, a été retirée le 29/11 à la demande de Clément).
 
 | Fichier (sous `sprites/themes/noel/`) | Clé | Génération | Prompt |
 | --- | --- | --- | --- |
-| ui/gift_tag.png (122 × 47) | `art.menu.tag` (`tagSlice` [40, 8, 8, 8], 9-slice ×1,5) | `create-image-pixen` 128 × 64, vue `side`, seed 6701 (essai 6702 écarté) | blank horizontal kraft paper gift tag label, rounded rectangle, light beige parchment, thin dark brown border, small hole with red string on the left, Christmas, empty no text |
 | ui/holly.png | `art.menu.holly` | `create-image-pixen` 48, seed 6711 | holly sprig with three red berries and two green leaves, Christmas decoration |
 | ui/comment_bubble.png | `art.menu.bubble` | `create-image-pixen` 64, seed 6721 | white comment speech bubble icon with three dots, small red Christmas ribbon bow on top, cartoon |
 
-Sans ces fichiers (thème de base), étiquette crème dessinée, ni houx ni bulle. 4 générations.
+Sans ces fichiers (thème de base), ni houx ni bulle. 4 générations.
 
 ## Carl, Triple T et Mimic remplacent trois héros Noël (PixelLab, 29/11/2026)
 
