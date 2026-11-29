@@ -139,6 +139,8 @@ interface Spectator {
   side: 'gnomes' | 'goblins';
   /** Animation jouée quand il exulte (coup de poing en l'air), si sa sheet en a une. */
   cheerAnim?: string;
+  /** Décor des gradins (bonhomme en pain d'épices…) : il exulte mais ne descend jamais dans l'arène. */
+  prop?: boolean;
   /** Image de repos à laquelle il revient après avoir exulté. */
   restFrame?: number;
   /** Teinte de base (variété de la foule), rétablie après un coup. */
@@ -230,6 +232,8 @@ export class ArenaScene extends Phaser.Scene {
   private zoneFadeAt?: number;
   /** Invasion du public (événement final) : les gradins se sont déjà vidés. */
   private invaded = false;
+  /** Supporters descendus des gradins pendant l'invasion : furieux jusqu'au bout. */
+  private readonly angry = new Set<number>();
   private hud!: { left: Phaser.GameObjects.Text; right: Phaser.GameObjects.Text; clock: Phaser.GameObjects.Text };
   private accumulator = 0;
   private running = false;
@@ -557,7 +561,7 @@ export class ArenaScene extends Phaser.Scene {
       const k = prop.size / img.height;
       img.setScale(k * SCALE).setDepth(-900 + y);
       props.push({ x: prop.x, y, w: img.width * k, h: prop.size });
-      if (prop.cheer) this.spectators.push({ sprite: img, baseY: y * SCALE, phase: rand() * Math.PI * 2, side: prop.stand === 'top' ? 'goblins' : 'gnomes' });
+      if (prop.cheer) this.spectators.push({ sprite: img, baseY: y * SCALE, phase: rand() * Math.PI * 2, side: prop.stand === 'top' ? 'goblins' : 'gnomes', prop: true });
     }
     const underProp = (x: number, y: number) => props.some((p) => Math.abs(x - p.x) < p.w / 2 + 3 && y > p.y - p.h - 2 && y < p.y + 7);
     const place = (x: number, y: number, side: 'gnomes' | 'goblins', facing: 'south' | 'north' | 'east' | 'west') => {
@@ -1872,7 +1876,7 @@ export class ArenaScene extends Phaser.Scene {
     let best: Spectator | undefined;
     let bestD = Infinity;
     for (const s of this.spectators) {
-      if (!s.sprite.visible || s.side !== u.team) continue;
+      if (!s.sprite.visible || s.side !== u.team || s.prop || s === this.gagSpectator) continue;
       const d = Math.abs(s.sprite.x / SCALE - u.x) + Math.abs(s.baseY / SCALE - u.y) * 0.5;
       if (d < bestD) {
         bestD = d;
@@ -1880,7 +1884,36 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
     best?.sprite.setVisible(false);
+    if (best && this.invaded) {
+      // Invasion : c'est ce spectateur-là qui saute dans l'arène, depuis sa place dans les gradins, et il est furieux.
+      const v = this.views[u.index];
+      v.offX = best.sprite.x / SCALE - u.x;
+      v.offY = best.baseY / SCALE - u.y;
+      this.tweens.add({ targets: v, offX: 0, offY: 0, duration: 520, ease: 'Quad.easeOut' });
+      this.angry.add(u.index);
+      const fx = manifest.staging.finale.invasion;
+      if (fx.glow) v.sprite.preFX?.addGlow(parseInt(fx.angerColor.slice(1), 16), 3, 0, false, 0.1, 8);
+    }
     this.cheer(u.team, 0.3);
+  }
+
+  /**
+   * Supporter furieux (invasion) : teinte rouge qui pulse et petites bouffées de fumée au-dessus de la tête.
+   * Horloge et tirages du combat : même vidéo à chaque lecture.
+   */
+  private angryLook(u: Unit, v: UnitView): void {
+    const fx = manifest.staging.finale.invasion;
+    const t = this.battle.time;
+    const red = parseInt(fx.angerColor.slice(1), 16);
+    const pulse = 0.55 + 0.45 * Math.abs(Math.sin(t * 6 + u.index));
+    const mix = (c: number, k: number) => Math.round(255 - (255 - c) * k);
+    const g = mix((red >> 8) & 0xff, pulse);
+    const b = mix(red & 0xff, pulse);
+    v.sprite.setTint((0xff << 16) | (g << 8) | b);
+    if (this.battle.tick % fx.smokeEvery === u.index % fx.smokeEvery) {
+      const rnd = streamFrom(randAt(u.index, this.battle.tick));
+      this.particles.push({ x: u.x + (rnd() - 0.5) * 4, y: u.y - u.radius * 2.6, vx: (rnd() - 0.5) * 8, vy: -14 - rnd() * 10, life: 0.7, maxLife: 0.7, color: rnd() < 0.5 ? 0x4a4a52 : 0x7a7a84, size: 2 });
+    }
   }
 
   private finish(): void {
@@ -2244,6 +2277,7 @@ export class ArenaScene extends Phaser.Scene {
   private drawUnits(alpha: number, dt: number): void {
     const units = this.battle.units;
     this.airGfx.clear();
+    this.crowdSmoke();
     for (let i = 0; i < units.length; i++) {
       const u = units[i];
       const v = this.views[i];
@@ -2335,6 +2369,7 @@ export class ArenaScene extends Phaser.Scene {
       else v.sprite.setAngle(0);
 
       this.sigFx.pose(u, v);
+      if (this.angry.has(i)) this.angryLook(u, v);
       const hud = this.heroHud.get(i);
       if (hud) this.drawHeroHud(u, v, hud);
     }
@@ -2449,42 +2484,36 @@ export class ArenaScene extends Phaser.Scene {
    * Invasion : tous les supporters des gradins plongent dans l'arène (sauts en cloche vers le terrain, rendu seulement) ;
    * dans la simulation, ce sont les supporters du camp mené qui débarquent et se battent.
    */
+  /**
+   * Invasion du public (événement final) : la foule se fâche (teinte rouge, fumée au-dessus des têtes), puis les vrais
+   * spectateurs descendent un par un dans l'arène, à mesure que la simulation fait entrer les supporters (addReinforcement).
+   */
   private startInvasion(): void {
     if (this.invaded) return;
     this.invaded = true;
-    const f = this.battle.field;
-    const mid = f.y + f.height / 2;
+    const red = parseInt(manifest.staging.finale.invasion.angerColor.slice(1), 16);
     for (const s of this.spectators) {
-      if (!s.sprite.visible || s === this.gagSpectator) continue;
-      const sx = s.sprite.x / SCALE;
-      const sy = s.baseY / SCALE;
-      const top = sy < mid;
-      // Une copie saute, l'original quitte les gradins : le balancement de la foule ne la rattrape pas.
-      const jumper = this.add.image(s.sprite.x, s.sprite.y, s.sprite.texture.key, s.sprite.frame.name)
-        .setOrigin(s.sprite.originX, s.sprite.originY).setScale(s.sprite.scaleX, s.sprite.scaleY).setFlipX(s.sprite.flipX).setDepth(9400);
-      if (s.tint !== undefined) jumper.setTint(s.tint);
-      this.tweens.killTweensOf(s.sprite);
-      s.sprite.setVisible(false);
-      const tx = Phaser.Math.Clamp(sx + (rand() - 0.5) * 30, f.x + 6, f.x + f.width - 6);
-      const ty = top ? f.y + 8 + rand() * 30 : f.y + f.height - 8 - rand() * 30;
-      const delay = rand() * 900;
-      const dur = 420 + rand() * 260;
-      const x0 = jumper.x;
-      const y0 = jumper.y;
-      // Saut en cloche : la ligne droite vers la place visée, moins une bosse.
-      this.tweens.addCounter({
-        from: 0,
-        to: 1,
-        delay,
-        duration: dur,
-        onUpdate: (tw) => {
-          const k = tw.getValue() ?? 0;
-          jumper.setPosition(x0 + (tx * SCALE - x0) * k, y0 + (ty * SCALE - y0) * k - Math.sin(k * Math.PI) * 18 * SCALE);
-        },
-      });
-      this.tweens.add({ targets: jumper, alpha: 0, delay: delay + dur, duration: 350, onComplete: () => jumper.destroy() });
+      if (!s.sprite.visible || s.prop || s === this.gagSpectator) continue;
+      // Rouge de colère, assombri comme la rangée (les rangs du fond restent plus sombres).
+      const shade = s.tint !== undefined ? (s.tint & 0xff) / 255 : 1;
+      const ch = (c: number) => Math.round(c * shade);
+      s.tint = (ch(0xff) << 16) | (ch((red >> 8) & 0xff) << 8) | ch(red & 0xff);
+      s.sprite.setTint(s.tint);
     }
     this.routeCameras();
+  }
+
+  /** Gradins en colère pendant l'invasion : bouffées de fumée au-dessus de quelques spectateurs encore assis. */
+  private crowdSmoke(): void {
+    if (!this.invaded || this.ending) return;
+    const fx = manifest.staging.finale.invasion;
+    if (this.battle.tick % fx.smokeEvery !== 0) return;
+    const rnd = streamFrom(randAt(0x5307e, this.battle.tick));
+    const seated = this.spectators.filter((s) => s.sprite.visible && !s.prop);
+    for (let k = 0; k < Math.min(3, seated.length); k++) {
+      const s = seated[Math.floor(rnd() * seated.length)];
+      this.particles.push({ x: s.sprite.x / SCALE + (rnd() - 0.5) * 3, y: s.sprite.y / SCALE - 12, vx: (rnd() - 0.5) * 6, vy: -10 - rnd() * 8, life: 0.8, maxLife: 0.8, color: rnd() < 0.5 ? 0x4a4a52 : 0x7a7a84, size: 2 });
+    }
   }
 
   private drawZone(): void {

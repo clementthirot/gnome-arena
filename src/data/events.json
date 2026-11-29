@@ -427,7 +427,7 @@
   },
   {
     "id": "finale_fans_losing",
-    "label": "Les supporters du camp mené foncent !",
+    "label": "Un supporter furieux descend des gradins !",
     "weight": 1,
     "enabled": false,
     "target": "random_point",
@@ -440,7 +440,7 @@
           "gnomes": "gnome_fan",
           "goblins": "goblin_fan"
         },
-        "count": 6,
+        "count": 1,
         "team": "losing"
       }
     ]

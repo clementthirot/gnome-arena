@@ -463,6 +463,12 @@ const StagingSchema = z.object({
           banner: z.string().default('LE PUBLIC EN A MARRE, BAGARRE GÉNÉRALE !'),
           color: color.default('#ff8a3a'),
           accent: color.default('#ffe14a'),
+          /** Colère des spectateurs : teinte des gradins et des supporters descendus. */
+          angerColor: color.default('#ff5a4a'),
+          /** Halo rouge (filtre WebGL) autour des supporters descendus. */
+          glow: z.boolean().default(true),
+          /** Une bouffée de fumée tous les N ticks (par supporter, et dans les gradins). */
+          smokeEvery: z.number().int().positive().default(6),
         })
         .default({}),
     })
