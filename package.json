@@ -12,7 +12,8 @@
     "test": "vitest run",
     "bench": "tsx scripts/bench.ts",
     "episode": "tsx scripts/episode.ts",
-    "sprites": "tsx scripts/sprites.ts"
+    "sprites": "tsx scripts/sprites.ts",
+    "audit": "tsx scripts/assets-audit.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.0",

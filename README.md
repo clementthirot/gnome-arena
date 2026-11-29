@@ -17,6 +17,7 @@ npm test             # déterminisme, données, mêlée vivante, durée, effets,
 npm run bench        # mode accéléré sans rendu (100 seeds)
 npm run episode      # état de l'arc en cours
 npm run sprites      # vérifie les sprite sheets de public/sprites
+npm run audit        # assets utilisés / orphelins / doublons (--write : docs/audit-assets.md)
 ```
 
 ### Dans le navigateur
@@ -30,6 +31,7 @@ npm run sprites      # vérifie les sprite sheets de public/sprites
 | `?up=bob:magic_sword+grenades,snik:laser_goggles` | équipe des héros à la main (essais) |
 | `?speed=4` | affichage accéléré |
 | `?theme=noel` | thème visuel (mêmes règles, autres assets) : voir docs/sprites.md, « Thèmes ». Noël par défaut ; `?theme=base` pour Gnomes vs Gobelins |
+| `?scene=piles` | scénette d'ouverture (hook) : id dans `src/data/scenettes.json` ; dans un arc, choisie dans la régie (réglages, « Scénette d'ouverture »), sinon elle tourne avec l'épisode |
 | `?intro=slow` | intro (titre, face-à-face, révélation) au ralenti ×0,4 pour l'inspecter ; `?intro=0` la passe |
 | `?prev=kevin:laser_goggles:120,340,95` | simule le vote de l'épisode précédent (héros, upgrade gagnante, voix) pour voir la révélation d'ouverture sans arc |
 | `?safe=1` | dessine la zone sûre retenue (union prudente TikTok / Reels / Shorts) ; `?safe=tiktok`, `reels`, `shorts` ou `all` : masques de chaque plateforme (voir `src/render/safeZone.ts`) |
@@ -39,6 +41,12 @@ npm run sprites      # vérifie les sprite sheets de public/sprites
 Pendant un combat : `Espace` pause, `1` `2` `4` `8` vitesse, `M` couper le son
 (le son démarre au premier clic ou à la première touche, règle des navigateurs).
 Pendant un enregistrement, garder l'onglet visible : un onglet caché n'affiche plus d'images.
+
+## Charte visuelle
+
+`docs/charte.md` fait foi (palette, contour, cadres, échelle des pixels, Pixelify Sans nette, hiérarchie des textes,
+économie d'assets) ; sa traduction en code est `src/render/charte.ts`. Agents de contrôle dans `.claude/agents/` :
+directeur artistique UI, game designer, relecteur (bloque ce qui sort de la charte).
 
 ## Régie
 
