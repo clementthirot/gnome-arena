@@ -24,7 +24,7 @@ import { castActors, hookTimeline, pickScenette, planLines, PROJECTILES, scenett
 import { asPlaceholder, bricksFor, DIRECTIONS, effectVisual, hasEffect, manifest, resolveAsset } from '../manifest';
 import { drawAccessory, drawPlaceholder, drawSpectator } from '../placeholders';
 import { rand, randAt, seedNoise, seedRender, seedTick, streamFrom } from '../random';
-import { overlayRects, SAFE } from '../safeZone';
+import { overlayRects, platformRects, PLATFORMS, SAFE, type PlatformId } from '../safeZone';
 import { comicWord } from '../comic';
 import { Announcer, PRIORITY } from '../announcer';
 import { CHARTE } from '../charte';
@@ -366,6 +366,7 @@ export class ArenaScene extends Phaser.Scene {
           wallStripes: manifest.art.wallStripes,
         }));
     this.add.image(0, 0, bgKey).setOrigin(0).setScale(SCALE).setDepth(-1000);
+    this.registry.set('arenaField', field);
     this.createTrample(field, groundTile);
     this.createCrowd();
 
@@ -416,7 +417,7 @@ export class ArenaScene extends Phaser.Scene {
     this.uiCam = this.cameras.add(0, 0, w, h);
     this.director = new Director(this.cameras.main, manifest.staging.camera, w, h, manifest.staging.cinema.maxShot);
     this.createLetterbox();
-    if (query?.get('safe') === '1') this.drawSafeOverlay();
+    if (query?.get('safe')) this.drawSafeOverlay(query.get('safe')!);
     this.bindInput();
     this.attachScrubber();
     if (this.params.seek !== undefined) this.startSeek(this.params.seek);
@@ -660,8 +661,19 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** `?safe=1` : zones couvertes par l'overlay des réseaux, par-dessus tout. */
-  private drawSafeOverlay(): void {
+  /** Calque de debug des overlays : `1` = zone sûre retenue (SAFE), `tiktok` / `reels` / `shorts` / `all` = masques par plateforme. */
+  private drawSafeOverlay(which: string): void {
     const g = this.add.graphics().setDepth(99990);
+    const ids = (which === 'all' ? Object.keys(PLATFORMS) : which.split(',')).filter((id): id is PlatformId => id in PLATFORMS);
+    ids.forEach((id, k) => {
+      const color = PLATFORMS[id].color;
+      for (const r of platformRects(id, this.scale.width, this.scale.height)) {
+        g.fillStyle(color, 0.22).fillRect(r.x, r.y, r.w, r.h);
+        g.lineStyle(3, color, 0.9).strokeRect(r.x + 2 + k * 4, r.y + 2 + k * 4, r.w - 4 - k * 8, r.h - 4 - k * 8);
+      }
+      this.add.text(60, SAFE.top + 200 + k * 46, PLATFORMS[id].label, textStyle(TEXT.XS, '#' + color.toString(16).padStart(6, '0'))).setDepth(99991);
+    });
+    if (ids.length) return;
     for (const r of overlayRects(this.scale.width, this.scale.height)) {
       g.fillStyle(0xff0040, 0.28).fillRect(r.x, r.y, r.w, r.h);
       g.lineStyle(4, 0xff0040, 0.9).strokeRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
