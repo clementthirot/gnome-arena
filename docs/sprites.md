@@ -299,3 +299,21 @@ de 4 px au plus pour garder la chope dans le cadre. Sans ces animations, l'écra
 
 Brouillard du blizzard : `staging.gas.sprites` du thème Noël (`fx/fog_1.png`, `fx/fog_2.png`, `create-image-pixen`,
 seeds 6304 et 6302), dessinés à la place des disques des rafales dans `src/render/storm.ts`, hors zone saine seulement.
+
+## Gradins en pain d'épice (PixelLab, 29/11/2026)
+
+Décors posés dans les gradins du thème Noël (`staging.crowd.props` de `noel.json`) : chaque décor prend la place
+des supporters qui seraient dessous ; les bonshommes (`cheer: true`) sautillent avec leur camp et peuvent prendre une
+flèche perdue comme un spectateur. `create-image-pixen`, `view: low top-down`, sans fond, `outline: single color black outline`,
+`detail: medium detail` ; post-traitement : alpha seuillé à 128, recadrage sur la boîte englobante. 6 générations.
+
+| Fichier (sous `sprites/themes/noel/arena/`) | Taille gén. / seed | Prompt |
+| --- | --- | --- |
+| gingerbread_house.png | 48 / 6401 | small gingerbread house, brown cookie walls, thick white icing on the roof edges, colorful gumdrops on the roof, tiny candy cane by the door |
+| gingerbread_man_cheer.png | 32 / 6402 | giant gingerbread man cookie standing upright, white icing smile, white icing buttons, arms raised cheering |
+| gingerbread_man_wave.png | 32 / 6412 | gingerbread man cookie, white icing smile, pink icing buttons, one arm waving, isolated object |
+| candy_cane.png | 32 / 6413 | single red and white striped candy cane standing upright, hook at the top, small green ribbon bow, isolated object, no ground (6403 avait une motte d'herbe) |
+| gumdrops.png | 32 / 6404 | small pile of colorful sugar gumdrop candies, red green yellow purple |
+
+Placement : `x` en px monde, `stand` `top` | `bottom`, `row` 0 (bord du terrain) à 2, `size` hauteur en px monde, `flip`.
+Supprimer la liste `props` (ou un fichier) suffit à revenir aux gradins pleins de supporters.

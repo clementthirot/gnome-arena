@@ -278,6 +278,21 @@ const StagingSchema = z.object({
     scale: z.number().positive().default(0.8),
     /** Un spectateur touché est éjecté hors de l'écran (sinon il rougit et sursaute). */
     ejectOnHit: z.boolean().default(true),
+    /**
+     * Décors posés dans les gradins (maisons en pain d'épice, sucres d'orge…), à la place des supporters
+     * qui seraient dessous. `stand` : gradin du haut (gobelins) ou du bas (gnomes), `row` : rangée 0 (bord
+     * du terrain) à 2, `x` en px monde, `size` : hauteur en px monde. `cheer` : il sautille avec son camp
+     * (et peut prendre une flèche perdue, comme un spectateur).
+     */
+    props: z.array(z.object({
+      url: z.string(),
+      size: z.number().positive(),
+      x: z.number(),
+      stand: z.enum(['top', 'bottom']),
+      row: z.number().int().min(0).max(2).default(1),
+      cheer: z.boolean().default(false),
+      flip: z.boolean().default(false),
+    })).default([]),
   }).default({}),
   /** Onomatopée de bande dessinée quand un K.O. aérien retombe. */
   koSplash: z.object({
