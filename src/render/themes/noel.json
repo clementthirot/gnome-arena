@@ -3391,12 +3391,20 @@
       },
       "stands": "sprites/themes/noel/arena/stands_gingerbread.png",
       "dj": {
-        "booth": "sprites/themes/noel/arena/dj_booth.png",
-        "dance": "sprites/themes/noel/arena/dj_elf_dance.png",
-        "hype": "sprites/themes/noel/arena/dj_elf_hype.png",
+        "booth": "sprites/themes/noel/arena/dj_booth_villain.png",
+        "dance": "sprites/themes/noel/arena/dj_villain_dance.png",
+        "hype": "sprites/themes/noel/arena/dj_villain_hype.png",
         "frame": 64,
         "scale": 0.85,
-        "records": [[15, 9], [39, 9]]
+        "records": [[16, 8], [39, 8]]
+      },
+      "djBottom": {
+        "booth": "sprites/themes/noel/arena/dj_booth_back.png",
+        "dance": "sprites/themes/noel/arena/dj_elf_back_dance.png",
+        "hype": "sprites/themes/noel/arena/dj_elf_back_hype.png",
+        "frame": 64,
+        "scale": 0.85,
+        "records": [[15, 7], [40, 7]]
       },
       "steps": {
         "icing": "#fbf4ea",
@@ -3560,7 +3568,7 @@
           {
             "url": "sprites/themes/noel/arena/gumdrops.png",
             "size": 10,
-            "x": 70,
+            "x": 86,
             "stand": "bottom",
             "row": 0
           },
@@ -3574,7 +3582,7 @@
           {
             "url": "sprites/themes/noel/arena/gingerbread_house.png",
             "size": 26,
-            "x": 135,
+            "x": 72,
             "stand": "bottom",
             "row": 2
           },

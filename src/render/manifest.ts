@@ -462,6 +462,17 @@ const StagingSchema = z.object({
 });
 export type Staging = z.infer<typeof StagingSchema>;
 
+/** Un DJ et sa cabine (voir art.dj). */
+const DjSchema = z.object({
+  booth: z.string(),
+  dance: z.string(),
+  hype: z.string(),
+  frame: z.number().int().positive().default(64),
+  scale: z.number().positive().default(0.6),
+  records: z.array(z.tuple([z.number(), z.number()])).default([]),
+});
+export type DjArt = z.infer<typeof DjSchema>;
+
 export const ManifestSchema = z.object({
   defaults: z.object({ bricks: BricksSchema }),
   assets: z.record(z.string(), z.discriminatedUnion('type', [PlaceholderSchema, SpriteSheetSchema])),
@@ -507,20 +518,13 @@ export const ManifestSchema = z.object({
       king: z.string().optional(),
       throne: z.string().optional(),
       /**
-       * Lutin DJ (thème Noël) à la place du roi : cabine à platines posée sur le muret du haut, lutin animé derrière
-       * (dance en boucle, hype pour les gestes). records : centres des disques dans la cabine (px de l'image),
-       * un reflet y tourne. scale : taille dans le monde (1 = pixels de l'image).
+       * DJ (thème Noël) à la place du roi : cabine à platines posée sur le muret du haut, DJ animé derrière (dance en
+       * boucle, hype pour les gestes). records : centres des disques dans la cabine (px de l'image), un reflet y tourne.
+       * scale : taille dans le monde (1 = pixels de l'image). djBottom : son rival sur le muret du bas, vu de dos
+       * (face-à-face), devant sa cabine.
        */
-      dj: z
-        .object({
-          booth: z.string(),
-          dance: z.string(),
-          hype: z.string(),
-          frame: z.number().int().positive().default(64),
-          scale: z.number().positive().default(0.6),
-          records: z.array(z.tuple([z.number(), z.number()])).default([]),
-        })
-        .optional(),
+      dj: DjSchema.optional(),
+      djBottom: DjSchema.optional(),
       /**
        * Écran de fin : motif de fond qui défile en diagonale, cadre des cartes de vote et plaque du titre
        * (agrandis en 9-slice), couronne posée sur la plaque. Sans fichier, fond rayé et rectangles.

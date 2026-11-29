@@ -36,11 +36,11 @@ export class BootScene extends Phaser.Scene {
     if (manifest.art.stands) this.load.image('art_stands', manifest.art.stands);
     if (manifest.art.king) this.load.image('art_king', manifest.art.king);
     if (manifest.art.throne) this.load.image('art_throne', manifest.art.throne);
-    const dj = manifest.art.dj;
-    if (dj) {
-      this.load.image('dj_booth', dj.booth);
-      this.load.spritesheet('dj_dance', dj.dance, { frameWidth: dj.frame, frameHeight: dj.frame });
-      this.load.spritesheet('dj_hype', dj.hype, { frameWidth: dj.frame, frameHeight: dj.frame });
+    for (const [key, dj] of [['dj', manifest.art.dj], ['djb', manifest.art.djBottom]] as const) {
+      if (!dj) continue;
+      this.load.image(`${key}_booth`, dj.booth);
+      this.load.spritesheet(`${key}_dance`, dj.dance, { frameWidth: dj.frame, frameHeight: dj.frame });
+      this.load.spritesheet(`${key}_hype`, dj.hype, { frameWidth: dj.frame, frameHeight: dj.frame });
     }
     for (const k of ['pattern', 'card', 'plaque', 'crown', 'gift', 'cloud', 'tag', 'holly', 'bubble'] as const) {
       const url = manifest.art.menu[k];
@@ -92,10 +92,11 @@ export class BootScene extends Phaser.Scene {
         }
       }
     }
-    // Lutin DJ : danse en boucle, bras levés une fois (les gestes de l'ancien roi).
-    if (this.textures.exists('dj_dance') && this.textures.exists('dj_hype')) {
-      this.anims.create({ key: 'dj_dance', frames: this.anims.generateFrameNumbers('dj_dance'), frameRate: 9, repeat: -1 });
-      this.anims.create({ key: 'dj_hype', frames: this.anims.generateFrameNumbers('dj_hype'), frameRate: 12, repeat: 0 });
+    // DJ : danse en boucle, bras levés une fois (les gestes de l'ancien roi).
+    for (const key of ['dj', 'djb']) {
+      if (!this.textures.exists(`${key}_dance`) || !this.textures.exists(`${key}_hype`)) continue;
+      this.anims.create({ key: `${key}_dance`, frames: this.anims.generateFrameNumbers(`${key}_dance`), frameRate: 9, repeat: -1 });
+      this.anims.create({ key: `${key}_hype`, frames: this.anims.generateFrameNumbers(`${key}_hype`), frameRate: 12, repeat: 0 });
     }
     this.registry.set('fallbackVisuals', this.failed);
     this.scene.start('arena', params);
