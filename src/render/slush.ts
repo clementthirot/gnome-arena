@@ -1,26 +1,27 @@
-// Sol partagé entre neige propre (côté lutins, en bas) et neige sale (côté vilains, en haut).
+// Sol de l'arène peint par les deux camps.
 //
 // Purement visuel : la simulation ne lit jamais cette carte, les résultats des combats ne changent pas.
-// Une grille de « saleté » (0 = propre, 1 = sale) couvre le terrain par cases de CELL px monde. Au départ, la frontière
-// est une ligne irrégulière et un peu asymétrique qui passe par le rond central ; ensuite, à chaque pas de simulation,
-// les vilains qui marchent salissent la neige sous leurs pieds et les lutins la nettoient. Chaque pixel compare la
-// saleté de sa case à un seuil bruité : la frontière reste déchiquetée et une case à moitié sale se mouchette.
+// Au départ (start « ice »), toute l'arène est une patinoire. Chaque unité qui marche peint la glace dans un cercle
+// autour d'elle (sa hitbox, au bord cabossé) : les lutins en neige claire, les vilains en neige foncée ; un camp repeint
+// par-dessus les traces de l'autre. Deux grilles par pixel monde : `cover` (0 = glace, 1 = neige) et `shade`
+// (0 = neige claire, 1 = neige foncée). Chaque pixel compare `cover` à un seuil bruité : bords ondulés, sans moucheture.
+// start « split » : la neige foncée couvre la moitié des vilains et la claire celle des lutins dès le début.
 import type { FieldRect, Unit } from '../sim/types';
 
 const CELL = 1;
-/** Assombrissement du liseré de la neige sale. */
-const EDGE = 0.94;
 /** Teinte des bandes sombres de la tonte. */
-const STRIPE = 0.94;
+const STRIPE = 0.96;
 
 export interface SlushConfig {
-  /** Côté qui salit (en haut au départ). */
+  /** Camp qui peint en neige foncée. */
   dirtyTeam: string;
-  /** Décalage de la frontière (px monde, + = vers le bas) au bord gauche et au bord droit : l'asymétrie. */
+  /** État de départ : patinoire nue, ou terrain déjà partagé en deux neiges. */
+  start: 'ice' | 'split';
+  /** Décalage de la frontière (px monde, + = vers le bas) au bord gauche et au bord droit : l'asymétrie (start split). */
   tilt: [number, number];
-  /** Amplitude des vagues de la frontière (px monde). */
+  /** Amplitude des vagues de la frontière (px monde, start split). */
   wobble: number;
-  /** Saleté déposée (ou retirée) par px parcouru, au centre de l'empreinte. */
+  /** Peinture déposée par px parcouru, au centre de l'empreinte. */
   rate: number;
   /** Nombre de bandes de tonte sur la longueur du terrain (0 = aucune). */
   stripes: number;
@@ -66,11 +67,13 @@ export class SlushMap {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly cols: number;
   private readonly rows: number;
-  private readonly dirt: Float32Array;
+  private readonly cover: Float32Array;
+  private readonly shade: Float32Array;
   /** Seuil par pixel du terrain. */
   private readonly threshold: Float32Array;
-  private readonly clean: Uint8ClampedArray;
-  private readonly dirty: Uint8ClampedArray;
+  private readonly ice: Uint8ClampedArray;
+  private readonly light: Uint8ClampedArray;
+  private readonly dark: Uint8ClampedArray;
   private readonly out: ImageData;
   /** Rectangle de cases à recomposer (vide si minX > maxX). */
   private minX = 0;
@@ -80,8 +83,9 @@ export class SlushMap {
 
   constructor(
     private readonly field: FieldRect,
-    cleanImage: CanvasImageSource,
-    dirtyImage: CanvasImageSource,
+    iceImage: CanvasImageSource,
+    lightImage: CanvasImageSource,
+    darkImage: CanvasImageSource,
     private readonly cfg: SlushConfig,
   ) {
     const w = field.width;
@@ -90,20 +94,21 @@ export class SlushMap {
     this.canvas.width = w;
     this.canvas.height = h;
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
-    this.clean = this.paint(cleanImage);
-    this.dirty = this.paint(dirtyImage);
+    this.ice = this.paint(iceImage);
+    this.light = this.paint(lightImage);
+    this.dark = this.paint(darkImage);
     this.out = this.ctx.createImageData(w, h);
     this.cols = Math.ceil(w / CELL);
     this.rows = Math.ceil(h / CELL);
     this.maxX = this.cols - 1;
     this.maxY = this.rows - 1;
-    this.dirt = new Float32Array(this.cols * this.rows);
-    for (let cx = 0; cx < this.cols; cx++) {
-      const line = splitLine(cx * CELL + CELL / 2, field, cfg);
-      for (let cy = 0; cy < this.rows; cy++) {
-        // Bande de 6 px en dégradé de part et d'autre de la ligne : le seuil bruité la déchiquette.
-        const d = (line - (cy * CELL + CELL / 2)) / 2;
-        this.dirt[cy * this.cols + cx] = Math.max(0, Math.min(1, 0.5 + d));
+    this.cover = new Float32Array(this.cols * this.rows);
+    this.shade = new Float32Array(this.cols * this.rows);
+    if (cfg.start === 'split') {
+      this.cover.fill(1);
+      for (let cx = 0; cx < this.cols; cx++) {
+        const line = splitLine(cx * CELL + CELL / 2, field, cfg);
+        for (let cy = 0; cy < this.rows; cy++) this.shade[cy * this.cols + cx] = cy * CELL + CELL / 2 < line ? 1 : 0;
       }
     }
     this.threshold = new Float32Array(w * h);
@@ -116,7 +121,7 @@ export class SlushMap {
     this.compose();
   }
 
-  /** Remplit le terrain avec une tuile répétée et rend ses pixels. */
+  /** Remplit le terrain avec une tuile répétée et rend ses pixels, bandes de tonte comprises. */
   private paint(image: CanvasImageSource): Uint8ClampedArray {
     const { width, height } = this.canvas;
     this.ctx.clearRect(0, 0, width, height);
@@ -126,7 +131,6 @@ export class SlushMap {
       this.ctx.fillRect(0, 0, width, height);
     }
     const data = this.ctx.getImageData(0, 0, width, height).data;
-    // Bandes de tonte façon terrain de foot : une bande sur deux un peu plus sombre.
     const bands = this.cfg.stripes;
     if (bands > 0) {
       for (let y = 0; y < height; y++) {
@@ -141,10 +145,7 @@ export class SlushMap {
     return data;
   }
 
-  /**
-   * Un pas de simulation : chaque unité vivante qui a bougé depuis `prev` laisse une empreinte le long de son pas.
-   * Les vilains poussent la saleté vers 1, les lutins vers 0.
-   */
+  /** Un pas de simulation : chaque unité vivante qui a bougé depuis `prev` peint un cercle autour d'elle. */
   step(units: readonly Unit[], prev: readonly { x: number; y: number }[]): void {
     const { field, cfg } = this;
     for (let i = 0; i < units.length; i++) {
@@ -155,7 +156,6 @@ export class SlushMap {
       const moved = Math.hypot(u.x - p.x, u.y - p.y);
       if (moved < 0.02 || moved > 12) continue; // immobile, ou téléporté (entrée en scène, saut)
       const target = u.team === cfg.dirtyTeam ? 1 : 0;
-      // Cercle autour de l'unité, comme sa hitbox : plein au centre, bord adouci sur le dernier quart.
       const radius = u.radius * cfg.radius;
       const amount = Math.min(1, cfg.rate * moved);
       const fx = u.x - field.x;
@@ -173,8 +173,9 @@ export class SlushMap {
           const r = Math.sqrt(dx * dx + dy * dy) / (radius * (0.7 + 0.6 * valueNoise(cx, cy, 4, 41)));
           if (r >= 1) continue;
           const k = cy * this.cols + cx;
-          const w = r < 0.75 ? 1 : (1 - r) * 4;
-          this.dirt[k] += (target - this.dirt[k]) * amount * w;
+          const a = amount * (r < 0.75 ? 1 : (1 - r) * 4);
+          this.cover[k] += (1 - this.cover[k]) * a;
+          this.shade[k] += (target - this.shade[k]) * a;
         }
       }
       if (this.minX > this.maxX) {
@@ -196,34 +197,24 @@ export class SlushMap {
     if (this.minX > this.maxX) return false;
     const w = this.canvas.width;
     const h = this.canvas.height;
-    // Une marge d'un pixel : le liseré dépend des voisins.
-    const px0 = Math.max(0, this.minX * CELL - 1);
-    const py0 = Math.max(0, this.minY * CELL - 1);
-    const px1 = Math.min(w, (this.maxX + 1) * CELL + 1);
-    const py1 = Math.min(h, (this.maxY + 1) * CELL + 1);
+    const px0 = this.minX * CELL;
+    const py0 = this.minY * CELL;
+    const px1 = Math.min(w, (this.maxX + 1) * CELL);
+    const py1 = Math.min(h, (this.maxY + 1) * CELL);
     const out = this.out.data;
-    const isDirty = (x: number, y: number) => {
-      if (x < 0 || y < 0 || x >= w || y >= h) return true;
-      return this.dirt[Math.floor(y / CELL) * this.cols + Math.floor(x / CELL)] > this.threshold[y * w + x];
-    };
     for (let y = py0; y < py1; y++) {
+      const row = Math.floor(y / CELL) * this.cols;
       for (let x = px0; x < px1; x++) {
         const p = y * w + x;
+        const k = row + Math.floor(x / CELL);
+        const t = this.threshold[p];
+        // La teinte suit le même seuil (décalé) : la frontière claire / foncée ondule comme le bord de la glace.
+        const src = this.cover[k] <= t ? this.ice : this.shade[k] > 1 - t ? this.dark : this.light;
         const o = p * 4;
-        if (!isDirty(x, y)) {
-          out[o] = this.clean[o];
-          out[o + 1] = this.clean[o + 1];
-          out[o + 2] = this.clean[o + 2];
-          out[o + 3] = this.clean[o + 3];
-          continue;
-        }
-        // Liseré de gadoue plus sombre au bord de la neige sale : la frontière et les traces ressortent sur le blanc.
-        const edge = !isDirty(x - 1, y) || !isDirty(x + 1, y) || !isDirty(x, y - 1) || !isDirty(x, y + 1);
-        const k = edge ? EDGE : 1;
-        out[o] = this.dirty[o] * k;
-        out[o + 1] = this.dirty[o + 1] * k;
-        out[o + 2] = this.dirty[o + 2] * k;
-        out[o + 3] = this.dirty[o + 3];
+        out[o] = src[o];
+        out[o + 1] = src[o + 1];
+        out[o + 2] = src[o + 2];
+        out[o + 3] = src[o + 3];
       }
     }
     this.ctx.putImageData(this.out, 0, 0, px0, py0, px1 - px0, py1 - py0);
@@ -232,11 +223,15 @@ export class SlushMap {
     return true;
   }
 
-  /** Part du terrain salie (0-1), pour les tests et le réglage. */
-  dirtShare(): number {
-    let s = 0;
-    for (const d of this.dirt) s += d;
-    return s / this.dirt.length;
+  /** Part du terrain peinte (0-1) et part de neige foncée dans la neige, pour les tests et le réglage. */
+  shares(): { snow: number; dark: number } {
+    let c = 0;
+    let d = 0;
+    for (let i = 0; i < this.cover.length; i++) {
+      c += this.cover[i];
+      d += this.cover[i] * this.shade[i];
+    }
+    return { snow: c / this.cover.length, dark: c ? d / c : 0 };
   }
 }
 

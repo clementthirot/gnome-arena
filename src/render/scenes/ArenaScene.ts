@@ -859,15 +859,17 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /**
-   * Sol neige propre / neige sale (manifeste art.slush) : posé sur le décor, au-dessus du sol d'origine. Purement
-   * visuel : la carte de saleté suit les pas des unités (voir slush.ts) sans rien changer à la simulation.
+   * Sol de l'arène (manifeste art.slush) : patinoire que les lutins peignent en neige claire et les vilains en neige
+   * foncée, posée sur le décor. Purement visuel : la carte suit les pas des unités (voir slush.ts), la simulation l'ignore.
    */
   private createSlush(field: FieldRect, groundTile?: HTMLImageElement): void {
     this.slush = undefined;
     const cfg = manifest.art.slush;
     if (!cfg || !groundTile || !this.textures.exists('art_slush')) return;
     const dirtyTile = this.textures.get('art_slush').getSourceImage() as HTMLImageElement;
-    const map = new SlushMap(field, groundTile, dirtyTile, cfg);
+    // Patinoire de départ ; sans texture de glace, la neige claire en tient lieu.
+    const iceTile = this.textures.exists('art_slush_ice') ? (this.textures.get('art_slush_ice').getSourceImage() as HTMLImageElement) : groundTile;
+    const map = new SlushMap(field, iceTile, groundTile, dirtyTile, cfg);
     if (this.textures.exists('arena_slush')) this.textures.remove('arena_slush');
     const texture = this.textures.addCanvas('arena_slush', map.canvas)!;
     this.add.image(field.x * SCALE, field.y * SCALE, 'arena_slush').setOrigin(0).setScale(SCALE).setDepth(-999);

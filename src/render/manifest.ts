@@ -549,6 +549,9 @@ export const ManifestSchema = z.object({
       slush: z
         .object({
           url: z.string(),
+          /** Patinoire de départ (start « ice ») : le sol que les deux camps recouvrent de neige. */
+          ice: z.string().optional(),
+          start: z.enum(['ice', 'split']).default('ice'),
           dirtyTeam: z.enum(['gnomes', 'goblins']).default('goblins'),
           tilt: z.tuple([z.number(), z.number()]).default([18, -14]),
           wobble: z.number().min(0).default(9),

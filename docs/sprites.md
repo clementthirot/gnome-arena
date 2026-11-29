@@ -351,7 +351,11 @@ de flaques de charbon : les cratères ne viennent plus que des météores). Prop
 `radius` × la hitbox de chaque unité qui marche ; lignes de terrain de rugby à demi effacées et poteaux sucre d'orge
 (`art.slush.rugby`). Puis (20h) : `ground_slush.png` = la neige propre passée en gris clair (plus de marron), effet plus discret (liseré
 ×0,94), traces irrégulières (bord des cercles et seuil bruités), terrain de foot : bandes de tonte (`art.slush.stripes`),
-ligne médiane et rond central seulement. Ancienne version : Assemblé en Wang comme la neige propre (tuile pleine « lower » tournée / retournée au hasard, 4 flaques de gadoue
+ligne médiane et rond central seulement. Puis (20h40) : patinoire de départ `arena/ground_ice.png` (`art.slush.ice`, `create-tileset` 32 px, seed 6541, tileset
+c5c4e4e0-2046-471d-aaa1-d04643aa226d, lower « smooth frozen ice rink surface, pale cyan blue, faint white scratches »,
+tuile pleine adoucie à 30 % et éclaircie) ; les lutins la peignent en neige claire (`ground_snow.png`), les vilains en
+neige foncée (`ground_slush.png` = la même ×0,91), contraste des neiges ramené à 20 %. `art.slush.start: "split"`
+revient au terrain déjà partagé. Ancienne version : Assemblé en Wang comme la neige propre (tuile pleine « lower » tournée / retournée au hasard, 4 flaques de gadoue
 sombre), puis désaturé (×0,72) et éclairci pour se lire comme de la neige sale plutôt que du sable. 1 tileset.
 Rendu : `src/render/slush.ts` (purement visuel) — frontière de départ irrégulière et asymétrique
 (`art.slush.tilt`, `wobble`), rond central, les vilains salissent sous leurs pas, les lutins nettoient (`rate`, `radius`).
