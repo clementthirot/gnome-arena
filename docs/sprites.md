@@ -345,7 +345,11 @@ texture teintée (`arena/stands.png`). 3 générations d'image + 2 tilesets.
 | --- | --- | --- | --- |
 | arena/ground_slush.png (256 × 352) | `art.slush.url` | `create-tileset` 32 px, seed 6531, transition 0.25 (tileset 97037dec-aea8-4615-b7c5-8a86d9229a15) | lower « dirty grey brown slushy snow, coal dust and soot specks, muddy slush », upper « trampled dark muddy slush with black coal footprints, grey brown » |
 
-Assemblé en Wang comme la neige propre (tuile pleine « lower » tournée / retournée au hasard, 4 flaques de gadoue
+Révision du 29/11 au soir (lisibilité) : `ground_snow.png` et `ground_slush.png` refaits à partir de la seule tuile
+pleine « lower » de chaque tileset, contraste ramené à 35 % autour de la couleur moyenne (plus de plaques de glace ni
+de flaques de charbon : les cratères ne viennent plus que des météores). Propagation en cercles nets de
+`radius` × la hitbox de chaque unité qui marche ; lignes de terrain de rugby à demi effacées et poteaux sucre d'orge
+(`art.slush.rugby`). Ancienne version : Assemblé en Wang comme la neige propre (tuile pleine « lower » tournée / retournée au hasard, 4 flaques de gadoue
 sombre), puis désaturé (×0,72) et éclairci pour se lire comme de la neige sale plutôt que du sable. 1 tileset.
 Rendu : `src/render/slush.ts` (purement visuel) — frontière de départ irrégulière et asymétrique
 (`art.slush.tilt`, `wobble`), rond central, les vilains salissent sous leurs pas, les lutins nettoient (`rate`, `radius`).

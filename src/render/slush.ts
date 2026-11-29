@@ -7,9 +7,9 @@
 // saleté de sa case à un seuil bruité : la frontière reste déchiquetée et une case à moitié sale se mouchette.
 import type { FieldRect, Unit } from '../sim/types';
 
-const CELL = 2;
+const CELL = 1;
 /** Assombrissement du liseré de la neige sale. */
-const EDGE = 0.62;
+const EDGE = 0.8;
 
 export interface SlushConfig {
   /** Côté qui salit (en haut au départ). */
@@ -20,7 +20,7 @@ export interface SlushConfig {
   wobble: number;
   /** Saleté déposée (ou retirée) par px parcouru, au centre de l'empreinte. */
   rate: number;
-  /** Rayon de l'empreinte (px monde) ; ×1,5 pour un héros. */
+  /** Rayon de l'empreinte, en multiple du rayon de collision (hitbox) de l'unité. */
   radius: number;
 }
 
@@ -98,15 +98,15 @@ export class SlushMap {
       const line = splitLine(cx * CELL + CELL / 2, field, cfg);
       for (let cy = 0; cy < this.rows; cy++) {
         // Bande de 6 px en dégradé de part et d'autre de la ligne : le seuil bruité la déchiquette.
-        const d = (line - (cy * CELL + CELL / 2)) / 6;
+        const d = (line - (cy * CELL + CELL / 2)) / 2;
         this.dirt[cy * this.cols + cx] = Math.max(0, Math.min(1, 0.5 + d));
       }
     }
     this.threshold = new Float32Array(w * h);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const n = valueNoise(x, y, 4, 17) * 0.85 + hash(x, y, 5) * 0.15;
-        this.threshold[y * w + x] = 0.12 + n * 0.76;
+        // Seuil presque constant : bords nets et ronds, à peine ondulés.
+        this.threshold[y * w + x] = 0.42 + valueNoise(x, y, 6, 17) * 0.16;
       }
     }
     this.compose();
@@ -138,24 +138,25 @@ export class SlushMap {
       const moved = Math.hypot(u.x - p.x, u.y - p.y);
       if (moved < 0.02 || moved > 12) continue; // immobile, ou téléporté (entrée en scène, saut)
       const target = u.team === cfg.dirtyTeam ? 1 : 0;
-      const radius = cfg.radius * (u.hero ? 1.5 : 1);
+      // Cercle autour de l'unité, comme sa hitbox : plein au centre, bord adouci sur le dernier quart.
+      const radius = u.radius * cfg.radius;
       const amount = Math.min(1, cfg.rate * moved);
       const fx = u.x - field.x;
       const fy = u.y - field.y;
       const x0 = Math.max(0, Math.floor((fx - radius) / CELL));
       const x1 = Math.min(this.cols - 1, Math.floor((fx + radius) / CELL));
-      const y0 = Math.max(0, Math.floor((fy - radius * 0.7) / CELL));
-      const y1 = Math.min(this.rows - 1, Math.floor((fy + radius * 0.7) / CELL));
+      const y0 = Math.max(0, Math.floor((fy - radius) / CELL));
+      const y1 = Math.min(this.rows - 1, Math.floor((fy + radius) / CELL));
       if (x0 > x1 || y0 > y1) continue;
       for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
-          // Empreinte ovale (vue plongeante), plus forte au centre.
-          const dx = (cx * CELL + CELL / 2 - fx) / radius;
-          const dy = (cy * CELL + CELL / 2 - fy) / (radius * 0.7);
-          const r = dx * dx + dy * dy;
+          const dx = cx * CELL + CELL / 2 - fx;
+          const dy = cy * CELL + CELL / 2 - fy;
+          const r = Math.sqrt(dx * dx + dy * dy) / radius;
           if (r >= 1) continue;
           const k = cy * this.cols + cx;
-          this.dirt[k] += (target - this.dirt[k]) * amount * (1 - r);
+          const w = r < 0.75 ? 1 : (1 - r) * 4;
+          this.dirt[k] += (target - this.dirt[k]) * amount * w;
         }
       }
       if (this.minX > this.maxX) {
@@ -218,5 +219,75 @@ export class SlushMap {
     let s = 0;
     for (const d of this.dirt) s += d;
     return s / this.dirt.length;
+  }
+}
+
+/** Couleur et opacité des lignes du terrain, à demi effacées par la neige (lisibles sur le blanc comme sur la gadoue). */
+export const RUGBY_LINE = 0xa8c4dc;
+export const RUGBY_ALPHA = 0.5;
+
+/**
+ * Lignes d'un terrain de rugby à la verticale (en-buts en haut et en bas), aux proportions d'un vrai terrain ramenées
+ * à la longueur du terrain : 120 m = en-buts de 10 m + 100 m de jeu. Poteaux en H rayés sucre d'orge sur les lignes d'essai.
+ */
+export function drawRugbyLines(g: Phaser.GameObjects.Graphics, field: FieldRect, scale: number): void {
+  const m = field.height / 120;
+  const left = field.x + 3;
+  const right = field.x + field.width - 3;
+  const top = field.y + 3;
+  const bottom = field.y + field.height - 3;
+  const midX = field.x + field.width / 2;
+  const S = scale;
+  const hline = (y: number, dash = 0) => {
+    if (!dash) {
+      g.fillRect(left * S, Math.round(y) * S, (right - left) * S, S);
+      return;
+    }
+    for (let x = left; x < right; x += dash * 2) g.fillRect(x * S, Math.round(y) * S, Math.min(dash, right - x) * S, S);
+  };
+  const vline = (x: number, y0: number, y1: number, dash = 0) => {
+    if (!dash) {
+      g.fillRect(Math.round(x) * S, y0 * S, S, (y1 - y0) * S);
+      return;
+    }
+    for (let y = y0; y < y1; y += dash * 2) g.fillRect(Math.round(x) * S, y * S, S, Math.min(dash, y1 - y) * S);
+  };
+  g.fillStyle(RUGBY_LINE, RUGBY_ALPHA);
+  // Lignes de touche et de ballon mort.
+  vline(left, top, bottom);
+  vline(right - 1, top, bottom);
+  hline(top);
+  hline(bottom - 1);
+  for (const [end, dir] of [
+    [field.y, 1],
+    [field.y + field.height, -1],
+  ] as const) {
+    hline(end + dir * 10 * m); // ligne d'essai
+    hline(end + dir * 15 * m, 4); // 5 m
+    hline(end + dir * 32 * m); // 22 m
+  }
+  const mid = field.y + field.height / 2;
+  hline(mid); // ligne médiane
+  hline(mid - 10 * m, 4); // 10 m
+  hline(mid + 10 * m, 4);
+  // 5 m et 15 m des touches, en pointillés, entre les lignes d'essai.
+  const y0 = field.y + 10 * m;
+  const y1 = field.y + field.height - 10 * m;
+  for (const off of [5, 15]) {
+    vline(left + off * m, y0, y1, 4);
+    vline(right - 1 - off * m, y0, y1, 4);
+  }
+  // Poteaux : deux montants (vus de dessus) et la barre, rayés rouge et blanc.
+  const half = 2.8 * m;
+  for (const y of [field.y + 10 * m, field.y + field.height - 10 * m]) {
+    const yy = Math.round(y);
+    for (let x = Math.round(midX - half); x <= Math.round(midX + half); x++) {
+      g.fillStyle(Math.floor(x / 2) % 2 ? 0xd8282e : 0xf6f0e8, 1).fillRect(x * S, yy * S, S, S);
+    }
+    for (const px of [Math.round(midX - half) - 1, Math.round(midX + half)]) {
+      g.fillStyle(0x5e3016, 1).fillRect(px * S, (yy - 1) * S, 2 * S, 3 * S);
+      g.fillStyle(0xd8282e, 1).fillRect(px * S, (yy - 1) * S, 2 * S, 2 * S);
+      g.fillStyle(0xf6f0e8, 1).fillRect(px * S, (yy - 1) * S, S, S);
+    }
   }
 }

@@ -8,7 +8,7 @@ import { hashSeed } from '../../sim/rng';
 import type { BattleEvent, FieldRect, Unit } from '../../sim/types';
 import { animKey, Bricks, directionOf, type BrickContext, type Gait, type Particle, type UnitView } from '../animations';
 import { drawArenaBackground, standRowY } from '../arenaArt';
-import { SlushMap, splitLine } from '../slush';
+import { drawRugbyLines, RUGBY_ALPHA, RUGBY_LINE, SlushMap } from '../slush';
 import { Director } from '../director';
 import { FxLayer } from '../fx';
 import { GasLayer } from '../gas';
@@ -858,12 +858,11 @@ export class ArenaScene extends Phaser.Scene {
     if (this.textures.exists('arena_slush')) this.textures.remove('arena_slush');
     const texture = this.textures.addCanvas('arena_slush', map.canvas)!;
     this.add.image(field.x * SCALE, field.y * SCALE, 'arena_slush').setOrigin(0).setScale(SCALE).setDepth(-999);
+    const g = this.add.graphics().setDepth(-998);
+    if (cfg.rugby) drawRugbyLines(g, field, SCALE);
     if (cfg.circle > 0) {
-      // Rond central, à cheval sur la frontière de départ (glace claire, un peu transparente).
-      const g = this.add.graphics().setDepth(-998);
-      const cx = field.x + field.width / 2;
-      const cy = field.y + splitLine(field.width / 2, field, cfg);
-      g.lineStyle(SCALE, 0xe8f4ff, 0.55).strokeCircle(cx * SCALE, cy * SCALE, cfg.circle * SCALE);
+      // Rond central sur la ligne médiane, là où passe la frontière de départ.
+      g.lineStyle(SCALE, RUGBY_LINE, RUGBY_ALPHA).strokeCircle((field.x + field.width / 2) * SCALE, (field.y + field.height / 2) * SCALE, cfg.circle * SCALE);
     }
     this.slush = { map, texture };
   }

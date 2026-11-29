@@ -3519,13 +3519,6 @@
       "crowd": {
         "props": [
           {
-            "url": "sprites/themes/noel/arena/gingerbread_house.png",
-            "size": 26,
-            "x": 38,
-            "stand": "top",
-            "row": 2
-          },
-          {
             "url": "sprites/themes/noel/arena/candy_cane.png",
             "size": 15,
             "x": 62,
@@ -3558,14 +3551,6 @@
             "flip": true
           },
           {
-            "url": "sprites/themes/noel/arena/gingerbread_house.png",
-            "size": 26,
-            "x": 232,
-            "stand": "top",
-            "row": 2,
-            "flip": true
-          },
-          {
             "url": "sprites/themes/noel/arena/gingerbread_man_wave.png",
             "size": 16,
             "cheer": true,
@@ -3586,13 +3571,6 @@
             "x": 104,
             "stand": "bottom",
             "row": 0
-          },
-          {
-            "url": "sprites/themes/noel/arena/gingerbread_house.png",
-            "size": 26,
-            "x": 72,
-            "stand": "bottom",
-            "row": 2
           },
           {
             "url": "sprites/themes/noel/arena/candy_cane.png",
