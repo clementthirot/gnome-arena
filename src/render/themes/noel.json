@@ -1463,7 +1463,7 @@
         "url": "sprites/themes/noel/hero_marcel.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 32,
+        "size": 37,
         "directions": 8,
         "animations": {
           "attack": {
@@ -1591,7 +1591,7 @@
         "url": "sprites/themes/noel/hero_triple_t.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 32,
+        "size": 37,
         "directions": 8,
         "animations": {
           "walk": {
@@ -1720,7 +1720,7 @@
         "url": "sprites/themes/noel/hero_glacon.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 36,
+        "size": 41,
         "directions": 8,
         "animations": {
           "walk": {
@@ -1850,7 +1850,7 @@
         "url": "sprites/themes/noel/hero_mimic.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 34,
+        "size": 39,
         "directions": 8,
         "animations": {
           "walk": {
@@ -1988,7 +1988,7 @@
         "url": "sprites/themes/noel/hero_gobbo.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 32,
+        "size": 37,
         "directions": 8,
         "animations": {
           "attack": {
@@ -2286,7 +2286,7 @@
         "url": "sprites/themes/noel/hero_carl.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 35,
+        "size": 40,
         "directions": 8,
         "animations": {
           "walk": {
@@ -2424,7 +2424,7 @@
         "url": "sprites/themes/noel/hero_marcel.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 32,
+        "size": 37,
         "directions": 8,
         "animations": {
           "attack": {
@@ -2552,7 +2552,7 @@
         "url": "sprites/themes/noel/hero_carl.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 35,
+        "size": 40,
         "directions": 8,
         "animations": {
           "walk": {
@@ -2690,7 +2690,7 @@
         "url": "sprites/themes/noel/hero_triple_t.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 32,
+        "size": 37,
         "directions": 8,
         "animations": {
           "walk": {
@@ -2819,7 +2819,7 @@
         "url": "sprites/themes/noel/hero_glacon.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 36,
+        "size": 41,
         "directions": 8,
         "animations": {
           "walk": {
@@ -2949,7 +2949,7 @@
         "url": "sprites/themes/noel/hero_mimic.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 34,
+        "size": 39,
         "directions": 8,
         "animations": {
           "walk": {
@@ -3087,7 +3087,7 @@
         "url": "sprites/themes/noel/hero_gobbo.png",
         "frameWidth": 64,
         "frameHeight": 64,
-        "size": 32,
+        "size": 37,
         "directions": 8,
         "animations": {
           "attack": {
