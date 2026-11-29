@@ -535,6 +535,14 @@ export const ManifestSchema = z.object({
           gift: z.string().optional(),
           /** Nuage boudeur au-dessus du pire joueur (carte « LE PIRE »), sinon nuage dessiné. */
           cloud: z.string().optional(),
+          /** Étiquette posée sous chaque carte de vote (libellé de l'option), agrandie en 9-slice ; sinon aplat crème. */
+          tag: z.string().optional(),
+          /** Bords non étirés de l'étiquette (px de l'image) : gauche (trou et ficelle), droite, haut, bas. */
+          tagSlice: z.tuple([z.number().int().min(1), z.number().int().min(1), z.number().int().min(1), z.number().int().min(1)]).default([8, 8, 8, 8]),
+          /** Brins de houx aux coins du portrait du bénéficiaire, sur la carte de vote. */
+          holly: z.string().optional(),
+          /** Bulle de commentaire à côté de l'appel au vote. */
+          bubble: z.string().optional(),
           /** Ce qui tombe du nuage du pire : pluie (gouttes bleues) ou neige (flocons blancs). */
           cloudFall: z.enum(['rain', 'snow']).default('rain'),
           /** Bords non étirés du cadre (px de l'image) : gauche, droite, haut, bas. */

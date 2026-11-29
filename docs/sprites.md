@@ -362,3 +362,17 @@ Rendu : une flèche ordinaire prend `effects.arrow_<camp>` quand le thème le fo
 remplace le dessin du projectile : elle part de la main à l'image `hit` du lancer (le vol est raccourci d'autant,
 l'impact ne bouge pas), tourne (`spin`, tours/s), garde une ombre au sol et éclate en éclats aux couleurs de l'effet
 à l'arrivée. Les tirs perdus dans le public utilisent la même image. Rien ne change dans la simulation ni dans le thème de base.
+
+## Carte de vote d'après le croquis de Clément (PixelLab, 29/11/2026)
+
+Nouvelle mise en page de la carte de vote (`voteCard` dans `ResultScene.ts`) : texte à gauche (jour, nom du
+bénéficiaire, « recevra le prochain cadeau »), portrait en grand à droite, trois cartes numérotées dans le coin, une
+étiquette de cadeau sous chacune avec le libellé, puis « VOTEZ EN COMMENTAIRE ! » avec une bulle.
+
+| Fichier (sous `sprites/themes/noel/`) | Clé | Génération | Prompt |
+| --- | --- | --- | --- |
+| ui/gift_tag.png (122 × 47) | `art.menu.tag` (`tagSlice` [40, 8, 8, 8], 9-slice ×1,5) | `create-image-pixen` 128 × 64, vue `side`, seed 6701 (essai 6702 écarté) | blank horizontal kraft paper gift tag label, rounded rectangle, light beige parchment, thin dark brown border, small hole with red string on the left, Christmas, empty no text |
+| ui/holly.png | `art.menu.holly` | `create-image-pixen` 48, seed 6711 | holly sprig with three red berries and two green leaves, Christmas decoration |
+| ui/comment_bubble.png | `art.menu.bubble` | `create-image-pixen` 64, seed 6721 | white comment speech bubble icon with three dots, small red Christmas ribbon bow on top, cartoon |
+
+Sans ces fichiers (thème de base), étiquette crème dessinée, ni houx ni bulle. 4 générations.

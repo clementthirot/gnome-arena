@@ -311,77 +311,150 @@ export class ResultScene extends Phaser.Scene {
     return items;
   }
 
-  /** Second temps : « Kevin recevra la prochaine upgrade — vote 1, 2 ou 3 en commentaire ». */
+  /**
+   * Carte de vote, d'après le croquis de Clément (29/11/2026), toute dans la zone sûre :
+   *   y 250 - 620   à gauche le texte (jour, nom du bénéficiaire, « recevra le prochain cadeau »),
+   *                 à droite son portrait en grand, dans un cadre orné de houx ;
+   *   y 650 - 990   trois cartes, numéro dans le coin haut droit, cadeau qui s'ouvre sur l'option ;
+   *   y 1000 - 1084 sous chaque carte, une étiquette de cadeau avec le libellé de l'option ;
+   *   y 1110 - 1230 l'appel au vote (« VOTEZ EN COMMENTAIRE ! ») et sa bulle, une fois le dernier cadeau ouvert.
+   */
   private voteCard(vote: Vote, r0: ResultData): void {
     const cfg = manifest.staging.reveal;
+    const band = SAFE.centered;
     const head: Phaser.GameObjects.GameObject[] = [];
-    const name = this.add.text(CX, 348, vote.recipient.toUpperCase(), textStyle(64, TEAM_COLORS[vote.team].main)).setOrigin(0.5);
-    head.push(name);
-    // Portrait du héros bénéficiaire, à gauche de son nom : le groupe portrait + nom est centré.
-    const inside = SAFE.centered.w - 2 * FRAME_INSET.x - 40;
-    if (this.textures.exists(vote.portrait)) {
-      const size = 110;
-      const gap = 20;
-      // Nom long (« MARCEL L'ENCLUME ») : réduit pour que portrait + nom tiennent dans le cadre.
-      this.fitWidth(name, inside - size - gap);
-      const left = CX - (size + gap + name.displayWidth) / 2;
-      const portrait = this.add.image(left + size / 2, 342, vote.portrait, 0);
-      fitIcon(portrait, size);
-      name.setX(left + size + gap + name.displayWidth / 2);
-      head.push(portrait);
-    } else {
-      this.fitWidth(name, inside);
+
+    // En-tête : bloc texte à gauche, portrait à droite, même hauteur.
+    const headTop = 250;
+    const headH = 370;
+    const gap = 16;
+    const portraitW = 330;
+    const textW = band.w - portraitW - gap;
+    const textX = band.x + textW / 2;
+    const portraitX = band.x + textW + gap + portraitW / 2;
+    const headY = headTop + headH / 2;
+    const textFrame = goldFrame(this, textX, headY, textW, headH);
+    const portraitFrame = goldFrame(this, portraitX, headY, portraitW, headH);
+    if (textFrame && portraitFrame) head.push(textFrame.setDepth(-1), portraitFrame.setDepth(-1));
+    else if (cfg.textBacking) head.push(this.backing(textX, headY, textW, headH), this.backing(portraitX, headY, portraitW, headH));
+    // Lignes de texte alignées à gauche, de la plus courte à la plus longue comme sur le croquis.
+    const left = band.x + FRAME_INSET.x + 18;
+    const lineW = textW - 2 * FRAME_INSET.x - 36;
+    const ep = r0.params.episode;
+    const lines: Phaser.GameObjects.Text[] = [];
+    if (ep) lines.push(this.add.text(left, 0, fill(cfg.episode, { n: ep.number }), textStyle(26, '#d8d0e8', { align: 'left' })));
+    // Un mot par ligne (« MARCEL / L'ENCLUME »), réduit s'il déborde.
+    lines.push(this.fitWidth(this.add.text(left, 0, vote.recipient.toUpperCase().replace(/ /g, '\n'), textStyle(46, TEAM_COLORS[vote.team].main, { align: 'left', lineSpacing: 12 })), lineW));
+    lines.push(this.add.text(left, 0, fill(cfg.voteFor, { hero: vote.recipient.toUpperCase() }), textStyle(24, '#ffffff', { align: 'left', lineSpacing: 10, wordWrap: { width: lineW } })));
+    const spacing = 26;
+    const total = lines.reduce((sum, t) => sum + t.displayHeight, 0) + spacing * (lines.length - 1);
+    let ly = headY - total / 2;
+    for (const t of lines) {
+      t.setOrigin(0, 0).setY(ly);
+      ly += t.displayHeight + spacing;
     }
-    head.push(this.fitWidth(this.add.text(CX, 428, fill(cfg.voteFor, { hero: vote.recipient.toUpperCase() }), textStyle(24, '#ffffff')).setOrigin(0.5), SAFE.centered.w - 2 * FRAME_INSET.x - 40));
-    const call = this.add.text(CX, 530, cfg.voteCall, textStyle(42, '#ffe14a', { wordWrap: { width: SAFE.centered.w - 2 * FRAME_INSET.x - 40 }, lineSpacing: 18, align: 'center' })).setOrigin(0.5);
-    // Cadeaux : l'appel au vote arrive une fois le dernier cadeau ouvert.
-    const gifts = cfg.style === 'gifts';
-    if (!gifts) head.push(call);
-    // Cadre 250 → 630 : portrait et nom, invitation, appel au vote, même marge en haut et en bas.
-    head.push(...this.plaque(440, 380));
+    head.push(...lines);
+    if (this.textures.exists(vote.portrait)) {
+      const portrait = this.add.sprite(portraitX, headY + 10, vote.portrait, 0);
+      fitIcon(portrait, Math.min(250, portraitW - 2 * FRAME_INSET.x - 20));
+      head.push(portrait);
+      // Pose de fin de la sheet (vue de face), comme sur la carte « LE PIRE » : il boude en attendant son cadeau.
+      const pose = `${vote.portrait}_sulk_0`;
+      if (this.anims.exists(pose)) this.time.delayedCall(400, () => portrait.play(pose));
+    }
+    if (this.textures.exists('ui_holly')) {
+      // Houx aux deux coins hauts du cadre du portrait, en miroir.
+      for (const side of [-1, 1]) {
+        const holly = this.add.image(portraitX + side * (portraitW / 2 - 24), headTop + 22, 'ui_holly').setScale(2).setFlipX(side < 0).setDepth(1);
+        head.push(holly);
+      }
+    }
     head.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0));
-    this.tweens.add({ targets: head, alpha: 1, duration: 250, delay: this.tweens.stagger(120, { start: 100 }) });
-    if (gifts) call.setAlpha(0).setScale(0.4);
+    this.tweens.add({ targets: head, alpha: 1, duration: 250, delay: this.tweens.stagger(60, { start: 100 }) });
+
+    // Appel au vote, sous les étiquettes, avec sa bulle de commentaire à gauche.
+    const callY = 1172;
+    const bubbleSize = this.textures.exists('ui_bubble') ? 96 : 0;
+    const callW = band.w - bubbleSize - (bubbleSize ? 20 : 0);
+    const call = this.add.text(0, callY, cfg.voteCall, textStyle(38, '#ffe14a', { wordWrap: { width: callW - 20 }, lineSpacing: 18, align: 'center' })).setOrigin(0.5);
+    const groupW = bubbleSize + (bubbleSize ? 20 : 0) + call.width;
+    call.setX(CX - groupW / 2 + groupW - call.width / 2);
+    const callItems: Phaser.GameObjects.GameObject[] = [call];
+    if (bubbleSize) {
+      const bubble = this.add.image(CX - groupW / 2 + bubbleSize / 2, callY, 'ui_bubble');
+      fitIcon(bubble, bubbleSize);
+      callItems.push(bubble);
+      this.tweens.add({ targets: bubble, y: callY - 8, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    if (cfg.textBacking) callItems.unshift(this.backing(CX, callY, band.w, call.height + 26));
+    const gifts = cfg.style === 'gifts';
+    callItems.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(gifts ? 0 : 1));
+    if (gifts) call.setScale(0.4);
     let lastStop = 0;
 
-    // Trois cartes côte à côte sur la bande centrée, y 650 à 1170 : chiffre, rouleau, libellé,
-    // répartis avec la même marge intérieure en haut et en bas.
+    // Trois cartes : numéro dans le coin haut droit, cadeau au centre ; étiquette du libellé juste dessous.
     const reel = accessoryReel(this);
     const n = vote.options.length;
-    const gap = 12;
-    const cardW = (SAFE.centered.w - gap * (n - 1)) / n;
+    const cardGap = 12;
+    const cardW = (band.w - cardGap * (n - 1)) / n;
     const top = 650;
-    const cardH = 520;
+    const cardH = 340;
     const inner = cardW - 2 * FRAME_INSET.x;
-    const labelSize = 26;
+    const tagTop = top + cardH + 10;
+    const tagH = 84;
     vote.options.forEach((o, i) => {
-      const x = SAFE.centered.x + cardW / 2 + i * (cardW + gap);
+      const x = band.x + cardW / 2 + i * (cardW + cardGap);
       const y = top + cardH / 2;
       const card = this.add.container(x, y).setScale(0);
       card.add(goldFrame(this, 0, 0, cardW, cardH) ?? this.add.rectangle(0, 0, cardW, cardH, 0x3d3555).setStrokeStyle(6, 0x000000));
-      card.add(this.add.text(0, -150, String(i + 1), textStyle(100, '#ffe14a')).setOrigin(0.5));
-      // Retour à la ligne entre les mots seulement (jamais au milieu d'un mot), puis réduit s'il déborde encore.
-      const label = this.add.text(0, 150, o.label, textStyle(labelSize, '#ffffff', { lineSpacing: 8, align: 'center' })).setOrigin(0.5);
-      if (label.width > inner - 16) label.setText(breakLong(o.label, Math.floor(inner / labelSize)).replace(/ /g, '\n'));
-      card.add(this.fitWidth(label, inner - 16));
+      card.add(this.add.text(cardW / 2 - FRAME_INSET.x - 8, -cardH / 2 + FRAME_INSET.y + 4, String(i + 1), textStyle(64, '#ffe14a')).setOrigin(1, 0));
       const delay = 200 + i * 150;
       this.tweens.add({ targets: card, scale: 1, duration: 320, delay, ease: 'Back.easeOut' });
+
+      const tag = this.optionTag(x, tagTop + tagH / 2, cardW - 6, tagH, o.label);
+      tag.setScale(0);
+      this.tweens.add({ targets: tag, scale: 1, angle: { from: -8, to: i % 2 ? 2 : -2 }, duration: 360, delay: delay + 120, ease: 'Back.easeOut' });
+
       const target = accessoryTexture(this, o.visual);
       if (!target) return;
-      // Rouleau : les icônes défilent de plus en plus lentement, puis s'arrêtent sur l'option de la carte.
-      // Courts et nets : le dernier s'arrête vers 1,4 s, chacun avec un petit coup de tampon.
-      // Cadeaux (thème) : ils s'ouvrent l'un après l'autre, chacun sur l'option de sa carte.
-      const gifts = cfg.style === 'gifts';
+      // Cadeaux (thème) : ils s'ouvrent l'un après l'autre, chacun sur l'option de sa carte ; sinon rouleau.
       const id = r0.params.data.equipment.find((e) => e.visual === o.visual)?.id;
       const rarity = (id && cfg.rarity[id]) || 'common';
-      const r = revealOption(this, { x, y, size: Math.min(176, inner - 10), depth: 1, pool: reel, target, delay: gifts ? 600 + i * 750 : delay + 200, spins: 6 + i * 2, firstStep: 35, stepGrowth: 7, offset: i * 2, rarity });
+      const r = revealOption(this, { x, y: y + 22, size: Math.min(190, inner - 10), depth: 1, pool: reel, target, delay: gifts ? 600 + i * 750 : delay + 200, spins: 6 + i * 2, firstStep: 35, stepGrowth: 7, offset: i * 2, rarity });
       lastStop = Math.max(lastStop, r.stopsAt);
       r.container.setScale(0);
       this.tweens.add({ targets: r.container, scale: 1, duration: 320, delay, ease: 'Back.easeOut' });
-      this.time.delayedCall(r.stopsAt, () => this.tweens.add({ targets: card, scale: { from: 1.08, to: 1 }, duration: 180, ease: 'Back.easeOut' }));
+      this.time.delayedCall(r.stopsAt, () => this.tweens.add({ targets: [card, tag], scale: { from: 1.08, to: 1 }, duration: 180, ease: 'Back.easeOut' }));
     });
-    // Cadeaux : l'appel au vote arrive une fois le dernier cadeau ouvert.
-    if (gifts) this.tweens.add({ targets: call, alpha: 1, scale: 1, duration: 300, ease: 'Back.easeOut', delay: (lastStop || 600 + (n - 1) * 750 + 500) + 500 });
+    if (gifts) {
+      const at = (lastStop || 600 + (n - 1) * 750 + 500) + 500;
+      this.tweens.add({ targets: callItems, alpha: 1, duration: 200, delay: at });
+      this.tweens.add({ targets: call, scale: 1, duration: 300, ease: 'Back.easeOut', delay: at });
+    }
+  }
+
+  /** Étiquette de cadeau (art.menu.tag, 9-slice) centrée en (x, y), libellé de l'option écrit dessus. */
+  private optionTag(x: number, y: number, w: number, h: number, label: string): Phaser.GameObjects.Container {
+    const menu = manifest.art.menu;
+    const c = this.add.container(x, y).setDepth(2);
+    let textLeft = -w / 2 + 14;
+    if (this.textures.exists('ui_tag')) {
+      const scale = 1.5;
+      const [l, r, t, b] = menu.tagSlice;
+      c.add(this.add.nineslice(0, 0, 'ui_tag', undefined, w / scale, h / scale, l, r, t, b).setScale(scale));
+      textLeft = -w / 2 + l * scale;
+    } else {
+      c.add(this.add.rectangle(0, 0, w, h, 0xf3e6c8).setStrokeStyle(5, 0x000000));
+    }
+    const textRight = w / 2 - 12;
+    const width = textRight - textLeft;
+    // Encre brune sur le papier : pas de contour noir. Retour à la ligne entre les mots, réduit s'il déborde.
+    const size = 20;
+    const text = this.add.text((textLeft + textRight) / 2, 0, breakLong(label, Math.floor(width / size)), { ...textStyle(size, '#4a2a1c', { lineSpacing: 6, align: 'center', wordWrap: { width } }), strokeThickness: 0 }).setOrigin(0.5);
+    this.fitWidth(text, width);
+    if (text.displayHeight > h - 20) text.setScale(Math.min(text.scaleX, (h - 20) / text.height));
+    c.add(text);
+    return c;
   }
 
   /** Aplat uni (manifeste staging.reveal.textBacking) centré en (x, y), bord noir : sous un texte posé sur le motif. */

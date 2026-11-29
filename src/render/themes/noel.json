@@ -3409,6 +3409,10 @@
         "card": "sprites/themes/noel/ui/card.png",
         "gift": "sprites/themes/noel/ui/gift_box.png",
         "cloud": "sprites/themes/noel/ui/sulk_cloud.png",
+        "tag": "sprites/themes/noel/ui/gift_tag.png",
+        "tagSlice": [40, 8, 8, 8],
+        "holly": "sprites/themes/noel/ui/holly.png",
+        "bubble": "sprites/themes/noel/ui/comment_bubble.png",
         "cloudFall": "snow",
         "slice": [
           18,
