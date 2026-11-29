@@ -23,6 +23,7 @@ import { asPlaceholder, bricksFor, DIRECTIONS, effectVisual, hasEffect, manifest
 import { drawAccessory, drawPlaceholder, drawSpectator } from '../placeholders';
 import { rand, randAt, seedNoise, seedRender, seedTick, streamFrom } from '../random';
 import { overlayRects, SAFE } from '../safeZone';
+import { comicWord } from '../comic';
 import { bossScale, Eggs, overlayColors, overlayTexture } from '../eggs';
 import { TEAM_COLORS, TEXT, textStyle } from '../text';
 import { upgradeFx } from '../upgradeFx';
@@ -214,6 +215,8 @@ export class ArenaScene extends Phaser.Scene {
   private routed = new WeakSet<Phaser.GameObjects.GameObject>();
   private lastStandCheck = 0;
   private nextSplashAt = 0;
+  /** Un héros est déjà tombé dans ce combat (le ralenti de chute est réservé au premier). */
+  private heroFallen = false;
   /** Rappels planifiés en temps de simulation (exécutés dans le tick : déterministes). */
   private simTimers: { at: number; fn: () => void }[] = [];
   private eggs!: Eggs;
@@ -269,6 +272,7 @@ export class ArenaScene extends Phaser.Scene {
     this.routed = new WeakSet();
     this.lastStandCheck = 0;
     this.nextSplashAt = 0;
+    this.heroFallen = false;
     this.simTimers = [];
     this.letterboxBars = [];
     this.cinemaToken = 0;
@@ -719,7 +723,7 @@ export class ArenaScene extends Phaser.Scene {
       spriteOf: (i) => this.views[i]?.sprite,
       accessoryOf: (i, visual) => this.accessories.get(i)?.find((a) => a.img.texture.key.endsWith(`_${visual}`))?.img,
       focus: (target, hold) => this.director.request('heroDuel', target, this.battle.time, hold),
-      frame: (target, zoom) => (target ? this.director.cinema(target, this.battle.time, 60, zoom) : this.director.release(this.battle.time)),
+      frame: (target, zoom) => (target && manifest.staging.camera.triggers.reveal ? this.director.cinema(target, this.battle.time, 60, zoom) : this.director.release(this.battle.time)),
       emperorSays: (text, ms) => this.show.emperorSays(text, ms, 'raise'),
       go: () => {
         this.running = true;
@@ -810,9 +814,11 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** Petit texte qui jaillit au-dessus d'une unité (attaque spéciale, raté). */
-  private popup(u: Unit, text: string, color: string, size: number): void {
+  /** Texte au-dessus d'une unité ; « comic » : interjection à la petite taille des onomatopées (staging.comic). */
+  private popup(u: Unit, text: string, color: string, size: number | 'comic'): void {
     const v = this.views[u.index];
-    const t = this.add.text(v.sprite.x, v.sprite.y - v.sprite.displayHeight - 40, text, textStyle(Math.max(TEXT.XS + 2, size), color, backed({}, 4))).setOrigin(0.5, 1).setDepth(9850);
+    const px = size === 'comic' ? manifest.staging.comic.size : Math.max(TEXT.XS + 2, size);
+    const t = this.add.text(v.sprite.x, v.sprite.y - v.sprite.displayHeight - 40, text, textStyle(px, color, backed({}, 4))).setOrigin(0.5, 1).setDepth(9850);
     this.tweens.add({ targets: t, y: t.y - 40, alpha: 0, delay: 350, duration: 650, onComplete: () => t.destroy() });
   }
 
@@ -1052,6 +1058,12 @@ export class ArenaScene extends Phaser.Scene {
           if (e.knockback > 100) this.juice.debris(u.x, u.y, 3);
           if (e.damage > 8) this.balanceKick = Math.min(1, this.balanceKick + 0.5);
           Bricks.hurt(ctx, this.views[e.unit], u.x, u.y - u.radius, e.knockback > 100);
+          // Petit « AÏE ! » sur les coups qui font reculer, espacé (staging.comic).
+          const words = manifest.staging.comic;
+          if (e.knockback > words.hurtKnockback && this.battle.time >= this.nextSplashAt) {
+            this.nextSplashAt = this.battle.time + words.gapMs / 1000;
+            this.comic(u.x, u.y - u.radius * 2, words.hurtWords[Math.floor(rand() * words.hurtWords.length)], words.hurtColor);
+          }
           if (u.state !== 'dead' && u.z <= 0) this.playReaction(this.views[e.unit], 'hurt');
           break;
         }
@@ -1094,7 +1106,13 @@ export class ArenaScene extends Phaser.Scene {
             // Chute d'un héros : ralenti, zoom et bandes cinéma ; duel de héros : on cadre les deux.
             const k = killer?.hero ? this.views[killer.index].sprite : undefined;
             const target = k ? () => ({ x: (k.x + victim.x) / 2, y: (k.y + victim.y) / 2 }) : () => victim;
-            if (manifest.staging.cinema.heroDeath.enabled && !this.ending) this.bulletTime(target, manifest.staging.cinema.heroDeath);
+            // Ralenti réservé, si heroDeathMinLead est réglé, au premier héros tombé tôt (assez loin du dernier K.O.).
+            const cin = manifest.staging.cinema;
+            const first = !this.heroFallen;
+            this.heroFallen = true;
+            const fightEnd = () => this.replayDuration() - manifest.staging.show.finale;
+            const early = cin.heroDeathMinLead === undefined || (first && fightEnd() - this.battle.time >= cin.heroDeathMinLead);
+            if (cin.heroDeath.enabled && early && !this.ending) this.bulletTime(target, cin.heroDeath);
             else if (k) this.director.request('heroDuel', target, this.battle.time);
             else this.director.request('heroDeath', target, this.battle.time);
             const hud = this.heroHud.get(e.unit);
@@ -1108,13 +1126,13 @@ export class ArenaScene extends Phaser.Scene {
         case 'gag': {
           const u = units[e.unit];
           if (e.kind === 'headClash') {
-            this.comic(e.x, e.y, 'BONK !', '#ffffff', 46);
+            this.comic(e.x, e.y, 'BONK !', '#ffffff');
             this.cameras.main.shake(140, 0.006);
             this.hitStop();
-          } else if (e.kind === 'dance') this.popup(u, '♪ ♫', '#ffe14a', 28);
-          else if (e.kind === 'danceInterrupted') this.popup(u, '!?', '#ff8080', 32);
+          } else if (e.kind === 'dance') this.popup(u, '♪ ♫', '#ffe14a', 'comic');
+          else if (e.kind === 'danceInterrupted') this.popup(u, '!?', '#ff8080', 'comic');
           else if (e.kind === 'weaponLost') {
-            this.popup(u, '?!', '#ffffff', 28);
+            this.popup(u, '?!', '#ffffff', 'comic');
             // L'arme s'envole en tournoyant jusqu'à son point de chute.
             if (!this.textures.exists('lost_weapon')) this.textures.addCanvas('lost_weapon', drawAccessory('sword', '#d8dce8', '#8a5a2b'));
             const v = this.views[e.unit].sprite;
@@ -1126,7 +1144,7 @@ export class ArenaScene extends Phaser.Scene {
           } else if (e.kind === 'weaponFound') {
             this.lostWeapons.get(e.unit)?.destroy();
             this.lostWeapons.delete(e.unit);
-            this.popup(u, '!', '#ffffff', 26);
+            this.popup(u, '!', '#ffffff', 'comic');
           } else if (e.kind === 'bowled') this.juice.debris(e.x, e.y, 2);
           break;
         }
@@ -1150,7 +1168,7 @@ export class ArenaScene extends Phaser.Scene {
           // Onomatopée réservée aux vraies grosses chutes, et pas plus d'une à la fois.
           // Temps de combat (pas l'horloge de la scène) : le tirage du mot ne dépend pas du framerate.
           const loud = e.dead && e.impact >= splash.minImpact && this.battle.time >= this.nextSplashAt;
-          if (loud) this.nextSplashAt = this.battle.time + splash.gapMs / 1000;
+          if (loud) this.nextSplashAt = this.battle.time + Math.max(splash.gapMs, manifest.staging.comic.gapMs) / 1000;
           const word = loud ? { text: splash.words[Math.floor(rand() * splash.words.length)], color: splash.color } : undefined;
           Bricks.land(ctx, this.views[e.unit], e.x, e.y, e.impact, word);
           if (!e.dead) this.playReaction(this.views[e.unit], 'getup');
@@ -1179,7 +1197,7 @@ export class ArenaScene extends Phaser.Scene {
           const u = units[e.unit];
           const eq = u.abilities.find((x) => x.id === e.ability);
           if (e.misfire) {
-            this.popup(u, 'OUPS !', '#ff8080', 32);
+            this.popup(u, 'OUPS !', '#ff8080', 'comic');
             const s = this.views[e.unit].sprite;
             this.director.request('misfire', () => s, this.battle.time);
           }
@@ -1418,7 +1436,7 @@ export class ArenaScene extends Phaser.Scene {
     this.time.delayedCall(250, () => (s.tint === undefined ? s.sprite.clearTint() : s.sprite.setTint(s.tint)));
     this.tweens.add({ targets: s.sprite, y: s.baseY - 5 * SCALE, duration: 110, yoyo: true });
     if (!shout) return;
-    const ouch = this.add.text(Math.min(s.sprite.x, 820), s.baseY - 9 * SCALE, 'AÏE !', textStyle(TEXT.XS + 2, '#ffffff')).setOrigin(0.5, 1).setDepth(9850);
+    const ouch = this.add.text(Math.min(s.sprite.x, 820), s.baseY - 9 * SCALE, 'AÏE !', textStyle(manifest.staging.comic.size, '#ffffff')).setOrigin(0.5, 1).setDepth(9850);
     this.tweens.add({ targets: ouch, y: ouch.y - 30, alpha: 0, delay: 300, duration: 500, onComplete: () => ouch.destroy() });
   }
 
@@ -1452,7 +1470,7 @@ export class ArenaScene extends Phaser.Scene {
       onComplete: () => sprite.destroy(),
     });
     if (shout) {
-      const ouch = this.add.text(Math.min(Math.max(x0, 100), 820), s.baseY - 9 * SCALE, 'AÏE !', textStyle(TEXT.XS + 2, '#ffffff')).setOrigin(0.5, 1).setDepth(9850);
+      const ouch = this.add.text(Math.min(Math.max(x0, 100), 820), s.baseY - 9 * SCALE, 'AÏE !', textStyle(manifest.staging.comic.size, '#ffffff')).setOrigin(0.5, 1).setDepth(9850);
       this.tweens.add({ targets: ouch, y: ouch.y - 30, alpha: 0, delay: 300, duration: 500, onComplete: () => ouch.destroy() });
     }
   }
@@ -1625,7 +1643,7 @@ export class ArenaScene extends Phaser.Scene {
     const score = (u: Unit) => u.kills + (u.hero ? 1000 : 0);
     const mvp = alive.reduce((a, b) => (score(b) > score(a) ? b : a));
     const sprite = this.views[mvp.index].sprite;
-    this.director.cinema(() => sprite, this.battle.time, cfg.hold, cfg.zoom);
+    if (manifest.staging.camera.triggers.winner) this.director.cinema(() => sprite, this.battle.time, cfg.hold, cfg.zoom);
     if (!mvp.hero) return;
     const text = this.add.text(sprite.x, sprite.y, cfg.label, textStyle(TEXT.S, '#ffe14a')).setOrigin(0.5, 1).setDepth(9870).setScale(0.2);
     this.tweens.add({ targets: text, scale: 1, duration: 220, ease: 'Back.easeOut' });
@@ -1780,7 +1798,7 @@ export class ArenaScene extends Phaser.Scene {
       const img = this.add.image(x * SCALE, y * SCALE, art.key).setScale(art.scale * 0.3).setDepth(9010);
       this.tweens.add({ targets: img, scale: art.scale, alpha: 0, duration: 700, onComplete: () => img.destroy() });
     }
-    this.comic(x, y - 6, 'BOUM !', '#ffe14a', 56);
+    this.comic(x, y - 6, 'BOUM !', '#ffe14a');
     this.cameras.main.shake(260, 0.012);
     sound.play('explosion');
     sound.play('cheer');
@@ -1806,7 +1824,7 @@ export class ArenaScene extends Phaser.Scene {
         });
       }
       const head = block[Math.floor(block.length / 2)];
-      this.comic(head.sprite.x / SCALE, head.baseY / SCALE - 12, '@#!?', '#ffffff', 34);
+      this.comic(head.sprite.x / SCALE, head.baseY / SCALE - 12, '@#!?', '#ffffff');
     });
     return true;
   }
@@ -1889,7 +1907,7 @@ export class ArenaScene extends Phaser.Scene {
           // Joué en temps réel (après le ralenti) : tirages pris d'un flux propre à la seed.
           const rnd = streamFrom(randAt(1, 99));
           this.hurtSpectator(s, true, rnd);
-          this.comic(s.sprite.x / SCALE, s.baseY / SCALE - 14, 'SPLOTCH !', '#e83a2a', 32, rnd);
+          this.comic(s.sprite.x / SCALE, s.baseY / SCALE - 14, 'SPLOTCH !', '#e83a2a', rnd);
         },
       });
     });
@@ -2221,18 +2239,9 @@ export class ArenaScene extends Phaser.Scene {
     this.particles.push({ x, y, vx: (rand() - 0.5) * 20, vy: kind === 'embers' ? -60 - rand() * 30 : -150, life: 3.5, maxLife: 3.5, color: colors[Math.floor(rand() * colors.length)], size: kind === 'leaves' ? 2 : 1 });
   }
 
-  /** Onomatopée de bande dessinée, posée dans l'arène. */
-  private comic(x: number, y: number, text: string, color = '#ffe14a', size = 40, rnd: () => number = rand): void {
-    const t = this.add
-      .text(x * SCALE, y * SCALE - 20, text, textStyle(size, color, { strokeThickness: 10 }))
-      .setOrigin(0.5)
-      .setDepth(9850)
-      .setAngle(rnd() * 20 - 10)
-      .setScale(0.2);
-    // Jamais sous le rail des boutons ni hors de l'écran (plan large).
-    t.x = Phaser.Math.Clamp(t.x, 60 + t.width / 2, 880 - t.width / 2);
-    this.tweens.add({ targets: t, scale: 1.1, duration: 160, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: t, alpha: 0, y: t.y - 30, delay: 650, duration: 350, onComplete: () => t.destroy() });
+  /** Onomatopée de bande dessinée, posée dans l'arène (coordonnées monde ; petite : staging.comic). */
+  private comic(x: number, y: number, text: string, color = '#ffe14a', rnd: () => number = rand): void {
+    comicWord(this, x * SCALE, y * SCALE - 20, text, color, rnd);
   }
 
   private updateHud(): void {

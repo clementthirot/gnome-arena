@@ -6,17 +6,17 @@ import { z } from 'zod';
 import type { Battle } from '../sim/battle';
 import type { BattleEvent } from '../sim/types';
 import raw from './assets.manifest.json';
+import { comicWord } from './comic';
 import { manifest } from './manifest';
 import { drawAccessory } from './placeholders';
 import { rand } from './random';
-import { textStyle } from './text';
 
-const Word = z.object({ text: z.string(), color: z.string().default('#ffe14a'), size: z.number().min(26).default(40) });
+const Word = z.object({ text: z.string(), color: z.string().default('#ffe14a') });
 
 const UpgradeFxSchema = z
   .object({
     /** Casserole en fonte : « BONG ! » quand un coup est encaissé, au plus une fois par intervalle (s de combat). */
-    potBong: Word.extend({ minGap: z.number().min(0).default(1.5), equipment: z.string().default('iron_pot') }).default({ text: 'BONG !', color: '#d8dce8', size: 44 }),
+    potBong: Word.extend({ minGap: z.number().min(0).default(1.5), equipment: z.string().default('iron_pot') }).default({ text: 'BONG !', color: '#d8dce8' }),
     /** Mot affiché au déclenchement d'une spéciale, par id d'équipement. */
     specials: z.record(Word).default({}),
     /** Mot affiché sur un effet visuel donné (clé d'effet : éclaboussure de tarte…). */
@@ -64,16 +64,9 @@ export function upgradeFx(scene: Phaser.Scene, e: BattleEvent, battle: Battle, s
   }
 }
 
-/** Onomatopée de bande dessinée qui jaillit puis s'efface. */
+/** Onomatopée de bande dessinée qui jaillit puis s'efface (petite : staging.comic). */
 function comic(scene: Phaser.Scene, x: number, y: number, word: z.infer<typeof Word>): void {
-  const t = scene.add
-    .text(x, y, word.text, textStyle(word.size, word.color, { strokeThickness: 10 }))
-    .setOrigin(0.5)
-    .setDepth(9850)
-    .setAngle(rand() * 16 - 8)
-    .setScale(0.2);
-  scene.tweens.add({ targets: t, scale: 1.1, duration: 160, ease: 'Back.easeOut' });
-  scene.tweens.add({ targets: t, alpha: 0, y: y - 30, delay: 650, duration: 350, onComplete: () => t.destroy() });
+  comicWord(scene, x, y, word.text, word.color, rand, 8);
 }
 
 /** Un personnage géant traverse l'arène le long du rayon (poule géante…). */

@@ -60,7 +60,7 @@ export class Director {
    * gros plans ordinaires, jamais un plan de cinéma ni un dernier carré.
    */
   cutaway(target: () => { x: number; y: number }, now: number, hold: number, zoom: number): void {
-    if (!this.config.enabled || (this.shot && this.shot.priority >= PRIORITY.lastStand)) return;
+    if (!this.config.enabled || !this.config.triggers.cutaway || (this.shot && this.shot.priority >= PRIORITY.lastStand)) return;
     this.shot = { target, until: now + hold, priority: PRIORITY.lastStand - 0.5, zoom };
   }
 

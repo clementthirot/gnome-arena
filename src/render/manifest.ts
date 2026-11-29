@@ -202,6 +202,12 @@ const StagingSchema = z.object({
         misfire: z.boolean(),
         lastStand: z.boolean(),
         bigImpact: z.boolean(),
+        /** Contrechamps des gags (empereur qui tombe, public touché). */
+        cutaway: z.boolean(),
+        /** Cadrage du héros qui reçoit l'upgrade votée (ouverture). */
+        reveal: z.boolean(),
+        /** Gros plan sur le MVP après le dernier K.O. (l'étiquette MVP reste sans lui). */
+        winner: z.boolean(),
       })
       .partial()
       .default({}),
@@ -308,7 +314,20 @@ const StagingSchema = z.object({
       flip: z.boolean().default(false),
     })).default([]),
   }).default({}),
-  /** Onomatopée de bande dessinée quand un K.O. aérien retombe. */
+  /** Onomatopées (src/render/comic.ts) : petites, pour ponctuer sans distraire. */
+  comic: z
+    .object({
+      /** Taille du texte (px canvas) de toutes les onomatopées ; multiple de 8 pour la police pixel. */
+      size: z.number().int().min(8).default(24),
+      /** Mots d'un coup qui fait reculer (recul au-dessus de hurtKnockback). */
+      hurtWords: z.array(z.string()).min(1).default(['AÏE !', 'OUILLE !', 'OUCH !']),
+      hurtColor: color.default('#ffffff'),
+      hurtKnockback: z.number().min(0).default(100),
+      /** Écart minimal (ms de combat) entre deux onomatopées de coup ou de chute. */
+      gapMs: z.number().min(0).default(900),
+    })
+    .default({}),
+  /** Onomatopée de bande dessinée quand un K.O. retombe au sol. */
   koSplash: z.object({
     words: z.array(z.string()).min(1),
     color: color,
@@ -435,6 +454,11 @@ const StagingSchema = z.object({
   cinema: z
     .object({
       heroDeath: CinemaMomentSchema.default({ slowmo: 0.35, ms: 700, zoom: 1.9 }),
+      /**
+       * Si réglé : ralenti de chute de héros réservé au premier K.O. de héros, et seulement s'il précède
+       * la fin du combat d'au moins ce temps (s de combat) — sinon il se confondrait avec le dernier K.O.
+       */
+      heroDeathMinLead: z.number().min(0).optional(),
       lastKO: CinemaMomentSchema.default({ slowmo: 0.25, ms: 1300, zoom: 2.1 }),
       /** Hauteur des bandes noires (px écran) : haut, et bas à partir du bas de la zone d'action. */
       letterboxTop: z.number().min(0).default(170),

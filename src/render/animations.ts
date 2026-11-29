@@ -2,6 +2,7 @@
 // (attaque, tir, blessure, mort, impact, panique) ; n'importe quelle clé visuelle peut les combiner.
 import Phaser from 'phaser';
 import type { Bricks as BrickSet } from './manifest';
+import { comicWord } from './comic';
 import { FONT } from './text';
 import { rand } from './random';
 
@@ -178,14 +179,7 @@ export const Bricks = {
     Bricks.lieDown(ctx, view);
     if (hard) ctx.scene.cameras.main.shake(80, 0.003);
     if (!word) return;
-    const t = ctx.scene.add
-      .text(x * ctx.scale, y * ctx.scale - 20, word.text, { fontFamily: FONT, fontSize: '40px', color: word.color, stroke: '#000000', strokeThickness: 10 })
-      .setOrigin(0.5)
-      .setDepth(9850)
-      .setAngle(rand() * 24 - 12)
-      .setScale(0.2);
-    ctx.scene.tweens.add({ targets: t, scale: 1.15, duration: 160, ease: 'Back.easeOut' });
-    ctx.scene.tweens.add({ targets: t, alpha: 0, y: t.y - 30, delay: 650, duration: 350, onComplete: () => t.destroy() });
+    comicWord(ctx.scene, x * ctx.scale, y * ctx.scale - 20, word.text, word.color, rand, 12);
   },
 
   /** Explosion d'impact (charge) : onde, débris et secousse. */

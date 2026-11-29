@@ -3398,36 +3398,31 @@
     }
   },
   "upgradeFx": {
-    "$comment": "Lot D : onomatopées des upgrades (src/render/upgradeFx.ts). Texte >= 26 px.",
+    "$comment": "Lot D : onomatopées des upgrades (src/render/upgradeFx.ts). Taille commune : staging.comic.size.",
     "potBong": {
       "text": "BONG !",
       "color": "#d8dce8",
-      "size": 44,
       "minGap": 1.5,
       "equipment": "iron_pot"
     },
     "specials": {
       "home_run": {
         "text": "BONK !",
-        "color": "#ffe14a",
-        "size": 44
+        "color": "#ffe14a"
       },
       "fan_whistle": {
         "text": "TUUUT !",
-        "color": "#ffe14a",
-        "size": 40
+        "color": "#ffe14a"
       },
       "storm_umbrella": {
         "text": "ZZZAP !",
-        "color": "#bfe0ff",
-        "size": 40
+        "color": "#bfe0ff"
       }
     },
     "effects": {
       "cream_splat": {
         "text": "SPLOTCH !",
-        "color": "#fffaf0",
-        "size": 40
+        "color": "#fffaf0"
       }
     },
     "runners": {
@@ -3436,8 +3431,7 @@
         "size": 26,
         "word": {
           "text": "COT COT !!",
-          "color": "#ffffff",
-          "size": 48
+          "color": "#ffffff"
         }
       }
     }
@@ -3802,14 +3796,18 @@
       "cooldown": 7,
       "follow": 0.1,
       "triggers": {
-        "heroDeath": true,
-        "heroDuel": true,
+        "heroDeath": false,
+        "heroDuel": false,
         "heroCharge": false,
-        "misfire": true,
-        "lastStand": true,
-        "bigImpact": true
+        "misfire": false,
+        "lastStand": false,
+        "bigImpact": false,
+        "cutaway": false,
+        "reveal": false,
+        "winner": false
       },
-      "bigImpactRadius": 30
+      "bigImpactRadius": 30,
+      "$comment": "Zooms coupés (demande de Clément, 29/11/2026) : seuls restent le ralenti du premier K.O. de héros s'il tombe tôt, au moins 5 s avant la fin (cinema.heroDeathMinLead) et celui du dernier K.O. (cinema.lastKO)."
     },
     "heroIntro": {
       "enabled": true,
@@ -3861,6 +3859,18 @@
       "chance": 0.6,
       "edgeDistance": 45
     },
+    "comic": {
+      "$comment": "Onomatopées toutes petites mais plus fréquentes (src/render/comic.ts).",
+      "size": 24,
+      "hurtWords": [
+        "AÏE !",
+        "OUILLE !",
+        "OUCH !"
+      ],
+      "hurtColor": "#ffffff",
+      "hurtKnockback": 100,
+      "gapMs": 900
+    },
     "koSplash": {
       "words": [
         "BOUM !",
@@ -3870,7 +3880,7 @@
         "VLAN !"
       ],
       "color": "#ffe14a",
-      "minImpact": 110,
+      "minImpact": 40,
       "gapMs": 800
     },
     "gas": {
@@ -3952,6 +3962,7 @@
         "zoom": 1.9,
         "letterbox": true
       },
+      "heroDeathMinLead": 5,
       "lastKO": {
         "enabled": true,
         "slowmo": 0.25,
