@@ -1,0 +1,77 @@
+{
+  "$comment": "Scénettes d'ouverture (hook), par thème. Ajouter une scénette = ajouter une entrée, sans code. cast : les deux personnages (camp ; unit = type de troupe de units.json, ou hero = id ou nom d'un héros engagé ; sinon une troupe du camp). lines : 1 ou 2 répliques courtes (by = 0 ou 1, l'indice dans cast), le tout tient en 3 s environ. gag : projectile venu du hors-champ (charbon, boule, cadeau, ou une clé d'effet du manifeste), from = left, right ou top, target = qui est mis K.O. La régie choisit la scénette du jour (réglages de l'arc) ; sinon elle tourne avec le numéro de l'épisode.",
+  "noel": [
+    {
+      "id": "pere-noel-disparu",
+      "label": "Le Père Noël a disparu",
+      "cast": [{ "team": "gnomes", "unit": "gnome_melee" }, { "team": "goblins", "unit": "goblin_melee" }],
+      "lines": [
+        { "by": 0, "text": "Où est passé le Père Noël ?" },
+        { "by": 1, "text": "Aucune idée. Promis." }
+      ],
+      "gag": { "projectile": "charbon", "from": "left", "target": 1 }
+    },
+    {
+      "id": "piles",
+      "label": "Parti acheter des piles",
+      "cast": [{ "team": "gnomes", "unit": "gnome_melee" }, { "team": "gnomes", "unit": "gnome_archer" }],
+      "lines": [
+        { "by": 0, "text": "Le Père Noël a disparu !" },
+        { "by": 1, "text": "Il est sûrement parti acheter des piles." }
+      ],
+      "gag": { "projectile": "charbon", "from": "right", "target": 1 }
+    },
+    {
+      "id": "faux-barbu",
+      "label": "Une fausse barbe",
+      "cast": [{ "team": "goblins", "unit": "goblin_melee" }, { "team": "gnomes", "unit": "gnome_melee" }],
+      "lines": [
+        { "by": 0, "text": "Ho ho ho ! C'est moi, le Père Noël !" },
+        { "by": 1, "text": "Ta barbe tient avec du scotch." }
+      ],
+      "gag": { "projectile": "boule", "from": "right", "target": 0 }
+    },
+    {
+      "id": "liste",
+      "label": "La liste des sages",
+      "cast": [{ "team": "gnomes", "unit": "gnome_archer" }, { "team": "goblins", "unit": "goblin_archer" }],
+      "lines": [
+        { "by": 1, "text": "Sans le Père Noël, plus de liste des sages !" },
+        { "by": 0, "text": "Tu n'y étais pas, de toute façon." }
+      ],
+      "gag": { "projectile": "charbon", "from": "top", "target": 0 }
+    },
+    {
+      "id": "traineau",
+      "label": "Le traîneau au garage",
+      "cast": [{ "team": "gnomes", "unit": "gnome_melee" }, { "team": "gnomes", "unit": "gnome_melee" }],
+      "lines": [
+        { "by": 0, "text": "Le traîneau est encore là..." },
+        { "by": 1, "text": "Donc il est parti à pied ?" }
+      ],
+      "gag": { "projectile": "cadeau", "from": "left", "target": 0 }
+    },
+    {
+      "id": "rennes",
+      "label": "Les rennes ne savent rien",
+      "cast": [{ "team": "goblins", "unit": "goblin_melee" }, { "team": "goblins", "unit": "goblin_archer" }],
+      "lines": [
+        { "by": 0, "text": "On a kidnappé le Père Noël ?" },
+        { "by": 1, "text": "Chut ! Pas devant les lutins !" }
+      ],
+      "gag": { "projectile": "boule", "from": "left", "target": 1 }
+    }
+  ],
+  "base": [
+    {
+      "id": "roi-disparu",
+      "label": "Le roi a disparu",
+      "cast": [{ "team": "gnomes", "unit": "gnome_melee" }, { "team": "goblins", "unit": "goblin_melee" }],
+      "lines": [
+        { "by": 0, "text": "Qui a volé le trône ?" },
+        { "by": 1, "text": "Pas moi. Je m'assois dessus, c'est tout." }
+      ],
+      "gag": { "projectile": "boule", "from": "left", "target": 1 }
+    }
+  ]
+}

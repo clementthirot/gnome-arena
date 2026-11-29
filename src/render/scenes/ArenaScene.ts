@@ -19,6 +19,8 @@ import { runningGagCanvas, Show } from '../show';
 import { closeCurtain, heroPortrait } from '../curtain';
 import { playOpening } from '../reveal';
 import { faceoffCenter, faceoffSpan, lineup, planFaceoff, speechBubble } from '../faceoff';
+import { themeId } from '../themes';
+import { castActors, hookTimeline, pickScenette, planLines, PROJECTILES, scenettesFor } from '../hook';
 import { asPlaceholder, bricksFor, DIRECTIONS, effectVisual, hasEffect, manifest, resolveAsset } from '../manifest';
 import { drawAccessory, drawPlaceholder, drawSpectator } from '../placeholders';
 import { rand, randAt, seedNoise, seedRender, seedTick, streamFrom } from '../random';
@@ -76,6 +78,8 @@ export interface ArenaParams {
   record?: boolean;
   /** Tête de lecture : démarre le combat directement à ce moment (s), rattrapé en accéléré et sans son. */
   seek?: number;
+  /** Scénette d'ouverture choisie (id dans src/data/scenettes.json) ; sinon elle tourne avec l'épisode. */
+  scenette?: string;
 }
 
 interface Accessory {
@@ -151,6 +155,23 @@ function stripeCanvas(height: number, period: number, [a, b]: [string, string]):
       ctx.fillStyle = (x + y) % period < period / 2 ? a : b;
       ctx.fillRect(x, y, 1, 1);
     }
+  return canvas;
+}
+
+/** Petite étoile jaune de dessin animé (7 × 7, contour noir). */
+function starCanvas(): HTMLCanvasElement {
+  const rows = ['...#...', '..#y#..', '##yyy##', '#yyyyy#', '.#yyy#.', '#y#.#y#', '#.....#'];
+  const canvas = document.createElement('canvas');
+  canvas.width = 7;
+  canvas.height = 7;
+  const ctx = canvas.getContext('2d')!;
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      ctx.fillStyle = ch === '#' ? '#000000' : '#ffe14a';
+      ctx.fillRect(x, y, 1, 1);
+    }),
+  );
   return canvas;
 }
 
@@ -251,6 +272,8 @@ export class ArenaScene extends Phaser.Scene {
   private seekRestore = { speed: 1, muted: false };
   /** Face-à-face d'avant-combat en cours (noms des héros à taille d'écran, barres de vie cachées). */
   private faceoffOn = false;
+  /** Scénette d'ouverture en cours : les unités hors du plan serré sont cachées (seuls deux personnages à l'image). */
+  private hookHidden = false;
   private faceoffPlayed = false;
 
   constructor() {
@@ -400,7 +423,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.params.skipIntro || this.params.seek !== undefined) {
       this.running = true;
       this.show.start();
-      sound.startMusic();
+      sound.startMusic(manifest.staging.combatMusic);
     } else if (manifest.staging.intro === 'classic') this.playIntro();
     else {
       this.time.timeScale = this.tweens.timeScale = this.params.introSlow ? 0.4 : 1;
@@ -712,7 +735,7 @@ export class ArenaScene extends Phaser.Scene {
     this.time.delayedCall(goAt, () => {
       this.tweens.add({ targets: title, alpha: 0, duration: 200 });
       sound.play('gong');
-      sound.startMusic();
+      sound.startMusic(manifest.staging.combatMusic);
       const go = this.add.text(w / 2, h / 2, 'COMBAT !', textStyle(110, '#ffe14a')).setOrigin(0.5).setDepth(9951).setScale(2.5).setAlpha(0);
       this.tweens.add({ targets: go, scale: 1, alpha: 1, duration: 260, ease: 'Quad.easeOut' });
       this.tweens.add({ targets: [go, veil], alpha: 0, delay: 650, duration: 250, onComplete: () => go.destroy() });
@@ -740,6 +763,7 @@ export class ArenaScene extends Phaser.Scene {
       emperorSays: (text, ms) => this.show.emperorSays(text, ms, 'raise'),
       faceoff: (maxLines, delayMs) => this.startFaceoff(maxLines, delayMs),
       faceoffEnd: () => this.endFaceoff(),
+      hook: () => this.startHook(),
       go: () => {
         this.time.timeScale = this.tweens.timeScale = 1;
         this.running = true;
@@ -794,6 +818,184 @@ export class ArenaScene extends Phaser.Scene {
       });
     }
     return faceoffSpan(lines);
+  }
+
+  /**
+   * Scénette d'ouverture (src/render/hook.ts) : deux unités au centre, plan serré, répliques sur une boîte à musique,
+   * projectile du hors-champ, K.O. cartoon, silence, puis dézoom et riff. Rend les repères, undefined sans scénette.
+   */
+  private startHook(): { impact: number; dezoom: number; fight: number; title: string; part: string } | undefined {
+    const cfg = manifest.staging.hook;
+    const scenette = pickScenette(scenettesFor(themeId), this.params.scenette, this.params.episode?.number);
+    if (!scenette) return undefined;
+    const field = this.battle.field;
+    const actors = castActors(scenette, this.battle.units, field);
+    if (!actors) return undefined;
+    const lines = planLines(scenette, cfg);
+    const tl = hookTimeline(lines, cfg);
+    const c = faceoffCenter(field);
+    // Les deux personnages face à face au centre, de profil.
+    actors.forEach((u, k) => {
+      const v = this.views[u.index];
+      const side = k === 0 ? -1 : 1;
+      v.offX = c.x + side * cfg.spread - u.x;
+      v.offY = c.y - u.y;
+      if (v.dir !== undefined) v.poseDir = directionOf(-side, 0);
+      else v.poseFlip = side > 0;
+    });
+    this.faceoffOn = true;
+    // Plan serré : seuls les deux personnages à l'image ; les autres réapparaissent pendant le dézoom.
+    this.hookHidden = true;
+    const extras = this.battle.units.filter((u) => u !== actors[0] && u !== actors[1]);
+    for (const u of extras) {
+      this.views[u.index].sprite.setAlpha(0);
+      for (const a of this.accessories.get(u.index) ?? []) a.img.setAlpha(0);
+      const fx = this.bossFx.get(u.index);
+      fx?.crown?.setAlpha(0);
+      fx?.aura?.setAlpha(0);
+      const hud = this.heroHud.get(u.index);
+      hud?.name.setAlpha(0);
+      hud?.bar.setAlpha(0);
+    }
+    for (const u of actors) {
+      const hud = this.heroHud.get(u.index);
+      hud?.name.setAlpha(0);
+      hud?.bar.setAlpha(0);
+    }
+    // Cadre un peu au-dessus des pieds : les bulles tiennent au-dessus des têtes.
+    this.director.snap(() => ({ x: c.x * SCALE, y: (c.y - 3) * SCALE }), this.battle.time, tl.fight + 1000, cfg.zoom);
+    sound.musicBox();
+    const bubbleAt = (i: number) => () => {
+      const cam = this.cameras.main;
+      const v = this.views[i];
+      const b = this.bodyRect(i);
+      return { x: (v.sprite.x - cam.worldView.x) * cam.zoom, y: (b.top - cam.worldView.y) * cam.zoom - 12, below: false };
+    };
+    for (const l of lines) {
+      this.time.delayedCall(l.at, () => {
+        const u = actors[l.by];
+        speechBubble(this, l.text, bubbleAt(u.index), UI_DEPTH + 40, l.ms, 40);
+        this.tweens.add({ targets: this.views[u.index], squash: 0.85, duration: 90, yoyo: true, repeat: 1 });
+      });
+    }
+    // Le projectile part du hors-champ (côté de la scénette) et file sur la tête de la cible.
+    const victim = actors[scenette.gag.target];
+    const survivor = actors[1 - scenette.gag.target];
+    const vv = this.views[victim.index];
+    this.time.delayedCall(tl.launch, () => {
+      const key = `fx_img_${PROJECTILES[scenette.gag.projectile] ?? scenette.gag.projectile}`;
+      const half = this.scale.width / (2 * cfg.zoom);
+      const head = () => ({ x: vv.sprite.x, y: (this.bodyRect(victim.index).top + this.bodyRect(victim.index).bottom) / 2 - 2 * SCALE });
+      const h0 = head();
+      const from = scenette.gag.from;
+      const start = from === 'top' ? { x: h0.x + 6 * SCALE, y: h0.y - this.scale.height / (2 * cfg.zoom) - 20 } : { x: h0.x + (from === 'left' ? -1 : 1) * (half + 24), y: h0.y - 8 * SCALE };
+      const p = this.textures.exists(key) ? this.add.image(start.x, start.y, key).setScale(SCALE * 0.9) : this.add.circle(start.x, start.y, 2.5 * SCALE, 0x1a1a1a).setStrokeStyle(SCALE, 0x000000);
+      p.setDepth(UI_DEPTH - 10);
+      sound.play('whoosh');
+      this.tweens.add({ targets: p, x: h0.x, y: h0.y, angle: 720, duration: cfg.flightMs, ease: 'Quad.easeIn', onComplete: () => p.destroy() });
+    });
+    this.time.delayedCall(tl.impact, () => {
+      // Coupure nette : la boîte à musique s'arrête sur le choc, puis silence total.
+      sound.cutMusicBox();
+      sound.play('bonk');
+      this.cameras.main.shake(120, 0.01);
+      this.hookKnockout(victim.index, scenette.gag.from, cfg.silenceMs);
+      // Le survivant sursaute, puis regarde la caméra, interdit.
+      const sv = this.views[survivor.index];
+      sv.squash = 0.6;
+      this.tweens.add({ targets: sv, squash: 1, duration: 260, ease: 'Back.easeOut' });
+      this.time.delayedCall(450, () => {
+        if (sv.dir !== undefined) sv.poseDir = 0;
+      });
+    });
+    this.time.delayedCall(tl.dezoom, () => {
+      this.director.release(this.battle.time);
+      sound.play('whoosh');
+      sound.startMusic(manifest.staging.combatMusic);
+      // Toute l'arène réapparaît pendant le dézoom.
+      const back: Phaser.GameObjects.GameObject[] = [];
+      for (const u of this.battle.units) {
+        back.push(this.views[u.index].sprite, ...(this.accessories.get(u.index) ?? []).map((a) => a.img));
+        const fx = this.bossFx.get(u.index);
+        if (fx?.crown) back.push(fx.crown);
+        const hud = this.heroHud.get(u.index);
+        if (hud) back.push(hud.name, hud.bar);
+      }
+      this.tweens.add({ targets: back, alpha: 1, duration: Math.round(cfg.returnMs * 0.7) });
+      for (const u of this.battle.units) {
+        const aura = this.bossFx.get(u.index)?.aura;
+        if (aura) this.tweens.add({ targets: aura, alpha: 0.85, duration: Math.round(cfg.returnMs * 0.7) });
+      }
+      this.time.delayedCall(cfg.returnMs, () => (this.hookHidden = false));
+      for (const u of actors) {
+        const v = this.views[u.index];
+        const ox = v.offX;
+        const oy = v.offY;
+        const a0 = v.poseAngle ?? 0;
+        this.tweens.addCounter({
+          from: 0,
+          to: 1,
+          duration: cfg.returnMs,
+          ease: 'Sine.easeInOut',
+          onUpdate: (tw) => {
+            const k = tw.getValue() ?? 0;
+            v.offX = ox * (1 - k);
+            v.offY = oy * (1 - k) - Math.sin(Math.PI * k) * 14;
+            if (v.poseAngle !== undefined) v.poseAngle = a0 * (1 - k);
+          },
+          onComplete: () => {
+            v.offX = 0;
+            v.offY = 0;
+            v.poseDir = undefined;
+            v.poseFlip = undefined;
+            v.poseAngle = undefined;
+            v.sprite.setVisible(true);
+          },
+        });
+      }
+      this.time.delayedCall(cfg.returnMs, () => (this.faceoffOn = false));
+    });
+    const n = this.params.episode?.number ?? 1;
+    return { impact: tl.impact, dezoom: tl.dezoom, fight: tl.fight, title: cfg.title, part: cfg.part.replace('{n}', String(n)) };
+  }
+
+  /** K.O. cartoon du hook : la victime s'envole en vrille hors du cadre, des étoiles tournent autour de sa tête. */
+  private hookKnockout(i: number, from: 'left' | 'right' | 'top', silenceMs: number): void {
+    const v = this.views[i];
+    const away = from === 'left' ? 1 : from === 'right' ? -1 : (v.offX >= 0 ? 1 : -1);
+    const ox = v.offX;
+    const oy = v.offY;
+    const spin = away * 1080;
+    this.comic(v.sprite.x / SCALE, (v.sprite.y - v.sprite.displayHeight) / SCALE, 'BONK !', '#ffffff');
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: Math.min(900, silenceMs * 0.6),
+      ease: 'Quad.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue() ?? 0;
+        v.offX = ox + away * 70 * k;
+        v.offY = oy - 110 * k + 40 * k * k;
+        v.poseAngle = spin * k;
+      },
+    });
+    // Étoiles de dessin animé autour de la tête.
+    if (!this.textures.exists('ko_star')) this.textures.addCanvas('ko_star', starCanvas());
+    const stars = [0, 1, 2, 3].map(() => this.add.image(v.sprite.x, v.sprite.y, 'ko_star').setScale(SCALE * 0.75).setDepth(UI_DEPTH - 9));
+    const t0 = this.time.now;
+    const orbit = () => {
+      const t = (this.time.now - t0) / 1000;
+      const top = v.sprite.y - v.sprite.displayHeight * 0.6;
+      stars.forEach((s, k) => {
+        const a = t * 9 + (k * Math.PI) / 2;
+        s.setPosition(v.sprite.x + Math.cos(a) * 9 * SCALE, top + Math.sin(a) * 3 * SCALE);
+      });
+    };
+    this.events.on('update', orbit);
+    this.time.delayedCall(Math.min(1100, silenceMs * 0.8), () => {
+      this.events.off('update', orbit);
+      this.tweens.add({ targets: stars, alpha: 0, duration: 150, onComplete: () => stars.forEach((s) => s.destroy()) });
+    });
   }
 
   /** Fin du face-à-face : retour au plan large, les héros bondissent jusqu'à leur poste. */
@@ -915,7 +1117,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.trample?.map.compose()) this.trample.texture.refresh();
     this.drawUnits(alpha, this.running && !this.paused ? (Math.min(delta, 100) / 1000) * this.timeScale : 0);
     this.drawZone();
-    this.dimStorm();
+    if (!this.hookHidden) this.dimStorm();
     this.placeIce();
     const frameDt = this.running && !this.paused ? (Math.min(delta, 100) / 1000) * this.timeScale * this.slowmo : 0;
     this.gas.update(frameDt, this.stormy ? this.battle.zone : this.battle.field);
@@ -2064,7 +2266,7 @@ export class ArenaScene extends Phaser.Scene {
       const rank = (v.sprite.anims.currentFrame?.index ?? 1) - 1;
       const striking = /_(attack|kick|throw)/.test(current) && !(moving && rank > (v.strikeHit ?? Infinity));
       const busy = v.sprite.anims.isPlaying && (striking || (/_(hurt|getup)/.test(current) && !moving));
-      if (v.dir === undefined) v.sprite.setFlipX(u.facing < 0);
+      if (v.dir === undefined) v.sprite.setFlipX(v.poseFlip ?? u.facing < 0);
       else if (!busy) {
         // 8 directions : on regarde où l'on va, sinon sa cible, sinon son camp d'en face.
         const t = u.target >= 0 ? units[u.target] : undefined;
@@ -2090,7 +2292,8 @@ export class ArenaScene extends Phaser.Scene {
         const k = v.shrinkMin + (1 - v.shrinkMin) * Math.max(0, u.hp / u.maxHp);
         v.sprite.setScale(v.sprite.scaleX * k, v.sprite.scaleY * k);
       }
-      if (v.whirlUntil > this.time.now) v.sprite.setAngle(((v.whirlUntil - this.time.now) * 1.6) % 360);
+      if (v.poseAngle !== undefined) v.sprite.setAngle(v.poseAngle);
+      else if (v.whirlUntil > this.time.now) v.sprite.setAngle(((v.whirlUntil - this.time.now) * 1.6) % 360);
       else if (u.charging && v.rollOnCharge) v.sprite.setAngle((this.battle.time * 900 * u.facing) % 360);
       else if (u.gag === 'dance') v.sprite.setAngle(Math.sin(this.time.now / 90) * 22);
       else if (u.stunTimer > 0) v.sprite.setAngle(Math.sin(this.time.now / 40) * 14);

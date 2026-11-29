@@ -108,8 +108,9 @@ export function speechBubble(
   anchor: () => { x: number; y: number; below: boolean },
   depth: number,
   holdMs: number,
+  size: number = TEXT.S,
 ): void {
-  const t = scene.add.text(0, 0, text, textStyle(TEXT.S, '#141420', { strokeThickness: 0, wordWrap: { width: 600 }, lineSpacing: 8 })).setDepth(depth + 1);
+  const t = scene.add.text(0, 0, text, textStyle(size, '#141420', { strokeThickness: 0, wordWrap: { width: 640 }, lineSpacing: 8 })).setDepth(depth + 1);
   const box = scene.add.graphics().setDepth(depth);
   const draw = () => {
     if (!t.active) return;

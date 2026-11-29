@@ -26,6 +26,9 @@ export interface UnitView {
   dir?: number;
   /** Direction imposée tant qu'elle est définie (face-à-face d'avant-combat : les héros se regardent). */
   poseDir?: number;
+  /** Miroir imposé (sheet sans directions) et angle imposé (scénette d'ouverture : regards, vrille du K.O.). */
+  poseFlip?: boolean;
+  poseAngle?: number;
   /** Prochain point de la traînée de vol (ms, horloge de la scène). */
   trailAt?: number;
   /** Apparence de transformation affichée à la place du sprite (pain d'épices, charbon). */

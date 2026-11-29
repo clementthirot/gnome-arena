@@ -8,6 +8,7 @@ import Phaser from 'phaser';
 import type { GameData, TeamId } from '../data/schema';
 import type { Unit } from '../sim/types';
 import { sound } from './audio';
+import { CHARTE } from './charte';
 import { manifest } from './manifest';
 import { SAFE } from './safeZone';
 import { accessoryTexture, fitIcon, revealOption } from './slotMachine';
@@ -38,6 +39,11 @@ export interface OpeningContext {
   faceoff?(maxLines: number, delayMs: number): number;
   /** Fin du face-à-face : dézoom, les héros bondissent à leur poste. */
   faceoffEnd?(): void;
+  /**
+   * Scénette d'ouverture (src/render/hook.ts) : pose les deux personnages, cadre serré, planifie répliques, projectile,
+   * silence et dézoom. Rend ses repères (ms depuis la première image), undefined sans scénette jouable.
+   */
+  hook?(): { impact: number; dezoom: number; fight: number; title: string; part: string } | undefined;
   /** Lance le combat. */
   go(): void;
 }
@@ -53,6 +59,8 @@ export interface OpeningTitle {
    * pour laisser voir les héros alignés au centre dès la première image.
    */
   faceoff?: boolean;
+  /** Scénette d'ouverture : « L'Arène de l'Avent » / « Partie N », en plaque en haut, sans voile (on voit la scène). */
+  scenette?: { title: string; part: string };
 }
 
 /** Texture de la première image, photographiée au lancement (fondu de boucle de l'écran de fin). */
@@ -77,6 +85,7 @@ export function fill(template: string, values: Record<string, string | number>):
 
 /** Voile, numéro d'épisode et accroche : identiques à la première et à la dernière image. */
 export function drawOpeningTitle(scene: Phaser.Scene, title: OpeningTitle, depth: number): Phaser.GameObjects.GameObject[] {
+  if (title.scenette) return drawHookTitle(scene, title.scenette, depth);
   if (title.faceoff) return drawFaceoffTitle(scene, title, depth);
   const { width: w, height: h } = scene.scale;
   const items: Phaser.GameObjects.GameObject[] = [scene.add.rectangle(0, 0, w, h, 0x000000, VEIL_ALPHA).setOrigin(0).setDepth(depth)];
@@ -104,6 +113,16 @@ export function drawOpeningTitle(scene: Phaser.Scene, title: OpeningTitle, depth
       scene.add.text(CX, 810 + dy, b, textStyle(76, TEAM_COLORS.goblins.main)).setOrigin(0.5).setDepth(depth + 1),
     );
   }
+  backTexts(scene, items, depth);
+  return items;
+}
+
+/** Titre de la scénette : une plaque en haut de la zone sûre, la scène reste visible dessous. */
+function drawHookTitle(scene: Phaser.Scene, t: { title: string; part: string }, depth: number): Phaser.GameObjects.GameObject[] {
+  const items: Phaser.GameObjects.GameObject[] = [];
+  const a = scene.add.text(CX, CHARTE.banner.y + 30, t.title.toUpperCase(), textStyle(50, '#ffe14a')).setOrigin(0.5, 0).setDepth(depth + 1);
+  const b = scene.add.text(CX, a.y + a.height + 6, t.part.toUpperCase(), textStyle(40, '#ffffff')).setOrigin(0.5, 0).setDepth(depth + 1);
+  items.push(a, b);
   backTexts(scene, items, depth);
   return items;
 }
@@ -191,6 +210,29 @@ export function playOpening(ctx: OpeningContext): void {
     const parts = fill(cfg.hookFirst, { gnomes: count('gnomes'), goblins: count('goblins') }).split(/ (vs|contre) /);
     title.stack = parts.length === 3 ? [parts[0], parts[1], parts[2]] : [parts.join(' '), '', ''];
     if (cfg.tagline) title.hook = fill(cfg.tagline, { n: ctx.episode?.number ?? 1 });
+  }
+  // Scénette d'ouverture (le hook) : elle remplace le face-à-face quand le thème l'active.
+  const hook = manifest.staging.hook.enabled ? ctx.hook?.() : undefined;
+  if (hook) {
+    const hookTitle: OpeningTitle = { ...title, scenette: { title: hook.title, part: hook.part } };
+    scene.registry.set(REGISTRY_TITLE, hookTitle);
+    const items = drawOpeningTitle(scene, hookTitle, ctx.uiDepth + 50);
+    photographFirstFrame(scene);
+    // Le titre part à l'impact : place au silence.
+    scene.time.delayedCall(hook.impact, () => scene.tweens.add({ targets: items, alpha: 0, duration: 160, onComplete: () => items.forEach((o) => o.destroy()) }));
+    if (!vote) {
+      // « COMBAT ! » pendant le dézoom (le riff part avec lui) ; le combat quand chacun a regagné son poste.
+      scene.time.delayedCall(hook.dezoom, () => combat(ctx, []));
+      scene.time.delayedCall(hook.fight, () => ctx.go());
+      return;
+    }
+    scene.time.delayedCall(hook.fight, () => {
+      const { width: w, height: h } = scene.scale;
+      const veil = scene.add.rectangle(0, 0, w, h, 0x000000, VEIL_ALPHA).setOrigin(0).setDepth(ctx.uiDepth + 50).setAlpha(0);
+      scene.tweens.add({ targets: veil, alpha: 1, duration: 200 });
+      revealVote(ctx, vote, [veil]);
+    });
+    return;
   }
   // Face-à-face des héros sous le titre (src/render/faceoff.ts), puis dézoom : le combat ou la révélation suit.
   const fo = manifest.staging.faceoff;
@@ -342,7 +384,7 @@ function combat(ctx: OpeningContext, fadeOut: Phaser.GameObjects.GameObject[]): 
   const { scene } = ctx;
   scene.tweens.add({ targets: fadeOut, alpha: 0, duration: 200, onComplete: () => fadeOut.forEach((o) => o.destroy()) });
   sound.play('gong');
-  sound.startMusic();
+  sound.startMusic(manifest.staging.combatMusic);
   const go = scene.add.text(CX, 760, 'COMBAT !', textStyle(110, '#ffe14a')).setOrigin(0.5).setDepth(ctx.uiDepth + 70).setScale(2.4).setAlpha(0);
   scene.tweens.add({ targets: go, scale: 1, alpha: 1, duration: 220, ease: 'Quad.easeOut' });
   scene.tweens.add({ targets: go, alpha: 0, delay: 520, duration: 220, onComplete: () => go.destroy() });

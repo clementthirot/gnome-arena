@@ -31,6 +31,10 @@ export class Sound {
   private noise!: AudioBuffer;
   private last = new Map<SoundKind, number>();
   private musicTimer: number | null = null;
+  /** Boîte à musique de la scénette d'ouverture : sa propre sortie, coupée net à l'impact. */
+  private boxGain: GainNode | null = null;
+  private boxTimer: number | null = null;
+  private distortion: WaveShaperNode | null = null;
   private dest: MediaStreamAudioDestinationNode | null = null;
   /** Décalage de lecture dans le buffer de bruit, pour varier sans hasard. */
   private noiseOffset = 0;
@@ -214,9 +218,16 @@ export class Sound {
     });
   }
 
-  /** Petite boucle musicale pendant le combat : basse et arpège, 128 bpm. */
-  startMusic(): void {
+  /**
+   * Musique du combat. « chip » : petite boucle basse et arpège, 128 bpm. « metal » : riff de guitare saturée
+   * façon Doom (accords de quinte en mi grave étouffés, batterie), lancé pile au dézoom de la scénette d'ouverture.
+   */
+  startMusic(style: 'chip' | 'metal' = 'chip'): void {
     if (!this.ready || this.musicTimer !== null) return;
+    if (style === 'metal') {
+      this.startRiff();
+      return;
+    }
     const c = this.ctx!;
     const beat = 60 / 128 / 2;
     const bass = [110, 110, 131, 98];
@@ -243,9 +254,156 @@ export class Sound {
     this.musicTimer = window.setInterval(schedule, 100);
   }
 
+  /** Saturation de guitare (courbe douce, calculée une fois). */
+  private drive(): WaveShaperNode {
+    if (this.distortion) return this.distortion;
+    const c = this.ctx!;
+    const ws = c.createWaveShaper();
+    const n = 1024;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      curve[i] = Math.tanh(x * 6);
+    }
+    ws.curve = curve;
+    ws.oversample = '2x';
+    const tone = c.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 2600;
+    const level = c.createGain();
+    level.gain.value = 0.55;
+    ws.connect(tone).connect(level).connect(this.musicGain);
+    this.distortion = ws;
+    return ws;
+  }
+
+  /** Riff façon Doom, 150 bpm en doubles croches : mi grave étouffé, montées sur sol, si bémol et la. */
+  private startRiff(): void {
+    const c = this.ctx!;
+    const step16 = 60 / 150 / 4;
+    const E = 82.41;
+    // 0 = silence ; sinon fréquence de la fondamentale. Les accents (longs) sont dans `ring`.
+    const riff = [E, E, 0, E, E, 0, 98, E, E, E, 0, E, 116.54, 110, 98, 0];
+    const ring = new Set([0, 6, 12, 13]);
+    const out = this.drive();
+    let step = 0;
+    let next = c.currentTime + 0.03;
+    const note = (f: number, at: number, len: number) => {
+      for (const [mult, detune] of [[1, 0], [1, 7], [1.5, 0], [2, -5]] as const) {
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(f * mult, at);
+        o.detune.setValueAtTime(detune, at);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(mult === 1 ? 0.5 : 0.3, at + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        o.connect(g).connect(out);
+        o.start(at);
+        o.stop(at + len + 0.02);
+      }
+    };
+    const kick = (at: number) => {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.frequency.setValueAtTime(140, at);
+      o.frequency.exponentialRampToValueAtTime(40, at + 0.12);
+      g.gain.setValueAtTime(0.9, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+      o.connect(g).connect(this.musicGain);
+      o.start(at);
+      o.stop(at + 0.18);
+    };
+    const snare = (at: number) => {
+      const src = c.createBufferSource();
+      src.buffer = this.noise;
+      const f = c.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1800;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.7, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
+      src.connect(f).connect(g).connect(this.musicGain);
+      src.start(at, 0.2);
+      src.stop(at + 0.16);
+    };
+    const schedule = () => {
+      while (next < c.currentTime + 0.3) {
+        const i = step % riff.length;
+        const f = riff[i];
+        if (f) note(f, next, ring.has(i) ? step16 * 1.8 : step16 * 0.55);
+        if (i % 4 === 0 || i === 10) kick(next);
+        if (i === 4 || i === 12) snare(next);
+        next += step16;
+        step++;
+      }
+    };
+    schedule();
+    this.musicTimer = window.setInterval(schedule, 80);
+  }
+
+  /** Boîte à musique de Noël (Vive le vent, domaine public), très mignonne ; jouée jusqu'à cutMusicBox(). */
+  musicBox(): void {
+    if (!this.ready || this.boxTimer !== null) return;
+    const c = this.ctx!;
+    this.boxGain = c.createGain();
+    this.boxGain.gain.value = 1;
+    this.boxGain.connect(this.musicGain);
+    const out = this.boxGain;
+    // Mi mi mi, mi mi mi, mi sol do ré mi… (une croche = 0,2 s), deux octaves au-dessus pour le timbre de boîte.
+    const E = 1318.5, G = 1568, C = 1046.5, D = 1174.7, F = 1396.9;
+    const tune: [number, number][] = [
+      [E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 4],
+      [F, 1], [F, 1], [F, 1.5], [F, 0.5], [F, 1], [E, 1], [E, 1], [E, 0.5], [E, 0.5], [E, 1], [D, 1], [D, 1], [E, 1], [D, 2], [G, 2],
+    ];
+    const eighth = 0.2;
+    let i = 0;
+    let next = c.currentTime + 0.05;
+    const pling = (f: number, at: number) => {
+      for (const [mult, gain] of [[1, 0.22], [2, 0.06], [3.01, 0.03]] as const) {
+        const o = c.createOscillator();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f * mult, at);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(gain, at + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
+        o.connect(g).connect(out);
+        o.start(at);
+        o.stop(at + 0.95);
+      }
+    };
+    const schedule = () => {
+      while (next < c.currentTime + 0.3) {
+        const [f, len] = tune[i % tune.length];
+        pling(f, next);
+        // Petite basse de boîte à musique sur les temps forts.
+        if (len >= 2) pling(f / 4, next);
+        next += len * eighth;
+        i++;
+      }
+    };
+    schedule();
+    this.boxTimer = window.setInterval(schedule, 100);
+  }
+
+  /** Coupure nette de la boîte à musique (impact du projectile) : silence immédiat. */
+  cutMusicBox(): void {
+    if (this.boxTimer !== null) window.clearInterval(this.boxTimer);
+    this.boxTimer = null;
+    if (this.boxGain && this.ctx) {
+      this.boxGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.boxGain.gain.setValueAtTime(0, this.ctx.currentTime);
+      const g = this.boxGain;
+      window.setTimeout(() => g.disconnect(), 1000);
+    }
+    this.boxGain = null;
+  }
+
   stopMusic(): void {
     if (this.musicTimer !== null) window.clearInterval(this.musicTimer);
     this.musicTimer = null;
+    this.cutMusicBox();
   }
 }
 

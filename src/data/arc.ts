@@ -19,6 +19,8 @@ export const ArcSettingsSchema = z.object({
   /** Poids des incidents (0 = désactivé). */
   eventWeights: z.record(id, z.number().min(0)).optional(),
   gagChances: z.object({ headClash: fraction, victoryDance: fraction, lostWeapon: fraction }).partial().optional(),
+  /** Scénette d'ouverture (id dans src/data/scenettes.json) ; sans elle, la scénette tourne avec le numéro de l'épisode. */
+  scenette: z.string().optional(),
 });
 export type ArcSettings = z.infer<typeof ArcSettingsSchema>;
 

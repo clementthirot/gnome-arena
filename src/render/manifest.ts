@@ -248,6 +248,33 @@ const StagingSchema = z.object({
         .default([]),
     })
     .default({}),
+  /**
+   * Scénette d'ouverture (le hook, brief du 29/11) : plan serré sur deux personnages, une ou deux répliques, un projectile
+   * venu du hors-champ en met un K.O. façon cartoon, silence, puis dézoom et la bagarre éclate. Les scénettes sont des
+   * données (src/data/scenettes.json) ; quand elle est active, elle remplace le face-à-face.
+   */
+  hook: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** Titre affiché pendant la scénette ({n} : jour de l'Avent = numéro de l'épisode). */
+      title: z.string().default("L'Arène de l'Avent"),
+      part: z.string().default('Partie {n}'),
+      zoom: z.number().min(1).max(6).default(4),
+      /** Demi-écart entre les deux personnages (px monde). */
+      spread: z.number().positive().default(11),
+      lineMs: z.number().positive().default(700),
+      perCharMs: z.number().min(0).default(22),
+      gapMs: z.number().min(0).default(80),
+      /** Après la dernière réplique, le projectile touche au bout de ce délai (ms). */
+      impactMs: z.number().min(0).default(250),
+      flightMs: z.number().positive().default(320),
+      /** Silence total après l'impact (ms), avant le dézoom. */
+      silenceMs: z.number().min(0).default(1400),
+      returnMs: z.number().positive().default(650),
+    })
+    .default({}),
+  /** Musique du combat : « chip » (boucle 16 bits) ou « metal » (riff saturé façon Doom). */
+  combatMusic: z.enum(['chip', 'metal']).default('chip'),
   /** Ouverture : « quick » (titre en surimpression, révélation du vote, combat en ≤ 4,5 s) ou « classic » (roster des héros, prono, 3-2-1). */
   intro: z.enum(['quick', 'classic']).default('quick'),
   /** Révélation du vote précédent, écran de fin et carte de vote (textes : {hero}, {upgrade}, {pct}, {team}, {n}…). */

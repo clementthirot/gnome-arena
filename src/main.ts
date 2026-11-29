@@ -13,6 +13,7 @@
 //   ?vote=kevin:laser_goggles,magic_sword,grenades   carte de vote en brouillon (aperçu de la régie)
 //   ?prev=kevin:laser_goggles:120,340,95   vote précédent à révéler en ouverture (essais ; voix facultatives)
 //   ?finale=gifts       fin de combat : blizzard (défaut à l'accueil), gifts (cadeaux explosifs), invasion (le public), hasard (tirage par seed, défaut dans un arc)
+//   ?scene=piles        scénette d'ouverture (src/data/scenettes.json) ; dans un arc : réglages de l'épisode, sinon elle tourne
 //   ?theme=noel         thème visuel (src/render/themes/noel.json) : mêmes règles, autres assets ; Noël par défaut, ?theme=base pour le thème de base
 import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
@@ -145,6 +146,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       // À l'ouverture de l'appli, la fin est le blizzard ; ?finale=hasard pour le tirage au sort.
       finale: finaleParam(params, 'blizzard'),
       episode: prev ? { number: Number(params.get('ep')) || 2, previousVote: prev } : undefined,
+      scenette: params.get('scene') ?? undefined,
     };
   }
   // Relais de la régie en développement ; en ligne, version modifiée sur cet appareil ou celle du dépôt.
@@ -179,6 +181,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
     heroes: episode.setup.heroes,
     biome: params.get('biome') ?? episode.setup.biome,
     finale: finaleParam(params),
+    scenette: params.get('scene') ?? episode.settings.scenette,
     upgrades: manual ? mergeUpgrades(episode.setup.upgrades, manual) : episode.setup.upgrades,
     episode: {
       number,

@@ -22,6 +22,7 @@ import {
 import type { TeamId } from '../data/schema';
 import { END_LABEL, WINNER_LABEL } from '../tools/metrics';
 import { freezeEpisode } from './freeze';
+import { scenettesFor } from '../render/hook';
 import { localArcs, offlineArcs, relayArcs, resetLocalArcs, saveLocalArc } from './store';
 import type { ScoutMessage, ScoutRequest, ScoutRow } from './scout.worker';
 
@@ -387,7 +388,14 @@ function settingsSection(a: Arc): HTMLElement {
   for (const b of data.biomes) biome.append(el('option', { value: b.id }, b.label));
   biome.value = cur.biome ?? a.biome ?? data.battle.biome;
   arena.body.append(el('label', {}, 'Biome', biome));
-  const syncArena = () => (arena.summary.textContent = data.biomes.find((b) => b.id === biome.value)?.label ?? biome.value);
+  // Scénette d'ouverture du jour (src/data/scenettes.json) ; « au fil des épisodes » : elle tourne avec le numéro.
+  const scenette = el('select');
+  scenette.append(el('option', { value: '' }, 'Au fil des épisodes'));
+  for (const sc of scenettesFor(a.theme ?? themeId ?? BASE_THEME)) scenette.append(el('option', { value: sc.id }, sc.label ?? sc.id));
+  scenette.value = cur.scenette ?? '';
+  arena.body.append(el('label', {}, "Scénette d'ouverture", scenette));
+  const syncArena = () =>
+    (arena.summary.textContent = `${data.biomes.find((b) => b.id === biome.value)?.label ?? biome.value}${scenette.value ? ` · ${scenette.selectedOptions[0]?.textContent}` : ''}`);
   s.append(arena.node);
 
   // Effectifs : un groupe par camp, le total en résumé.
@@ -467,6 +475,7 @@ function settingsSection(a: Arc): HTMLElement {
     const clamp = (i: HTMLInputElement) => Math.min(1, Math.max(0, Number(i.value) || 0));
     return {
       biome: biome.value,
+      scenette: scenette.value || undefined,
       armies,
       eventsPerMinute: Math.max(0, Number(perMinute.value) || 0),
       eventWeights: Object.fromEntries(weightInputs.map(({ id, input }) => [id, Math.max(0, Number(input.value) || 0)])),

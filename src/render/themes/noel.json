@@ -3483,6 +3483,10 @@
       }
     },
     "staging": {
+      "hook": {
+        "enabled": true
+      },
+      "combatMusic": "metal",
       "faceoff": {
         "exchanges": [
           [
