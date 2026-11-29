@@ -863,11 +863,14 @@ export class ArenaScene extends Phaser.Scene {
   private createSlush(field: FieldRect, groundTile?: HTMLImageElement): void {
     this.slush = undefined;
     const cfg = manifest.art.slush;
-    if (!cfg || !groundTile || !this.textures.exists('art_slush')) return;
+    if (!cfg || !this.textures.exists('art_slush')) return;
     const dirtyTile = this.textures.get('art_slush').getSourceImage() as HTMLImageElement;
     // Patinoire de départ ; sans texture de glace, la neige claire en tient lieu.
-    const iceTile = this.textures.exists('art_slush_ice') ? (this.textures.get('art_slush_ice').getSourceImage() as HTMLImageElement) : groundTile;
-    const map = new SlushMap(field, iceTile, groundTile, dirtyTile, cfg);
+    // Neige claire propre au sol partagé : le sol du biome tiré pour l'épisode peut être du sable ou de l'herbe.
+    const lightTile = this.textures.exists('art_slush_light') ? (this.textures.get('art_slush_light').getSourceImage() as HTMLImageElement) : groundTile;
+    if (!lightTile) return;
+    const iceTile = this.textures.exists('art_slush_ice') ? (this.textures.get('art_slush_ice').getSourceImage() as HTMLImageElement) : lightTile;
+    const map = new SlushMap(field, iceTile, lightTile, dirtyTile, cfg);
     if (this.textures.exists('arena_slush')) this.textures.remove('arena_slush');
     const texture = this.textures.addCanvas('arena_slush', map.canvas)!;
     this.add.image(field.x * SCALE, field.y * SCALE, 'arena_slush').setOrigin(0).setScale(SCALE).setDepth(-999);

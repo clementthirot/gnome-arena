@@ -5,6 +5,9 @@ import { drawPlaceholder } from '../placeholders';
 import type { ArenaParams } from './ArenaScene';
 import { LOOPING_ANIMS } from '../animations';
 
+/** Version des images, fixée au build (vite.config.ts) ; « dev » hors Vite (tests). */
+const ASSET_VERSION = typeof __ASSET_VERSION__ === 'string' ? __ASSET_VERSION__ : 'dev';
+
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('boot');
@@ -14,6 +17,10 @@ export class BootScene extends Phaser.Scene {
   private failed = new Set<string>();
 
   preload(): void {
+    // Anti-cache : chaque fichier chargé porte la version du déploiement (les fichiers de public/ gardent leur nom).
+    this.load.on(Phaser.Loader.Events.ADD, (_key: string, _type: string, _loader: unknown, file: Phaser.Loader.File) => {
+      if (typeof file.url === 'string' && !file.url.startsWith('data:') && !file.url.includes('?')) file.url += `?v=${ASSET_VERSION}`;
+    });
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
       console.warn(`[manifest] image introuvable : ${file.url}`);
       this.failed.add(file.key.replace(/^unit_/, ''));
@@ -34,6 +41,7 @@ export class BootScene extends Phaser.Scene {
     for (const [biome, url] of Object.entries(manifest.art.grounds)) this.load.image(`art_ground_${biome}`, url);
     if (manifest.art.slush) this.load.image('art_slush', manifest.art.slush.url);
     if (manifest.art.slush?.ice) this.load.image('art_slush_ice', manifest.art.slush.ice);
+    if (manifest.art.slush?.light) this.load.image('art_slush_light', manifest.art.slush.light);
     if (manifest.art.stands) this.load.image('art_stands', manifest.art.stands);
     if (manifest.art.king) this.load.image('art_king', manifest.art.king);
     if (manifest.art.throne) this.load.image('art_throne', manifest.art.throne);

@@ -551,6 +551,8 @@ export const ManifestSchema = z.object({
           url: z.string(),
           /** Patinoire de départ (start « ice ») : le sol que les deux camps recouvrent de neige. */
           ice: z.string().optional(),
+          /** Neige claire (peinte par l'autre camp) ; sinon le sol du biome (art.grounds), qui peut être du sable. */
+          light: z.string().optional(),
           start: z.enum(['ice', 'split']).default('ice'),
           dirtyTeam: z.enum(['gnomes', 'goblins']).default('goblins'),
           tilt: z.tuple([z.number(), z.number()]).default([18, -14]),

@@ -76,6 +76,9 @@ function regieRelay(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [regieRelay()],
+  // Version des images de public/ (sprites, sols) : ajoutée à leur URL pour qu'un navigateur qui a gardé l'ancienne
+  // image en cache (GitHub Pages la garde 10 min, Safari parfois plus) recharge celle du nouveau déploiement.
+  define: { __ASSET_VERSION__: JSON.stringify(Date.now().toString(36)) },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
