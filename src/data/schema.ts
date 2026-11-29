@@ -367,7 +367,7 @@ export const ArenaEventSchema = z.object({
   /** Incident désactivé : il ne compte pas dans le tirage (les seeds existantes restent identiques). */
   enabled: z.boolean().default(true),
   /** Où l'incident tombe. */
-  target: z.enum(['random_point', 'densest', 'random_unit', 'hero', 'straggler']),
+  target: z.enum(['random_point', 'densest', 'random_unit', 'hero', 'straggler', 'leading']),
   /** Avertissement visible avant l'impact (s) : ombre au sol, zone qui clignote. */
   telegraph: z.number().min(0).default(0),
   telegraphRadius: z.number().min(0).default(10),
@@ -737,16 +737,20 @@ export const BattleConfigSchema = z.object({
           shrink: z.boolean().default(true),
           /** Bagarre générale : plus de fuite ni de tir à distance, tout le monde fonce dans la mêlée. */
           brawl: z.boolean().default(false),
+          /** Bagarre générale seulement quand il reste au plus ce nombre de combattants (0 : jamais) : finit les poursuites. */
+          brawlBelow: z.number().int().min(0).default(0),
           /** Dégâts hors zone (fraction des PV max par seconde) ; par défaut ending.zoneDamage. 0 : la zone rapproche seulement les combattants. */
           zoneDamage: z.number().min(0).optional(),
           interval: positive.default(1),
+          /** Accélération de la cadence : intervalle / (1 + accel × secondes depuis le début de l'événement). */
+          accel: z.number().min(0).default(0),
           /** Nombre maximal d'incidents (0 : sans limite). */
           drops: z.number().int().min(0).default(0),
           events: z.array(id).default([]),
         }),
       )
       .min(1)
-      .default([{ id: 'blizzard', weight: 1, shrink: true, brawl: false, interval: 1, drops: 0, events: [] }]),
+      .default([{ id: 'blizzard', weight: 1, shrink: true, brawl: false, brawlBelow: 0, interval: 1, accel: 0, drops: 0, events: [] }]),
     /** Pendant l'événement final, les coups des unités font `damageMult` fois plus mal (atteint en `damageRamp` s). */
     damageMult: z.number().min(1).default(1),
     damageRamp: z.number().min(0).default(0),

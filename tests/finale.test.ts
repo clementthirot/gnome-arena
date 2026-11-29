@@ -47,13 +47,22 @@ describe('événement final', () => {
   });
 
   it('pluie de cadeaux : des cadeaux tombent et explosent au sol après la mèche ; invasion : les supporters plongent sans zone', () => {
+    // Sans rétrécissement, des cadeaux de plus en plus fréquents.
     const gifts = new Battle(data, { seed: 5, finale: 'gifts' });
     let drops = 0;
+    let early = 0;
+    let late = 0;
     while (!gifts.result) {
       gifts.step();
-      drops += gifts.events.filter((e) => e.type === 'telegraph' && e.event.startsWith('finale_gift')).length;
+      expect(gifts.zoneScale).toBe(1);
+      const n = gifts.events.filter((e) => e.type === 'telegraph' && e.event.startsWith('finale_gift')).length;
+      drops += n;
+      const t = gifts.time - start;
+      if (t >= 0 && t < 2) early += n;
+      else if (t >= 4 && t < 6) late += n;
     }
     expect(drops).toBeGreaterThan(5);
+    expect(late).toBeGreaterThan(early);
 
     // Une mèche : le cadeau posé explose `delay` s plus tard, à l'endroit où il est tombé.
     const g = new Battle(data, { seed: 5, finale: 'gifts' });

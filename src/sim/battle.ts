@@ -87,6 +87,8 @@ export class Battle implements EffectHost {
   private nextFinaleDropAt = -1;
   private finaleDrops = 0;
   private rangedHit = false;
+  /** Bagarre générale en cours ce tick (invasion, ou derniers combattants d'une pluie de cadeaux). */
+  private brawling = false;
 
   constructor(
     readonly data: GameData,
@@ -282,6 +284,10 @@ export class Battle implements EffectHost {
     this.grid.rebuild(this.units, (u) => u.state !== 'dead');
     this.countAttackers();
     this.updateFury();
+    if (this.finaleActive) {
+      const f = this.finale;
+      this.brawling = f.brawl || (f.brawlBelow > 0 && this.alive().length <= f.brawlBelow);
+    }
     for (const u of this.units) {
       if (u.state === 'dead' || u.z > 0) continue; // en l'air : on ne décide rien
       if (u.stunTimer > 0) {
@@ -462,7 +468,7 @@ export class Battle implements EffectHost {
     const rules = this.data.battle.rules;
     const p = u.personality;
     // Bagarre générale (invasion du public) : plus personne ne fuit ni ne tire de loin, tout le monde fonce.
-    if (this.finale.brawl && this.finaleActive) {
+    if (this.brawling) {
       if (u.state === 'flee') u.state = 'choose';
       u.rushTimer = Math.max(u.rushTimer, 0.5);
       return false;
@@ -1323,6 +1329,14 @@ export class Battle implements EffectHost {
         const u = pick();
         return [u.x, u.y];
       }
+      case 'leading': {
+        // Cadeaux du public : visent plutôt le camp qui mène (2 fois sur 3), pour que la pluie ne fige pas le score.
+        const sg = this.strength('gnomes');
+        const sb = this.strength('goblins');
+        const lead = alive.filter((u) => u.team === (sg >= sb ? 'gnomes' : 'goblins'));
+        const u = lead.length && this.rng.chance(0.67) ? lead[this.rng.int(0, lead.length - 1)] : pick();
+        return [u.x, u.y];
+      }
       case 'straggler': {
         // Pluie de cadeaux : de préférence sur ceux qui traînent hors de la zone, sinon n'importe qui.
         const out = alive.filter((u) => u.x < z.x || u.x > z.x + z.width || u.y < z.y || u.y > z.y + z.height);
@@ -1382,7 +1396,9 @@ export class Battle implements EffectHost {
     if (this.nextFinaleDropAt < 0) this.nextFinaleDropAt = this.data.battle.ending.shrinkStart;
     while (this.time >= this.nextFinaleDropAt && (f.drops === 0 || this.finaleDrops < f.drops)) {
       this.finaleDrops++;
-      this.nextFinaleDropAt += f.interval * this.rng.range(0.7, 1.3);
+      // Cadence qui s'accélère : l'intervalle est divisé par (1 + accel × secondes écoulées depuis le début).
+      const elapsed = this.time - this.data.battle.ending.shrinkStart;
+      this.nextFinaleDropAt += (f.interval / (1 + f.accel * elapsed)) * this.rng.range(0.7, 1.3);
       const id = f.events[this.rng.int(0, f.events.length - 1)];
       const def = this.data.events.find((e) => e.id === id)!;
       const target = this.incidentPoint(def);

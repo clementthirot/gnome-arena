@@ -295,7 +295,7 @@
     "label": "Cadeau piégé !",
     "weight": 1,
     "enabled": false,
-    "target": "straggler",
+    "target": "leading",
     "telegraph": 0,
     "telegraphRadius": 18,
     "visual": "gift",
@@ -324,7 +324,7 @@
               {
                 "type": "launch",
                 "force": 200,
-                "lift": 150,
+                "lift": 150.0,
                 "radius": 22,
                 "edge": 0.3,
                 "friendlyFire": true
@@ -340,9 +340,9 @@
     "label": "Cadeau piégé !",
     "weight": 1,
     "enabled": false,
-    "target": "straggler",
+    "target": "leading",
     "telegraph": 0,
-    "telegraphRadius": 18,
+    "telegraphRadius": 12,
     "visual": "gift_green",
     "effects": [
       {
@@ -360,17 +360,17 @@
             "effects": [
               {
                 "type": "damage",
-                "amount": 16,
-                "radius": 18,
+                "amount": 10,
+                "radius": 12,
                 "edge": 0.4,
                 "friendlyFire": true,
                 "visual": "gift_blast"
               },
               {
                 "type": "launch",
-                "force": 200,
-                "lift": 150,
-                "radius": 22,
+                "force": 140,
+                "lift": 105.0,
+                "radius": 16,
                 "edge": 0.3,
                 "friendlyFire": true
               }
@@ -385,9 +385,9 @@
     "label": "Cadeau piégé !",
     "weight": 1,
     "enabled": false,
-    "target": "straggler",
+    "target": "leading",
     "telegraph": 0,
-    "telegraphRadius": 18,
+    "telegraphRadius": 28,
     "visual": "gift_purple",
     "effects": [
       {
@@ -405,17 +405,17 @@
             "effects": [
               {
                 "type": "damage",
-                "amount": 16,
-                "radius": 18,
+                "amount": 26,
+                "radius": 28,
                 "edge": 0.4,
                 "friendlyFire": true,
                 "visual": "gift_blast"
               },
               {
                 "type": "launch",
-                "force": 200,
-                "lift": 150,
-                "radius": 22,
+                "force": 280,
+                "lift": 210.0,
+                "radius": 32,
                 "edge": 0.3,
                 "friendlyFire": true
               }

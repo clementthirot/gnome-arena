@@ -3570,13 +3570,13 @@
       "kind": "ball",
       "color": "#3a9a4a",
       "accent": "#d83b3b",
-      "size": 7
+      "size": 5
     },
     "gift_purple": {
       "kind": "ball",
       "color": "#7a4ac8",
       "accent": "#ffd23a",
-      "size": 7
+      "size": 10
     },
     "gift_blast": {
       "kind": "ring",

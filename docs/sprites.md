@@ -441,3 +441,6 @@ rideau de boucle, le héros qui recevra le prochain cadeau en couleurs (sinon le
 | ui/curtain_garland.png (512 × 24) | `art.menu.curtainGarland` (×3, répétée) | `create-image-pixen` 256 × 32, seed 6921 (essai 6911 sucre d'orge écarté) ; recadrée à 24 px de haut et doublée en miroir pour se raccorder | long horizontal Christmas garland border band, dark green pine garland with small red baubles and gold ribbon between two thin gold rails, flat front view, repeating pattern |
 
 Sans ces fichiers (thème de base), bande unie à double liseré, sans cadre ni portrait. 6 générations.
+Pluie de cadeaux (retour de Clément du 29/11, 22 h) : plus de zone qui se resserre ; cadence qui s'accélère
+(`accel`), trois tailles (vert petit 11 px, rouge moyen 16 px, violet gros 24 px, rayons d'explosion 12/18/28) ;
+les cadeaux visent plutôt le camp qui mène et, à 6 combattants ou moins, plus personne ne fuit (`brawlBelow`).

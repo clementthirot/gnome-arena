@@ -3372,7 +3372,7 @@
         "size": 7,
         "sprite": {
           "url": "sprites/themes/noel/fx/gift_bomb_green.png",
-          "size": 16,
+          "size": 11,
           "anchor": "fly",
           "spin": 0.4,
           "land": true
@@ -3385,7 +3385,7 @@
         "size": 7,
         "sprite": {
           "url": "sprites/themes/noel/fx/gift_bomb_purple.png",
-          "size": 16,
+          "size": 24,
           "anchor": "fly",
           "spin": 0.4,
           "land": true
