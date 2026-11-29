@@ -857,8 +857,8 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /**
-   * Sol de l'arène (manifeste art.slush) : patinoire que les lutins peignent en neige claire et les vilains en neige
-   * foncée, posée sur le décor. Purement visuel : la carte suit les pas des unités (voir slush.ts), la simulation l'ignore.
+   * Sol de l'arène (manifeste art.slush) : neige neutre que les lutins teintent en plus clair et les vilains en plus
+   * foncé, posée sur le décor. Purement visuel : la carte suit les pas des unités (voir slush.ts), la simulation l'ignore.
    */
   private createSlush(field: FieldRect, groundTile?: HTMLImageElement): void {
     this.slush = undefined;
@@ -869,8 +869,10 @@ export class ArenaScene extends Phaser.Scene {
     // Neige claire propre au sol partagé : le sol du biome tiré pour l'épisode peut être du sable ou de l'herbe.
     const lightTile = this.textures.exists('art_slush_light') ? (this.textures.get('art_slush_light').getSourceImage() as HTMLImageElement) : groundTile;
     if (!lightTile) return;
-    const iceTile = this.textures.exists('art_slush_ice') ? (this.textures.get('art_slush_ice').getSourceImage() as HTMLImageElement) : lightTile;
-    const map = new SlushMap(field, iceTile, lightTile, dirtyTile, cfg);
+    // Neige neutre de départ : art.slush.base, sinon le sol du thème (art.grounds.noel), jamais celui d'un autre biome.
+    const baseKey = this.textures.exists('art_slush_base') ? 'art_slush_base' : 'art_ground_noel';
+    const baseTile = this.textures.exists(baseKey) ? (this.textures.get(baseKey).getSourceImage() as HTMLImageElement) : lightTile;
+    const map = new SlushMap(field, baseTile, lightTile, dirtyTile, cfg);
     if (this.textures.exists('arena_slush')) this.textures.remove('arena_slush');
     const texture = this.textures.addCanvas('arena_slush', map.canvas)!;
     this.add.image(field.x * SCALE, field.y * SCALE, 'arena_slush').setOrigin(0).setScale(SCALE).setDepth(-999);

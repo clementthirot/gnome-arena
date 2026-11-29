@@ -355,7 +355,9 @@ ligne médiane et rond central seulement. Puis (20h40) : patinoire de départ `a
 c5c4e4e0-2046-471d-aaa1-d04643aa226d, lower « smooth frozen ice rink surface, pale cyan blue, faint white scratches »,
 tuile pleine adoucie à 30 % et éclaircie) ; les lutins la peignent en neige claire (`ground_snow.png`), les vilains en
 neige foncée (`ground_slush.png` = la même ×0,91), contraste des neiges ramené à 20 %. `art.slush.start: "split"`
-revient au terrain déjà partagé. Ancienne version : Assemblé en Wang comme la neige propre (tuile pleine « lower » tournée / retournée au hasard, 4 flaques de gadoue
+revient au terrain déjà partagé. Puis (21h15, à la demande de Clément : pas de glace) : `ground_ice.png` retiré ; départ en neige neutre
+(`ground_snow.png` ×0,975), teintée un peu plus claire par les lutins (`ground_snow_light.png`, `art.slush.light`) et un
+peu plus foncée par les vilains (`ground_slush.png`). Ancienne version : Assemblé en Wang comme la neige propre (tuile pleine « lower » tournée / retournée au hasard, 4 flaques de gadoue
 sombre), puis désaturé (×0,72) et éclairci pour se lire comme de la neige sale plutôt que du sable. 1 tileset.
 Rendu : `src/render/slush.ts` (purement visuel) — frontière de départ irrégulière et asymétrique
 (`art.slush.tilt`, `wobble`), rond central, les vilains salissent sous leurs pas, les lutins nettoient (`rate`, `radius`).

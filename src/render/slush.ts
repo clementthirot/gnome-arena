@@ -1,9 +1,9 @@
 // Sol de l'arène peint par les deux camps.
 //
 // Purement visuel : la simulation ne lit jamais cette carte, les résultats des combats ne changent pas.
-// Au départ (start « ice »), toute l'arène est une patinoire. Chaque unité qui marche peint la glace dans un cercle
-// autour d'elle (sa hitbox, au bord cabossé) : les lutins en neige claire, les vilains en neige foncée ; un camp repeint
-// par-dessus les traces de l'autre. Deux grilles par pixel monde : `cover` (0 = glace, 1 = neige) et `shade`
+// Au départ (start « neutral »), toute l'arène est une neige neutre. Chaque unité qui marche la teinte dans un cercle
+// autour d'elle (sa hitbox, au bord cabossé) : un peu plus claire sous les lutins, un peu plus foncée sous les vilains ;
+// un camp reteinte par-dessus les traces de l'autre. Deux grilles par pixel monde : `cover` (0 = neutre, 1 = teintée) et `shade`
 // (0 = neige claire, 1 = neige foncée). Chaque pixel compare `cover` à un seuil bruité : bords ondulés, sans moucheture.
 // start « split » : la neige foncée couvre la moitié des vilains et la claire celle des lutins dès le début.
 import type { FieldRect, Unit } from '../sim/types';
@@ -15,8 +15,8 @@ const STRIPE = 0.96;
 export interface SlushConfig {
   /** Camp qui peint en neige foncée. */
   dirtyTeam: string;
-  /** État de départ : patinoire nue, ou terrain déjà partagé en deux neiges. */
-  start: 'ice' | 'split';
+  /** État de départ : neige neutre, ou terrain déjà partagé en deux neiges. */
+  start: 'neutral' | 'split';
   /** Décalage de la frontière (px monde, + = vers le bas) au bord gauche et au bord droit : l'asymétrie (start split). */
   tilt: [number, number];
   /** Amplitude des vagues de la frontière (px monde, start split). */
@@ -71,7 +71,7 @@ export class SlushMap {
   private readonly shade: Float32Array;
   /** Seuil par pixel du terrain. */
   private readonly threshold: Float32Array;
-  private readonly ice: Uint8ClampedArray;
+  private readonly base: Uint8ClampedArray;
   private readonly light: Uint8ClampedArray;
   private readonly dark: Uint8ClampedArray;
   private readonly out: ImageData;
@@ -83,7 +83,7 @@ export class SlushMap {
 
   constructor(
     private readonly field: FieldRect,
-    iceImage: CanvasImageSource,
+    baseImage: CanvasImageSource,
     lightImage: CanvasImageSource,
     darkImage: CanvasImageSource,
     private readonly cfg: SlushConfig,
@@ -94,7 +94,7 @@ export class SlushMap {
     this.canvas.width = w;
     this.canvas.height = h;
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
-    this.ice = this.paint(iceImage);
+    this.base = this.paint(baseImage);
     this.light = this.paint(lightImage);
     this.dark = this.paint(darkImage);
     this.out = this.ctx.createImageData(w, h);
@@ -208,8 +208,8 @@ export class SlushMap {
         const p = y * w + x;
         const k = row + Math.floor(x / CELL);
         const t = this.threshold[p];
-        // La teinte suit le même seuil (décalé) : la frontière claire / foncée ondule comme le bord de la glace.
-        const src = this.cover[k] <= t ? this.ice : this.shade[k] > 1 - t ? this.dark : this.light;
+        // La teinte suit le même seuil (décalé) : la frontière claire / foncée ondule comme le bord des traces.
+        const src = this.cover[k] <= t ? this.base : this.shade[k] > 1 - t ? this.dark : this.light;
         const o = p * 4;
         out[o] = src[o];
         out[o + 1] = src[o + 1];

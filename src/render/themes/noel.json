@@ -3439,8 +3439,7 @@
       },
       "slush": {
         "url": "sprites/themes/noel/arena/ground_slush.png",
-        "ice": "sprites/themes/noel/arena/ground_ice.png",
-        "light": "sprites/themes/noel/arena/ground_snow.png"
+        "light": "sprites/themes/noel/arena/ground_snow_light.png"
       },
       "stands": "sprites/themes/noel/arena/stands_gingerbread.png",
       "dj": {
