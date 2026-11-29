@@ -359,7 +359,12 @@ revient au terrain déjà partagé. Puis (21h15, à la demande de Clément : pas
 (`ground_snow.png` ×0,975), teintée un peu plus claire par les lutins (`ground_snow_light.png`, `art.slush.light`) et un
 peu plus foncée par les vilains (`ground_slush.png`). Ancienne version : Assemblé en Wang comme la neige propre (tuile pleine « lower » tournée / retournée au hasard, 4 flaques de gadoue
 sombre), puis désaturé (×0,72) et éclairci pour se lire comme de la neige sale plutôt que du sable. 1 tileset.
-Rendu : `src/render/slush.ts` (purement visuel) — frontière de départ irrégulière et asymétrique
+**Remplacé le 29/11 (brief « Lot hook, DA et lisibilité », chantier 4)** : plus de neige salie / nettoyée par camp.
+Neige piétinée `src/render/trample.ts` (`art.trample`) : la neige propre du thème (`ground_snow.png`) est tassée par toutes
+les unités qui passent, gris bleuté (`packed`), plus creusée à chaque palier (`deepen`, ombre sur le bord haut), bourrelet
+clair au bord des traces (`rim`). `ground_slush.png` et `ground_snow_light.png` ne sont plus chargés (voir docs/audit-assets.md).
+
+Ancien rendu : `src/render/slush.ts` (supprimé) (purement visuel) — frontière de départ irrégulière et asymétrique
 (`art.slush.tilt`, `wobble`), rond central, les vilains salissent sous leurs pas, les lutins nettoient (`rate`, `radius`).
 
 ## Lancers et projectiles de Noël (PixelLab, 29/11/2026)

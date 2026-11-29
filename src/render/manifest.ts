@@ -574,24 +574,20 @@ export const ManifestSchema = z.object({
       /** Tuile de sol répétée sur le terrain, par id de biome. */
       grounds: z.record(z.string(), z.string()).default({}),
       /**
-       * Sol partagé neige propre / neige sale (purement visuel, la simulation n'en sait rien) : texture de la neige
-       * sale, posée côté `dirtyTeam` au départ derrière une frontière irrégulière (`tilt` = décalage gauche/droite en px
-       * monde, + vers le bas ; `wobble` = vagues), puis salie par les pas de ce camp et nettoyée par ceux de l'autre
-       * (`rate` par px parcouru, cercle de `radius` × la hitbox de l'unité ; terrain de foot : `stripes` bandes de tonte, ligne médiane et rond central). Voir src/render/slush.ts.
+       * Neige piétinée (purement visuel, la simulation n'en sait rien) : neige propre au départ (`base`, sinon le sol du
+       * thème art.grounds.noel), tassée par toutes les unités qui passent, quel que soit leur camp (`rate` par px parcouru,
+       * cercle de `radius` × la hitbox). Neige tassée gris bleuté (`packed`, multiplicateur RVB), plus sombre à chaque palier
+       * creusé (`deepen`), bourrelet clair au bord (`rim`). Terrain de foot : `stripes` bandes de tonte, ligne médiane et
+       * rond central. Voir src/render/trample.ts.
        */
-      slush: z
+      trample: z
         .object({
-          url: z.string(),
-          /** Sol de départ (start « neutral ») : neige neutre que les deux camps teintent ; sinon le sol du thème (art.grounds.noel). */
           base: z.string().optional(),
-          /** Neige claire (peinte par l'autre camp) ; sinon le sol du biome (art.grounds), qui peut être du sable. */
-          light: z.string().optional(),
-          start: z.enum(['neutral', 'split']).default('neutral'),
-          dirtyTeam: z.enum(['gnomes', 'goblins']).default('goblins'),
-          tilt: z.tuple([z.number(), z.number()]).default([18, -14]),
-          wobble: z.number().min(0).default(9),
-          rate: z.number().min(0).default(0.18),
-          radius: z.number().min(0.5).default(1.6),
+          rate: z.number().min(0).default(0.07),
+          radius: z.number().min(0.5).default(1.5),
+          packed: z.tuple([z.number(), z.number(), z.number()]).default([0.88, 0.92, 0.99]),
+          deepen: z.number().min(0).max(0.3).default(0.06),
+          rim: z.number().min(0).max(1).default(0.55),
           /** Rond central (px monde de rayon), tracé par-dessus ; 0 = aucun. */
           circle: z.number().min(0).default(22),
           /** Bandes de tonte alternées sur la longueur du terrain (0 = aucune). */

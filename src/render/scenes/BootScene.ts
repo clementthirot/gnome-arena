@@ -39,9 +39,7 @@ export class BootScene extends Phaser.Scene {
     // Illustrations PixelLab facultatives (titre, sols, effets) : repli sur le dessin par code.
     if (manifest.art.title) this.load.image('art_title', manifest.art.title);
     for (const [biome, url] of Object.entries(manifest.art.grounds)) this.load.image(`art_ground_${biome}`, url);
-    if (manifest.art.slush) this.load.image('art_slush', manifest.art.slush.url);
-    if (manifest.art.slush?.base) this.load.image('art_slush_base', manifest.art.slush.base);
-    if (manifest.art.slush?.light) this.load.image('art_slush_light', manifest.art.slush.light);
+    if (manifest.art.trample?.base) this.load.image('art_trample_base', manifest.art.trample.base);
     if (manifest.art.stands) this.load.image('art_stands', manifest.art.stands);
     if (manifest.art.king) this.load.image('art_king', manifest.art.king);
     if (manifest.art.throne) this.load.image('art_throne', manifest.art.throne);

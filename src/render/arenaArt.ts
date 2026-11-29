@@ -25,8 +25,6 @@ export interface ArenaStyle {
   steps?: { icing: string; candies: string[]; riser: string };
   /** Muret rayé en diagonale (sucre d'orge) au lieu de la pierre. */
   wallStripes?: [string, string];
-  /** Gradins et muret salis (suie, gadoue) au-dessus de cette ordonnée de coupure : côté vilains du sol partagé. */
-  dirtyStands?: { splitY: number };
 }
 
 /**
@@ -98,7 +96,6 @@ export function drawArenaBackground(
     }
   }
 
-  if (style.dirtyStands) soilStands(ctx, width, field, style.dirtyStands.splitY, rnd);
 
   // Sol du terrain : tuile répétée si fournie, sinon mouchetures et quelques cailloux.
   ctx.fillStyle = p.ground;
@@ -184,36 +181,3 @@ function drawSteps(ctx: CanvasRenderingContext2D, width: number, field: FieldRec
   ctx.fillRect(field.x - wall - 2, bottom + 1, field.width + wall * 2 + 4, 1);
 }
 
-/**
- * Moitié haute des gradins et du muret salie : teinte suie (multiply), traînées de gadoue et grains de charbon.
- * Le terrain est exclu (il a son propre sol partagé). Déterministe : même décor à chaque combat.
- */
-function soilStands(ctx: CanvasRenderingContext2D, width: number, field: FieldRect, splitY: number, rnd: () => number): void {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, width, splitY);
-  ctx.rect(field.x, field.y, field.width, field.height);
-  ctx.clip('evenodd');
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = '#6c5e56';
-  ctx.fillRect(0, 0, width, splitY);
-  ctx.globalCompositeOperation = 'source-over';
-  // Congères de gadoue grise posées sur les marches (ovales irréguliers, liseré sombre dessous).
-  for (let i = 0; i < width * splitY * 0.0016; i++) {
-    const x = Math.floor(rnd() * width);
-    const y = Math.floor(rnd() * splitY);
-    const w = 4 + Math.floor(rnd() * 7);
-    ctx.fillStyle = '#3a332f';
-    ctx.fillRect(x + 1, y + 2, w - 1, 1);
-    ctx.fillStyle = rnd() < 0.5 ? '#8c847c' : '#7a7068';
-    ctx.fillRect(x + 1, y, w - 2, 2);
-    ctx.fillRect(x, y + 1, w, 1);
-    ctx.fillStyle = '#a49b92';
-    ctx.fillRect(x + 2, y, Math.max(1, w - 5), 1);
-  }
-  for (let i = 0; i < width * splitY * 0.012; i++) {
-    ctx.fillStyle = rnd() < 0.7 ? '#1d1a1c' : '#3a332f';
-    ctx.fillRect(Math.floor(rnd() * width), Math.floor(rnd() * splitY), 1, 1);
-  }
-  ctx.restore();
-}

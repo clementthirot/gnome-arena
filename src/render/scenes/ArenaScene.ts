@@ -8,7 +8,7 @@ import { hashSeed } from '../../sim/rng';
 import type { BattleEvent, FieldRect, Unit } from '../../sim/types';
 import { animKey, Bricks, directionOf, type BrickContext, type Gait, type Particle, type UnitView } from '../animations';
 import { drawArenaBackground, standRowY } from '../arenaArt';
-import { drawPitchLines, SlushMap } from '../slush';
+import { drawPitchLines, TrampleMap } from '../trample';
 import { Director } from '../director';
 import { FxLayer } from '../fx';
 import { GasLayer } from '../gas';
@@ -173,8 +173,8 @@ export class ArenaScene extends Phaser.Scene {
   private prev: { x: number; y: number; z: number }[] = [];
   /** Ombres des unités en l'air. */
   private airGfx!: Phaser.GameObjects.Graphics;
-  /** Sol neige propre / sale (art.slush), absent sinon. */
-  private slush?: { map: SlushMap; texture: Phaser.Textures.CanvasTexture };
+  /** Neige piétinée (art.trample), absente sinon. */
+  private trample?: { map: TrampleMap; texture: Phaser.Textures.CanvasTexture };
   private gas!: GasLayer | BlizzardLayer;
   private juice!: Juice;
   private show!: Show;
@@ -337,11 +337,9 @@ export class ArenaScene extends Phaser.Scene {
     if (!this.textures.exists(bgKey)) this.textures.addCanvas(bgKey, drawArenaBackground(width, height, field, this.battle.biome, groundTile, standsTile, {
           steps: manifest.art.steps,
           wallStripes: manifest.art.wallStripes,
-          // Gradins mi-sales (côté vilains, en haut) quand le sol est partagé.
-          dirtyStands: manifest.art.slush ? { splitY: Math.round(field.y + field.height / 2) } : undefined,
         }));
     this.add.image(0, 0, bgKey).setOrigin(0).setScale(SCALE).setDepth(-1000);
-    this.createSlush(field, groundTile);
+    this.createTrample(field, groundTile);
     this.createCrowd();
 
     // Limite de la zone : au-dessus du ciel bouché du blizzard (-405), sous les corps (-400) et les unités.
@@ -931,7 +929,7 @@ export class ArenaScene extends Phaser.Scene {
       if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0;
     }
     const alpha = Math.min(1, this.accumulator / dtMs);
-    if (this.slush?.map.compose()) this.slush.texture.refresh();
+    if (this.trample?.map.compose()) this.trample.texture.refresh();
     this.drawUnits(alpha, this.running && !this.paused ? (Math.min(delta, 100) / 1000) * this.timeScale : 0);
     this.drawZone();
     this.dimStorm();
@@ -951,28 +949,24 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /**
-   * Sol de l'arène (manifeste art.slush) : neige neutre que les lutins teintent en plus clair et les vilains en plus
-   * foncé, posée sur le décor. Purement visuel : la carte suit les pas des unités (voir slush.ts), la simulation l'ignore.
+   * Neige piétinée (manifeste art.trample) : propre au départ, tassée par toutes les unités qui passent, posée sur le
+   * décor. Purement visuel : la carte suit les pas des unités (voir trample.ts), la simulation l'ignore.
    */
-  private createSlush(field: FieldRect, groundTile?: HTMLImageElement): void {
-    this.slush = undefined;
-    const cfg = manifest.art.slush;
-    if (!cfg || !this.textures.exists('art_slush')) return;
-    const dirtyTile = this.textures.get('art_slush').getSourceImage() as HTMLImageElement;
-    // Patinoire de départ ; sans texture de glace, la neige claire en tient lieu.
-    // Neige claire propre au sol partagé : le sol du biome tiré pour l'épisode peut être du sable ou de l'herbe.
-    const lightTile = this.textures.exists('art_slush_light') ? (this.textures.get('art_slush_light').getSourceImage() as HTMLImageElement) : groundTile;
-    if (!lightTile) return;
-    // Neige neutre de départ : art.slush.base, sinon le sol du thème (art.grounds.noel), jamais celui d'un autre biome.
-    const baseKey = this.textures.exists('art_slush_base') ? 'art_slush_base' : 'art_ground_noel';
-    const baseTile = this.textures.exists(baseKey) ? (this.textures.get(baseKey).getSourceImage() as HTMLImageElement) : lightTile;
-    const map = new SlushMap(field, baseTile, lightTile, dirtyTile, cfg);
-    if (this.textures.exists('arena_slush')) this.textures.remove('arena_slush');
-    const texture = this.textures.addCanvas('arena_slush', map.canvas)!;
-    this.add.image(field.x * SCALE, field.y * SCALE, 'arena_slush').setOrigin(0).setScale(SCALE).setDepth(-999);
+  private createTrample(field: FieldRect, groundTile?: HTMLImageElement): void {
+    this.trample = undefined;
+    const cfg = manifest.art.trample;
+    if (!cfg) return;
+    // Neige propre de départ : art.trample.base, sinon le sol du thème (art.grounds.noel), jamais celui d'un autre biome.
+    const baseKey = this.textures.exists('art_trample_base') ? 'art_trample_base' : 'art_ground_noel';
+    const baseTile = this.textures.exists(baseKey) ? (this.textures.get(baseKey).getSourceImage() as HTMLImageElement) : groundTile;
+    if (!baseTile) return;
+    const map = new TrampleMap(field, baseTile, cfg);
+    if (this.textures.exists('arena_trample')) this.textures.remove('arena_trample');
+    const texture = this.textures.addCanvas('arena_trample', map.canvas)!;
+    this.add.image(field.x * SCALE, field.y * SCALE, 'arena_trample').setOrigin(0).setScale(SCALE).setDepth(-999);
     const g = this.add.graphics().setDepth(-998);
     drawPitchLines(g, field, SCALE, cfg.circle);
-    this.slush = { map, texture };
+    this.trample = { map, texture };
   }
 
   /** Un pas de simulation et tout ce qui en découle (événements, effets tirés au tick, rappels). */
@@ -987,7 +981,7 @@ export class ArenaScene extends Phaser.Scene {
     else this.battle.step();
     seedTick(this.battle.tick);
     seedNoise(this.battle.tick);
-    this.slush?.map.step(this.battle.units, this.prev);
+    this.trample?.map.step(this.battle.units, this.prev);
     this.handleEvents(this.battle.events);
     this.tickVisuals(this.battle.dt);
     this.runSimTimers();
