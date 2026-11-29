@@ -3386,6 +3386,9 @@
       "grounds": {
         "noel": "sprites/themes/noel/arena/ground_snow.png"
       },
+      "slush": {
+        "url": "sprites/themes/noel/arena/ground_slush.png"
+      },
       "stands": "sprites/themes/noel/arena/stands_gingerbread.png",
       "steps": {
         "icing": "#fbf4ea",

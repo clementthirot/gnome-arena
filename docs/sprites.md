@@ -335,6 +335,17 @@ par rangée de supporters (`standRowY` dans `arenaArt.ts`) — dessus en biscuit
 bonbons rouges / verts / dorés ; `art.wallStripes` raye le muret en sucre d'orge. Retirer `steps` revient à la
 texture teintée (`arena/stands.png`). 3 générations d'image + 2 tilesets.
 
+## Neige propre / neige sale (PixelLab, 29/11/2026)
+
+| Fichier (sous `sprites/themes/noel/`) | Clé | Génération | Prompt |
+| --- | --- | --- | --- |
+| arena/ground_slush.png (256 × 352) | `art.slush.url` | `create-tileset` 32 px, seed 6531, transition 0.25 (tileset 97037dec-aea8-4615-b7c5-8a86d9229a15) | lower « dirty grey brown slushy snow, coal dust and soot specks, muddy slush », upper « trampled dark muddy slush with black coal footprints, grey brown » |
+
+Assemblé en Wang comme la neige propre (tuile pleine « lower » tournée / retournée au hasard, 4 flaques de gadoue
+sombre), puis désaturé (×0,72) et éclairci pour se lire comme de la neige sale plutôt que du sable. 1 tileset.
+Rendu : `src/render/slush.ts` (purement visuel) — frontière de départ irrégulière et asymétrique
+(`art.slush.tilt`, `wobble`), rond central, les vilains salissent sous leurs pas, les lutins nettoient (`rate`, `radius`).
+
 ## Lancers et projectiles de Noël (PixelLab, 29/11/2026)
 
 Thème Noël seulement : les tireurs lancent au lieu de rester figés, et les flèches deviennent des objets.

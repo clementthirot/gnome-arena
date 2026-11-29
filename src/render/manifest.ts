@@ -476,6 +476,24 @@ export const ManifestSchema = z.object({
       title: z.string().optional(),
       /** Tuile de sol répétée sur le terrain, par id de biome. */
       grounds: z.record(z.string(), z.string()).default({}),
+      /**
+       * Sol partagé neige propre / neige sale (purement visuel, la simulation n'en sait rien) : texture de la neige
+       * sale, posée côté `dirtyTeam` au départ derrière une frontière irrégulière (`tilt` = décalage gauche/droite en px
+       * monde, + vers le bas ; `wobble` = vagues), puis salie par les pas de ce camp et nettoyée par ceux de l'autre
+       * (`rate` par px parcouru, empreinte de `radius` px). Voir src/render/slush.ts.
+       */
+      slush: z
+        .object({
+          url: z.string(),
+          dirtyTeam: z.enum(['gnomes', 'goblins']).default('goblins'),
+          tilt: z.tuple([z.number(), z.number()]).default([18, -14]),
+          wobble: z.number().min(0).default(9),
+          rate: z.number().min(0).default(0.05),
+          radius: z.number().min(1).default(5),
+          /** Rond central (px monde de rayon), tracé par-dessus ; 0 = aucun. */
+          circle: z.number().min(0).default(22),
+        })
+        .optional(),
       /** Texture des gradins, répétée et teintée aux couleurs du biome (sinon rangées dessinées). */
       stands: z.string().optional(),
       /**

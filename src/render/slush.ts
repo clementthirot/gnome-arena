@@ -1,0 +1,207 @@
+// Sol partagé entre neige propre (côté lutins, en bas) et neige sale (côté vilains, en haut).
+//
+// Purement visuel : la simulation ne lit jamais cette carte, les résultats des combats ne changent pas.
+// Une grille de « saleté » (0 = propre, 1 = sale) couvre le terrain par cases de CELL px monde. Au départ, la frontière
+// est une ligne irrégulière et un peu asymétrique qui passe par le rond central ; ensuite, à chaque pas de simulation,
+// les vilains qui marchent salissent la neige sous leurs pieds et les lutins la nettoient. Chaque pixel compare la
+// saleté de sa case à un seuil bruité : la frontière reste déchiquetée et une case à moitié sale se mouchette.
+import type { FieldRect, Unit } from '../sim/types';
+
+const CELL = 2;
+
+export interface SlushConfig {
+  /** Côté qui salit (en haut au départ). */
+  dirtyTeam: string;
+  /** Décalage de la frontière (px monde, + = vers le bas) au bord gauche et au bord droit : l'asymétrie. */
+  tilt: [number, number];
+  /** Amplitude des vagues de la frontière (px monde). */
+  wobble: number;
+  /** Saleté déposée (ou retirée) par px parcouru, au centre de l'empreinte. */
+  rate: number;
+  /** Rayon de l'empreinte (px monde) ; ×1,5 pour un héros. */
+  radius: number;
+}
+
+function hash(x: number, y: number, seed: number): number {
+  let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Bruit de valeur lissé (grain `scale` px), entre 0 et 1. */
+function valueNoise(x: number, y: number, scale: number, seed: number): number {
+  const gx = x / scale;
+  const gy = y / scale;
+  const x0 = Math.floor(gx);
+  const y0 = Math.floor(gy);
+  const fx = gx - x0;
+  const fy = gy - y0;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = hash(x0, y0, seed);
+  const b = hash(x0 + 1, y0, seed);
+  const c = hash(x0, y0 + 1, seed);
+  const d = hash(x0 + 1, y0 + 1, seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+/** Ordonnée (px monde, relative au terrain) de la frontière de départ à l'abscisse x. */
+export function splitLine(x: number, field: FieldRect, cfg: SlushConfig): number {
+  const t = x / field.width;
+  const base = field.height / 2 + cfg.tilt[0] + (cfg.tilt[1] - cfg.tilt[0]) * t;
+  // Vagues lentes + petites festons : déterministes, identiques d'un combat à l'autre.
+  const waves = Math.sin(t * 7.1 + 0.6) * 0.55 + Math.sin(t * 15.3 + 2.1) * 0.3 + Math.sin(t * 31 + 4.4) * 0.15;
+  const scallop = (valueNoise(x, 0, 5, 91) - 0.5) * 0.6;
+  return base + (waves + scallop) * cfg.wobble;
+}
+
+export class SlushMap {
+  readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly cols: number;
+  private readonly rows: number;
+  private readonly dirt: Float32Array;
+  /** Seuil par pixel du terrain. */
+  private readonly threshold: Float32Array;
+  private readonly clean: Uint8ClampedArray;
+  private readonly dirty: Uint8ClampedArray;
+  private readonly out: ImageData;
+  /** Rectangle de cases à recomposer (vide si minX > maxX). */
+  private minX = 0;
+  private minY = 0;
+  private maxX: number;
+  private maxY: number;
+
+  constructor(
+    private readonly field: FieldRect,
+    cleanImage: CanvasImageSource,
+    dirtyImage: CanvasImageSource,
+    private readonly cfg: SlushConfig,
+  ) {
+    const w = field.width;
+    const h = field.height;
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
+    this.clean = this.paint(cleanImage);
+    this.dirty = this.paint(dirtyImage);
+    this.out = this.ctx.createImageData(w, h);
+    this.cols = Math.ceil(w / CELL);
+    this.rows = Math.ceil(h / CELL);
+    this.maxX = this.cols - 1;
+    this.maxY = this.rows - 1;
+    this.dirt = new Float32Array(this.cols * this.rows);
+    for (let cx = 0; cx < this.cols; cx++) {
+      const line = splitLine(cx * CELL + CELL / 2, field, cfg);
+      for (let cy = 0; cy < this.rows; cy++) {
+        // Bande de 6 px en dégradé de part et d'autre de la ligne : le seuil bruité la déchiquette.
+        const d = (line - (cy * CELL + CELL / 2)) / 6;
+        this.dirt[cy * this.cols + cx] = Math.max(0, Math.min(1, 0.5 + d));
+      }
+    }
+    this.threshold = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const n = valueNoise(x, y, 4, 17) * 0.85 + hash(x, y, 5) * 0.15;
+        this.threshold[y * w + x] = 0.12 + n * 0.76;
+      }
+    }
+    this.compose();
+  }
+
+  /** Remplit le terrain avec une tuile répétée et rend ses pixels. */
+  private paint(image: CanvasImageSource): Uint8ClampedArray {
+    const { width, height } = this.canvas;
+    this.ctx.clearRect(0, 0, width, height);
+    const pattern = this.ctx.createPattern(image, 'repeat');
+    if (pattern) {
+      this.ctx.fillStyle = pattern;
+      this.ctx.fillRect(0, 0, width, height);
+    }
+    return this.ctx.getImageData(0, 0, width, height).data;
+  }
+
+  /**
+   * Un pas de simulation : chaque unité vivante qui a bougé depuis `prev` laisse une empreinte le long de son pas.
+   * Les vilains poussent la saleté vers 1, les lutins vers 0.
+   */
+  step(units: readonly Unit[], prev: readonly { x: number; y: number }[]): void {
+    const { field, cfg } = this;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (u.state === 'dead' || u.z > 2) continue;
+      const p = prev[i];
+      if (!p) continue;
+      const moved = Math.hypot(u.x - p.x, u.y - p.y);
+      if (moved < 0.02 || moved > 12) continue; // immobile, ou téléporté (entrée en scène, saut)
+      const target = u.team === cfg.dirtyTeam ? 1 : 0;
+      const radius = cfg.radius * (u.hero ? 1.5 : 1);
+      const amount = Math.min(1, cfg.rate * moved);
+      const fx = u.x - field.x;
+      const fy = u.y - field.y;
+      const x0 = Math.max(0, Math.floor((fx - radius) / CELL));
+      const x1 = Math.min(this.cols - 1, Math.floor((fx + radius) / CELL));
+      const y0 = Math.max(0, Math.floor((fy - radius * 0.7) / CELL));
+      const y1 = Math.min(this.rows - 1, Math.floor((fy + radius * 0.7) / CELL));
+      if (x0 > x1 || y0 > y1) continue;
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          // Empreinte ovale (vue plongeante), plus forte au centre.
+          const dx = (cx * CELL + CELL / 2 - fx) / radius;
+          const dy = (cy * CELL + CELL / 2 - fy) / (radius * 0.7);
+          const r = dx * dx + dy * dy;
+          if (r >= 1) continue;
+          const k = cy * this.cols + cx;
+          this.dirt[k] += (target - this.dirt[k]) * amount * (1 - r);
+        }
+      }
+      if (this.minX > this.maxX) {
+        this.minX = x0;
+        this.maxX = x1;
+        this.minY = y0;
+        this.maxY = y1;
+      } else {
+        this.minX = Math.min(this.minX, x0);
+        this.maxX = Math.max(this.maxX, x1);
+        this.minY = Math.min(this.minY, y0);
+        this.maxY = Math.max(this.maxY, y1);
+      }
+    }
+  }
+
+  /** Recompose les pixels modifiés depuis le dernier appel ; vrai si le canvas a changé. */
+  compose(): boolean {
+    if (this.minX > this.maxX) return false;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const px0 = this.minX * CELL;
+    const py0 = this.minY * CELL;
+    const px1 = Math.min(w, (this.maxX + 1) * CELL);
+    const py1 = Math.min(h, (this.maxY + 1) * CELL);
+    const out = this.out.data;
+    for (let y = py0; y < py1; y++) {
+      const row = Math.floor(y / CELL) * this.cols;
+      for (let x = px0; x < px1; x++) {
+        const p = y * w + x;
+        const src = this.dirt[row + Math.floor(x / CELL)] > this.threshold[p] ? this.dirty : this.clean;
+        const o = p * 4;
+        out[o] = src[o];
+        out[o + 1] = src[o + 1];
+        out[o + 2] = src[o + 2];
+        out[o + 3] = src[o + 3];
+      }
+    }
+    this.ctx.putImageData(this.out, 0, 0, px0, py0, px1 - px0, py1 - py0);
+    this.minX = 1;
+    this.maxX = 0;
+    return true;
+  }
+
+  /** Part du terrain salie (0-1), pour les tests et le réglage. */
+  dirtShare(): number {
+    let s = 0;
+    for (const d of this.dirt) s += d;
+    return s / this.dirt.length;
+  }
+}
