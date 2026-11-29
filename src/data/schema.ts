@@ -26,6 +26,8 @@ export const AttackSchema = z.object({
   projectileSpeed: positive.optional(),
   /** Dispersion du tir en px monde au point d'impact. */
   spread: z.number().min(0).default(0),
+  /** Image du projectile (effets du manifeste) ; défaut : la flèche du camp. */
+  visual: z.string().regex(/^[a-z0-9_]+$/).optional(),
 });
 export type AttackDef = z.infer<typeof AttackSchema>;
 
@@ -430,10 +432,30 @@ export const EquipmentSchema = z.object({
       damage: positive.default(1),
       speed: positive.default(1),
       mass: positive.default(1),
+      /** Taille (rayon de collision et sprite) : un héros qui grandit. */
+      size: positive.default(1),
     })
     .default({}),
   /** Attaque spéciale utilisée quand la cible est à portée et la recharge prête. */
   special: z.lazy(() => SpecialSchema).optional(),
+  /**
+   * Nouvelle attaque de base, essayée avant celles du rôle (un fantassin qui lance aussi des boules de neige,
+   * une portée de mêlée plus longue…).
+   */
+  attack: AttackSchema.optional(),
+  /** Effets ajoutés à chaque coup de base qui touche (étourdit, ralentit, enflamme…), avec une probabilité. */
+  onHit: z.object({ chance: fraction.default(1), effects: z.array(z.lazy(() => EffectSchema)).min(1) }).optional(),
+  /** Part des dégâts infligés rendue en PV au porteur. */
+  lifesteal: fraction.default(0),
+  /** Part des dégâts de mêlée reçus renvoyée à l'attaquant (épines). */
+  thorns: fraction.default(0),
+  /** Effets déclenchés toutes les `every` secondes autour du porteur (aura). */
+  passive: z.object({ every: positive, effects: z.array(z.lazy(() => EffectSchema)).min(1) }).optional(),
+  /**
+   * Upgrade de fin de partie (vote du public) qui se greffe au skin du héros : elle attend ses assets
+   * (docs/upgrades-fin-de-partie.md). Purement informatif.
+   */
+  graft: z.string().optional(),
 });
 export type EquipmentDef = z.infer<typeof EquipmentSchema>;
 

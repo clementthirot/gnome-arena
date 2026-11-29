@@ -131,6 +131,15 @@ const ACCESSORY_ART: Record<string, string[]> = {
   pie: ['..owwo..', '.owcwco.', 'owcccwco', 'oaaaaaao', '.oooooo.'],
   umbrella: ['...ooooo...', '.occaccacco.', 'occaccaccaco', 'oooooaooooo', '.....a.....', '.....a.....', '.....a.....', '...o.a.....', '....oo.....'],
   whistle: ['.oooooo.', 'occccccoo', 'occocccao', '.oooooo.'],
+  // Upgrades de fin de partie (dessins de secours, en attendant les assets).
+  bighat: ['.....oo.', '....owwo', '...occo.', '..occco.', '.occcco.', 'occcccco', 'owwwwwwo', 'oooooooo'],
+  mittens: ['.ooo..ooo.', 'occcooccco', 'occaooacco', 'occcooccco', '.ooo..ooo.'],
+  satchel: ['..oooo..', '.o....o.', 'oooooooo', 'owwowwwo', 'owwwwowo', 'oooooooo'],
+  garland: ['o.......o', 'ca.c.a.co', '.oaocoao.', '..o...o..'],
+  mug: ['.ooooo..', 'owwwwwo.', 'occcccooo', 'occcccoao', 'occcccooo', '.ooooo..'],
+  sled: ['o.........', 'occcccccco', '.oaoooaoo.', '..o...o...', 'oooooooooo'],
+  holly: ['.oo.oo.', 'occoccco', 'occaccco', '.occcco.', '..oaao..'],
+  snowcrown: ['o..o..o', 'wo.w.ow', 'owwawwo', 'occcccco', 'oooooooo'],
 };
 
 export function accessoryPixels(kind: string, color: string, accent: string): PixelGrid {

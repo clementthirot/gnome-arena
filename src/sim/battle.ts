@@ -194,10 +194,12 @@ export class Battle implements EffectHost {
     const equipment: EquipmentDef[] = hero
       ? [...hero.upgrades, ...(this.extraUpgrades[hero.id] ?? [])].map((id) => this.data.equipment.find((e) => e.id === id)!).filter(Boolean)
       : [];
-    const gear = (key: 'hp' | 'damage' | 'speed' | 'mass') => equipment.reduce((m, e) => m * e.stats[key], 1);
+    const gear = (key: 'hp' | 'damage' | 'speed' | 'mass' | 'size') => equipment.reduce((m, e) => m * e.stats[key], 1);
     const personalityId = hero ? hero.personality : this.rng.weighted(def.personalities);
     const personality = this.data.personalities.find((p) => p.id === personalityId)!;
     const role = this.role(def.role);
+    const attacks = [...equipment.flatMap((e) => (e.attack ? [e.attack] : [])), ...role.attacks];
+    const passives = equipment.flatMap((e) => (e.passive ? [e.passive] : []));
     // Un héros peut remplacer le sort de son rôle par ses propres capacités.
     const spell = hero && !hero.roleSpell ? undefined : role.spell;
     const maxHp = def.hp * (s?.hp ?? 1) * gear('hp');
@@ -209,7 +211,7 @@ export class Battle implements EffectHost {
       role,
       personality,
       hero: hero && { id: hero.id, name: hero.name, label: hero.label },
-      radius: def.radius * (s?.size ?? 1),
+      radius: def.radius * (s?.size ?? 1) * gear('size'),
       mass: def.mass * (s?.mass ?? 1) * gear('mass'),
       maxHp,
       damage: def.damage * (s?.damage ?? 1) * gear('damage'),
@@ -220,6 +222,12 @@ export class Battle implements EffectHost {
         ...equipment.map((e) => ({ id: e.id, short: e.short, special: e.special })),
         ...(spell ? [{ id: `${role.id}_sort`, short: spell.label, special: spell }] : []),
       ],
+      attacks,
+      onHit: equipment.flatMap((e) => (e.onHit ? [e.onHit] : [])),
+      lifesteal: equipment.reduce((m, e) => m + e.lifesteal, 0),
+      thorns: equipment.reduce((m, e) => m + e.thorns, 0),
+      passives,
+      passiveTimers: passives.map((p) => p.every),
       x,
       y,
       vx: 0,
@@ -232,7 +240,7 @@ export class Battle implements EffectHost {
       state: 'choose',
       target: -1,
       retargetIn: this.rng.range(...this.data.battle.rules.retargetInterval),
-      attackCooldowns: role.attacks.map(() => this.rng.range(0, 1)),
+      attackCooldowns: attacks.map(() => this.rng.range(0, 1)),
       stateTimer: 0,
       charging: false,
       chargeCooldown: this.rng.range(0, 3),
@@ -482,6 +490,12 @@ export class Battle implements EffectHost {
     const dt = this.dt;
     for (let i = 0; i < u.attackCooldowns.length; i++) u.attackCooldowns[i] -= dt;
     for (let i = 0; i < u.specialCooldowns.length; i++) u.specialCooldowns[i] -= dt;
+    for (let i = 0; i < u.passives.length; i++) {
+      u.passiveTimers[i] -= dt;
+      if (u.passiveTimers[i] > 0) continue;
+      u.passiveTimers[i] += u.passives[i].every;
+      runEffects(this, u.passives[i].effects, { source: u, team: u.team, x: u.x, y: u.y, fromX: u.x, fromY: u.y });
+    }
     u.chargeCooldown -= dt;
     u.retargetIn -= dt;
     u.rushTimer -= dt;
@@ -613,10 +627,10 @@ export class Battle implements EffectHost {
   }
 
   private tryAttack(u: Unit, target: Unit, gap: number, nx: number, ny: number, dist: number): void {
-    const attackIndex = u.role.attacks.findIndex((a) => gap >= a.minRange && gap <= a.maxRange);
+    const attackIndex = u.attacks.findIndex((a) => gap >= a.minRange && gap <= a.maxRange);
     u.state = attackIndex >= 0 ? 'attack' : 'approach';
     if (attackIndex < 0 || u.attackCooldowns[attackIndex] > 0) return;
-    const attack = u.role.attacks[attackIndex];
+    const attack = u.attacks[attackIndex];
     u.attackCooldowns[attackIndex] = (attack.cooldown * this.rng.range(...this.tuning.cooldownJitter)) / this.buffOf(u, 'rate');
     this.performAttack(u, target, attack, nx, ny, dist);
   }
@@ -630,7 +644,7 @@ export class Battle implements EffectHost {
     const knockback = attack.knockback * (kick ? m.kick.knockback : 1);
     this.events.push({ type: 'attack', unit: u.index, target: target.index, kind: 'melee', move: kick ? 'kick' : 'punch', windup });
     if (windup <= 0) {
-      this.applyDamage(target, damage, u, nx, ny, knockback);
+      this.basicHit(u, target, damage, nx, ny, knockback, true);
       return;
     }
     this.defer(windup, () => {
@@ -640,7 +654,7 @@ export class Battle implements EffectHost {
       const dy = target.y - u.y;
       const d = hypot(dx, dy) || 1;
       if (d - u.radius - target.radius > attack.maxRange + m.reach) return;
-      this.applyDamage(target, damage, u, dx / d, dy / d, knockback);
+      this.basicHit(u, target, damage, dx / d, dy / d, knockback, true);
     });
   }
 
@@ -775,6 +789,17 @@ export class Battle implements EffectHost {
     }
   }
 
+  /** Coup de base qui touche : dégâts, puis effets des upgrades (onHit) et épines de la cible (mêlée). */
+  private basicHit(u: Unit, target: Unit, damage: number, dirX: number, dirY: number, knockback: number, melee: boolean): void {
+    this.applyDamage(target, damage, u, dirX, dirY, knockback);
+    for (const h of u.onHit) {
+      if (target.state === 'dead' && h.effects.every((e) => !('at' in e) || e.at !== 'self')) continue;
+      if (h.chance < 1 && !this.rng.chance(h.chance)) continue;
+      runEffects(this, h.effects, { source: u, team: u.team, x: target.x, y: target.y, target, fromX: u.x, fromY: u.y });
+    }
+    if (melee && target.thorns > 0 && u.state !== 'dead') this.applyDamage(u, damage * target.thorns, target, -dirX, -dirY, 0, true);
+  }
+
   private performAttack(u: Unit, target: Unit, attack: AttackDef, nx: number, ny: number, dist: number): void {
     if (attack.kind === 'melee') {
       this.meleeStrike(u, target, attack, nx, ny);
@@ -794,7 +819,7 @@ export class Battle implements EffectHost {
       owner: u.index,
       attack,
       damage,
-      visual: 'arrow',
+      visual: attack.visual ?? 'arrow',
       arc: Math.min(14, dist * 0.15),
       fromX: u.x,
       fromY: u.y,
@@ -837,7 +862,10 @@ export class Battle implements EffectHost {
     t.ky += (dirY * knockback) / t.mass;
     t.morale -= (rules.moraleLossOnHit * damage) / t.maxHp;
     // Les tirs alliés et sur soi ne comptent pas comme des exploits.
-    if (source && source.team !== t.team) source.damageDealt += damage;
+    if (source && source.team !== t.team) {
+      source.damageDealt += damage;
+      if (source.lifesteal > 0 && source.state !== 'dead') source.hp = Math.min(source.maxHp, source.hp + damage * source.lifesteal);
+    }
     if (!silent) this.events.push({ type: 'hit', unit: t.index, source: source?.index ?? -1, damage, knockback });
     if (t.hp <= 0) {
       this.kill(t, source);
@@ -1009,7 +1037,8 @@ export class Battle implements EffectHost {
         const owner = this.units[p.owner];
         // Flèches et cailloux : décuplés moins fort que les coups au contact pendant l'événement final.
         this.rangedHit = true;
-        this.applyDamage(hit, p.damage, owner, dx / l, dy / l, p.attack?.knockback ?? 0);
+        if (owner && p.attack) this.basicHit(owner, hit, p.damage, dx / l, dy / l, p.attack.knockback, false);
+        else this.applyDamage(hit, p.damage, owner, dx / l, dy / l, p.attack?.knockback ?? 0);
         this.rangedHit = false;
       } else {
         this.events.push({ type: 'miss', x: p.x, y: p.y, source: p.owner });

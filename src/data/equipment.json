@@ -507,5 +507,173 @@
         }
       ]
     }
+  },
+  {
+    "id": "growth_hat",
+    "label": "Bonnet XXL",
+    "short": "géant",
+    "visual": "acc_bighat",
+    "pack": "noel",
+    "graft": "Le héros grandit d'un tiers ; un bonnet géant coiffe son propre skin.",
+    "stats": {
+      "size": 1.35,
+      "hp": 1.5,
+      "mass": 1.5,
+      "speed": 0.92,
+      "damage": 1.2
+    }
+  },
+  {
+    "id": "boxing_mittens",
+    "label": "Moufles de boxe",
+    "short": "moufles",
+    "visual": "acc_mittens",
+    "pack": "noel",
+    "roles": [
+      "melee",
+      "charger",
+      "skirmisher"
+    ],
+    "graft": "Deux grosses moufles rouges aux mains : coups de base plus lourds, qui sonnent parfois.",
+    "stats": {
+      "damage": 1.1
+    },
+    "onHit": {
+      "chance": 0.5,
+      "effects": [
+        {
+          "type": "stun",
+          "duration": 0.5
+        },
+        {
+          "type": "knockback",
+          "force": 110,
+          "radius": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "snowball_arm",
+    "label": "Bras lanceur",
+    "short": "lanceur",
+    "visual": "acc_satchel",
+    "pack": "noel",
+    "roles": [
+      "melee",
+      "charger"
+    ],
+    "graft": "Une besace de boules de neige en bandoulière : le héros de mêlée lance aussi à distance.",
+    "attack": {
+      "kind": "ranged",
+      "minRange": 12,
+      "maxRange": 70,
+      "damage": 0.6,
+      "cooldown": 1.6,
+      "knockback": 40,
+      "projectileSpeed": 160,
+      "spread": 4
+    }
+  },
+  {
+    "id": "fairy_lights",
+    "label": "Guirlande électrique",
+    "short": "guirlande",
+    "visual": "acc_garland",
+    "pack": "noel",
+    "graft": "Une guirlande lumineuse enroulée autour du corps : un arc électrique saute d'ennemi en ennemi.",
+    "passive": {
+      "every": 2.5,
+      "effects": [
+        {
+          "type": "ricochet",
+          "bounces": 3,
+          "range": 30,
+          "power": 0.7,
+          "falloff": 0.8,
+          "visual": "lightning"
+        }
+      ]
+    }
+  },
+  {
+    "id": "hot_cocoa",
+    "label": "Chocolat chaud",
+    "short": "cacao",
+    "visual": "acc_mug",
+    "pack": "noel",
+    "graft": "Une tasse fumante à la main : chaque coup donné le requinque.",
+    "lifesteal": 0.1,
+    "stats": {
+      "hp": 1.1
+    }
+  },
+  {
+    "id": "luge",
+    "label": "Luge express",
+    "short": "luge",
+    "visual": "acc_sled",
+    "pack": "noel",
+    "roles": [
+      "melee",
+      "charger",
+      "skirmisher"
+    ],
+    "graft": "Une luge sur le dos : il s'élance à plat ventre et renverse tout sur son passage.",
+    "special": {
+      "minRange": 15,
+      "maxRange": 80,
+      "cooldown": 11,
+      "maxUses": 3,
+      "windup": 0.4,
+      "windupBack": 0.5,
+      "effects": [
+        {
+          "type": "roll",
+          "speed": 150,
+          "duration": 1,
+          "power": 0.5,
+          "knockback": 120,
+          "lift": 100,
+          "heroes": false,
+          "stun": 0.6,
+          "visual": "snow_burst"
+        }
+      ]
+    }
+  },
+  {
+    "id": "holly_armor",
+    "label": "Armure de houx",
+    "short": "houx",
+    "visual": "acc_holly",
+    "pack": "noel",
+    "graft": "Des feuilles de houx piquantes sur les épaules : qui le frappe au contact se pique.",
+    "thorns": 0.35,
+    "stats": {
+      "hp": 1.15,
+      "mass": 1.2
+    }
+  },
+  {
+    "id": "frost_crown",
+    "label": "Couronne de givre",
+    "short": "givre",
+    "visual": "acc_snowcrown",
+    "pack": "noel",
+    "graft": "Une couronne de glace : une aura glaciale ralentit les ennemis autour de lui.",
+    "passive": {
+      "every": 3,
+      "effects": [
+        {
+          "type": "slow",
+          "at": "self",
+          "factor": 0.6,
+          "duration": 1.5,
+          "radius": 22,
+          "visual": "magic_ring"
+        }
+      ]
+    }
   }
 ]

@@ -30,6 +30,15 @@ export interface Unit {
   readonly equipment: readonly EquipmentDef[];
   /** Attaques spéciales des upgrades, puis sort du rôle. */
   readonly abilities: readonly Ability[];
+  /** Attaques de base : celles des upgrades d'abord, puis celles du rôle. */
+  readonly attacks: readonly AttackDef[];
+  /** Effets des coups de base (upgrades), vol de vie et épines cumulés. */
+  readonly onHit: readonly { chance: number; effects: readonly EffectDef[] }[];
+  readonly lifesteal: number;
+  readonly thorns: number;
+  /** Auras des upgrades et temps avant leur prochain déclenchement. */
+  readonly passives: readonly { every: number; effects: readonly EffectDef[] }[];
+  passiveTimers: number[];
 
   x: number;
   y: number;

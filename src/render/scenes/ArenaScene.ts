@@ -474,7 +474,9 @@ export class ArenaScene extends Phaser.Scene {
     // Mini-boss à l'image : un héros grossit avec ses upgrades (la simulation, elle, ne change pas).
     // Les capacités propres d'un héros (innate) ne sont pas des upgrades : ni accessoire, ni taille de mini-boss.
     const gearList = u.equipment.filter((e) => !e.innate);
-    const boss = u.hero ? bossScale(gearList.length) : 1;
+    // Upgrade de taille (Bonnet XXL) : le sprite grandit comme le rayon de collision.
+    const grow = u.equipment.reduce((m, e) => m * e.stats.size, 1);
+    const boss = (u.hero ? bossScale(gearList.length) : 1) * grow;
     const baseScale = (entry.type === 'placeholder' ? SCALE : (entry.size * SCALE) / entry.frameHeight) * boss;
     sprite.setScale(baseScale).setOrigin(0.5, 0.75);
     const directional = entry.type === 'spritesheet' && !!entry.directions && this.anims.exists(`${key}_idle_0`);

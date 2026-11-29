@@ -3474,6 +3474,86 @@
         0.3,
         0.05
       ]
+    },
+    "acc_bighat": {
+      "type": "placeholder",
+      "kind": "bighat",
+      "color": "#d83b3b",
+      "accent": "#ffffff",
+      "anchor": [
+        0,
+        -0.62
+      ]
+    },
+    "acc_mittens": {
+      "type": "placeholder",
+      "kind": "mittens",
+      "color": "#d83b3b",
+      "accent": "#ffffff",
+      "anchor": [
+        0.32,
+        0.08
+      ]
+    },
+    "acc_satchel": {
+      "type": "placeholder",
+      "kind": "satchel",
+      "color": "#8a5a2b",
+      "accent": "#ffffff",
+      "anchor": [
+        -0.3,
+        0.05
+      ]
+    },
+    "acc_garland": {
+      "type": "placeholder",
+      "kind": "garland",
+      "color": "#3aa84a",
+      "accent": "#ffe14a",
+      "anchor": [
+        0,
+        0.02
+      ]
+    },
+    "acc_mug": {
+      "type": "placeholder",
+      "kind": "mug",
+      "color": "#6a3a1e",
+      "accent": "#f4f0e0",
+      "anchor": [
+        0.34,
+        0.06
+      ]
+    },
+    "acc_sled": {
+      "type": "placeholder",
+      "kind": "sled",
+      "color": "#c83030",
+      "accent": "#ffe14a",
+      "anchor": [
+        -0.32,
+        0.22
+      ]
+    },
+    "acc_holly": {
+      "type": "placeholder",
+      "kind": "holly",
+      "color": "#2a8a3a",
+      "accent": "#d83b3b",
+      "anchor": [
+        0,
+        -0.05
+      ]
+    },
+    "acc_snowcrown": {
+      "type": "placeholder",
+      "kind": "snowcrown",
+      "color": "#a8dcff",
+      "accent": "#ffffff",
+      "anchor": [
+        0,
+        -0.6
+      ]
     }
   },
   "art": {
