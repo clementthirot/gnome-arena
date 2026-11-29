@@ -267,59 +267,30 @@
     }
   },
   {
-    "id": "forge_slam",
-    "label": "Coup d'enclume",
-    "short": "enclume",
-    "visual": "acc_none",
-    "innate": true,
-    "special": {
-      "maxRange": 8,
-      "cooldown": 7,
-      "effects": [
-        {
-          "type": "damage",
-          "at": "self",
-          "power": 0.8,
-          "radius": 20,
-          "knockback": 140,
-          "visual": "anvil_shock"
-        },
-        {
-          "type": "launch",
-          "at": "self",
-          "force": 110,
-          "lift": 70,
-          "radius": 20,
-          "edge": 0.5
-        }
-      ]
-    }
-  },
-  {
     "id": "snow_roll",
-    "label": "Boule de neige vivante",
+    "label": "Roulade de billard",
     "short": "roulade",
     "visual": "acc_none",
     "innate": true,
     "special": {
-      "maxRange": 8,
+      "minRange": 10,
+      "maxRange": 70,
       "cooldown": 7,
+      "maxUses": 6,
+      "windup": 0.6,
+      "windupBack": 0.8,
       "effects": [
         {
-          "type": "damage",
-          "at": "self",
-          "power": 0.8,
-          "radius": 20,
+          "type": "roll",
+          "speed": 140,
+          "duration": 1.6,
+          "power": 1.2,
           "knockback": 140,
+          "lift": 150,
+          "heroes": false,
+          "stun": 1.2,
+          "dance": 3,
           "visual": "snow_burst"
-        },
-        {
-          "type": "launch",
-          "at": "self",
-          "force": 110,
-          "lift": 70,
-          "radius": 20,
-          "edge": 0.5
         }
       ]
     }
@@ -333,12 +304,15 @@
     "special": {
       "minRange": 10,
       "maxRange": 90,
-      "cooldown": 12,
+      "cooldown": 11,
+      "maxUses": 4,
+      "windup": 0.5,
       "effects": [
         {
           "type": "transform",
-          "radius": 18,
-          "maxTargets": 4,
+          "radius": 20,
+          "minTargets": 3,
+          "maxTargets": 5,
           "duration": 3.5,
           "skin": "skin_gingerbread",
           "visual": "poof_gingerbread"
@@ -355,12 +329,15 @@
     "special": {
       "minRange": 10,
       "maxRange": 90,
-      "cooldown": 12,
+      "cooldown": 11,
+      "maxUses": 4,
+      "windup": 0.5,
       "effects": [
         {
           "type": "transform",
-          "radius": 18,
-          "maxTargets": 4,
+          "radius": 20,
+          "minTargets": 3,
+          "maxTargets": 5,
           "duration": 3.5,
           "skin": "skin_coal",
           "visual": "poof_coal"
@@ -369,59 +346,52 @@
     }
   },
   {
-    "id": "rolling_pin",
-    "label": "Rouleau à pâtisserie géant",
-    "short": "rouleau",
+    "id": "giga_mode",
+    "label": "Mode Giga",
+    "short": "giga",
     "visual": "acc_none",
     "innate": true,
     "special": {
-      "minRange": 10,
-      "maxRange": 120,
-      "cooldown": 9,
+      "maxRange": 999,
+      "cooldown": 1,
+      "maxUses": 1,
+      "trigger": {
+        "hpBelow": 0.25
+      },
       "effects": [
         {
-          "type": "beam",
-          "width": 10,
-          "power": 0.5,
-          "knockback": 170,
-          "bounces": 0,
-          "delay": 0.6,
-          "visual": "rolling_pin"
+          "type": "buff",
+          "duration": 6,
+          "damage": 1.8,
+          "rate": 1.8,
+          "speed": 1.2,
+          "armor": 0.5,
+          "heal": 0.2,
+          "visual": "giga_burst"
         }
       ]
     }
   },
   {
-    "id": "big_sack",
-    "label": "Grand sac",
-    "short": "sac",
+    "id": "swallow",
+    "label": "Bouchée gourmande",
+    "short": "miam",
     "visual": "acc_none",
     "innate": true,
     "special": {
-      "minRange": 10,
-      "maxRange": 90,
+      "maxRange": 5,
       "cooldown": 9,
+      "maxUses": 4,
+      "windup": 0.35,
       "effects": [
         {
-          "type": "projectile",
-          "speed": 120,
-          "arc": 12,
-          "visual": "sack_swoosh",
-          "effects": [
-            {
-              "type": "damage",
-              "power": 0.5,
-              "radius": 14,
-              "visual": "sack_spit"
-            },
-            {
-              "type": "launch",
-              "force": 230,
-              "lift": 150,
-              "radius": 14,
-              "edge": 0.6
-            }
-          ]
+          "type": "swallow",
+          "duration": 2.2,
+          "reach": 6,
+          "force": 240,
+          "lift": 170,
+          "power": 1.6,
+          "heroes": false
         }
       ]
     }
@@ -434,25 +404,25 @@
     "innate": true,
     "special": {
       "maxRange": 8,
-      "cooldown": 2.6,
+      "cooldown": 7,
+      "maxUses": 6,
+      "windup": 0.45,
       "effects": [
         {
           "type": "damage",
-          "power": 2.5,
-          "knockback": 100,
+          "at": "self",
+          "power": 1.3,
+          "radius": 20,
+          "edge": 0.6,
+          "knockback": 140,
           "visual": "bat_bonk"
         },
         {
-          "type": "damage",
-          "power": 1.4,
-          "radius": 14,
-          "edge": 0.6
-        },
-        {
           "type": "launch",
-          "force": 380,
+          "at": "self",
+          "force": 320,
           "lift": 190,
-          "radius": 14,
+          "radius": 20,
           "edge": 0.7,
           "heroes": false
         }
@@ -463,30 +433,6 @@
     "id": "toy_soldiers",
     "label": "Soldats de bois",
     "short": "soldats",
-    "visual": "acc_none",
-    "innate": true,
-    "special": {
-      "maxRange": 40,
-      "cooldown": 10,
-      "effects": [
-        {
-          "type": "spawn",
-          "units": {
-            "gnomes": "toy_soldier",
-            "goblins": "mimic_gift"
-          },
-          "count": 2,
-          "team": "self",
-          "from": "source",
-          "jump": 90
-        }
-      ]
-    }
-  },
-  {
-    "id": "mimic_gifts",
-    "label": "Cadeaux mimiques",
-    "short": "cadeaux",
     "visual": "acc_none",
     "innate": true,
     "special": {

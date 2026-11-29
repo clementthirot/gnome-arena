@@ -31,6 +31,7 @@ import { CHARTE } from '../charte';
 import { bossScale, Eggs, overlayColors, overlayTexture } from '../eggs';
 import { TEAM_COLORS, TEXT, textStyle } from '../text';
 import { upgradeFx } from '../upgradeFx';
+import { SignatureFx } from '../signatures';
 import { attachScrubber } from '../scrubber';
 import type { ResultData } from './ResultScene';
 
@@ -201,6 +202,7 @@ export class ArenaScene extends Phaser.Scene {
   private gas!: GasLayer | BlizzardLayer;
   private juice!: Juice;
   private show!: Show;
+  private sigFx!: SignatureFx;
   /** Dernière unité tombée : la caméra la suit au ralenti à la fin. */
   private lastVictim = -1;
   /** Ralenti de fin (facteur appliqué au temps du combat). */
@@ -382,6 +384,18 @@ export class ArenaScene extends Phaser.Scene {
       spriteOf: (unit) => this.views[unit]?.sprite,
       later: (delay, fn) => this.atSim(delay, fn),
       comeback: () => this.crowdWave(),
+    });
+    this.sigFx = new SignatureFx({
+      scene: this,
+      particles: this.particles,
+      scale: SCALE,
+      units: () => this.battle.units,
+      views: () => this.views,
+      battleTime: () => this.battle.time,
+      announce: (text, team) => this.banner(text, TEAM_COLORS[team].main, 2000, PRIORITY.incident),
+      strike: (view) => this.playStrike(view, 'attack', 0),
+      shake: (ms, k) => this.cameras.main.shake(ms, k),
+      teamColor: (team) => parseInt(TEAM_COLORS[team].main.slice(1), 16),
     });
     if (manifest.staging.show.runningGag) {
       // Toujours au même endroit, épisode après épisode : tribune de droite, en haut (hors légende et hors rail).
@@ -1314,6 +1328,7 @@ export class ArenaScene extends Phaser.Scene {
     const units = this.battle.units;
     for (const e of events) {
       this.show.onEvent(e);
+      this.sigFx.onEvent(e);
       this.soundFor(e);
       upgradeFx(this, e, this.battle, SCALE);
       if (e.type === 'death') this.lastVictim = e.unit;
@@ -1514,6 +1529,7 @@ export class ArenaScene extends Phaser.Scene {
         }
         case 'effect':
           this.fxLayer.effect(e.visual, e.x, e.y, e.radius);
+          if (effectVisual(e.visual).word) this.effectWord(e.x, e.y - e.radius * 0.6, effectVisual(e.visual).word!);
           if (e.source >= 0 && effectVisual(e.visual).spinSource) this.views[e.source].whirlUntil = this.time.now + effectVisual(e.visual).duration * 1000;
           this.hitStands(e.x, e.y, e.radius + 6, e.radius >= 12);
           if (e.radius >= manifest.staging.easterEggs.emperorFall.minRadius) this.emperorFall();
@@ -1623,7 +1639,7 @@ export class ArenaScene extends Phaser.Scene {
    * Sans animation de coup de pied, on rejoue le coup de poing.
    */
   private playStrike(view: UnitView, name: 'attack' | 'kick', windup: number): void {
-    const entry = manifest.assets[view.sprite.texture.key.replace(/^unit_/, '')];
+    const entry = manifest.assets[view.sprite.texture.key.replace(/^unit_/, '').replace(/__\w+$/, '')];
     const anims = entry?.type === 'spritesheet' ? entry.animations : undefined;
     const move = name === 'kick' && anims?.kick && this.anims.exists(animKey(view, 'kick')) ? 'kick' : 'attack';
     const anim = anims?.[move];
@@ -1640,7 +1656,7 @@ export class ArenaScene extends Phaser.Scene {
 
   /** Animation de lancer d'une unité (tir à distance), si sa sheet en a une. */
   private throwAnim(view: UnitView): { frames: number[]; fps: number; hit?: number } | undefined {
-    const entry = manifest.assets[view.sprite.texture.key.replace(/^unit_/, '')];
+    const entry = manifest.assets[view.sprite.texture.key.replace(/^unit_/, '').replace(/__\w+$/, '')];
     const anim = entry?.type === 'spritesheet' ? entry.animations.throw : undefined;
     return anim && this.anims.exists(animKey(view, 'throw')) ? anim : undefined;
   }
@@ -2265,6 +2281,11 @@ export class ArenaScene extends Phaser.Scene {
         if (hud && u.state !== 'dead') this.drawHeroHud(u, v, hud);
         continue;
       }
+      // Avalée par le Mimique : hors de l'écran jusqu'à être recrachée.
+      if (u.swallowed) {
+        v.sprite.setVisible(false);
+        continue;
+      }
       this.syncSkin(u, v);
       if (u.state === 'dead') continue;
       v.facing = u.facing;
@@ -2313,12 +2334,13 @@ export class ArenaScene extends Phaser.Scene {
       else if (u.state === 'flee') v.sprite.setAngle(Math.sin(this.time.now / 60) * 10);
       else v.sprite.setAngle(0);
 
+      this.sigFx.pose(u, v);
       const hud = this.heroHud.get(i);
       if (hud) this.drawHeroHud(u, v, hud);
     }
     for (const [i, list] of this.accessories) {
       const s = this.views[i].sprite;
-      const dead = units[i].state === 'dead';
+      const dead = units[i].state === 'dead' || !!units[i].swallowed;
       for (const a of list) {
         a.img.setVisible(!dead);
         if (dead) continue;
@@ -2347,13 +2369,19 @@ export class ArenaScene extends Phaser.Scene {
         const tex = overlayTexture(this, u.transformSkin, SCALE);
         if (!tex) return;
         v.skin = this.add.image(0, 0, tex.key).setScale(tex.scale).setOrigin(0.5, 0.75);
+        // Silhouette pleine aux couleurs du camp, un peu plus grande, derrière le biscuit ou le charbon.
+        v.skinRim = this.add.image(0, 0, tex.key).setScale(tex.scale * 1.22).setOrigin(0.5, 0.72).setTintFill(parseInt(TEAM_COLORS[u.team].main.slice(1), 16));
         this.tweens.add({ targets: v.skin, scale: { from: tex.scale * 1.6, to: tex.scale }, duration: 220, ease: 'Back.easeOut' });
       }
       v.sprite.setVisible(false);
       // Petit tremblement de biscuit, en temps de combat (même vidéo à chaque lecture).
-      v.skin.setPosition(v.sprite.x, v.sprite.y).setDepth(v.sprite.depth).setAngle(Math.sin(this.battle.time * 18 + u.index) * 8);
+      const wobble = Math.sin(this.battle.time * 18 + u.index) * 8;
+      v.skin.setPosition(v.sprite.x, v.sprite.y).setDepth(v.sprite.depth).setAngle(wobble);
+      v.skinRim?.setPosition(v.sprite.x, v.sprite.y).setDepth(v.sprite.depth - 0.001).setAngle(wobble);
       return;
     }
+    v.skinRim?.destroy();
+    v.skinRim = undefined;
     if (!v.skin) return;
     // Petit nuage au retour à la normale (flux tiré de l'unité et de l'instant : même vidéo à chaque lecture).
     const rnd = streamFrom(randAt(u.index, Math.round(u.transformUntil * 30)));
@@ -2584,6 +2612,17 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** Onomatopée de bande dessinée, posée dans l'arène (coordonnées monde ; petite : staging.comic). */
+  /** Mot d'un effet (« POUF ! » du nuage) : plus gros qu'une onomatopée, hors plafond, bref. */
+  private effectWord(x: number, y: number, word: { text: string; color: string }): void {
+    const t = this.add
+      .text(Math.min(Math.max(x * SCALE, 140), 940), y * SCALE - 30, word.text, textStyle(manifest.staging.comic.size * 1.6, word.color))
+      .setOrigin(0.5)
+      .setDepth(9850)
+      .setScale(0.3);
+    this.tweens.add({ targets: t, scale: 1, duration: 120, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, alpha: 0, y: t.y - 16, delay: 650, duration: 250, onComplete: () => t.destroy() });
+  }
+
   private comic(x: number, y: number, text: string, color = '#ffe14a', rnd: () => number = rand): void {
     comicWord(this, x * SCALE, y * SCALE - 20, text, color, rnd);
   }

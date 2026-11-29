@@ -178,74 +178,72 @@
     }
   },
   {
-    "id": "marcel",
-    "name": "Marcel l'Enclume",
-    "label": "le forgeron",
-    "base": "gnome_charger",
-    "visual": "hero_marcel",
-    "personality": "valiant",
-    "stats": {
-      "hp": 3.2,
-      "damage": 1.6,
-      "speed": 1.05,
-      "size": 1.7,
-      "mass": 2.2
-    },
-    "rival": "glacon",
-    "upgrades": [
-      "forge_slam"
-    ],
-    "active": false,
-    "quotes": {
-      "cry": [
-        "À LA FORGE !",
-        "ÇA VA TAPER !",
-        "BOUM L'ENCLUME !"
-      ],
-      "fear": [
-        "Même pas froid !"
-      ],
-      "win": [
-        "Au suivant !",
-        "Bien forgé !"
-      ]
-    }
-  },
-  {
-    "id": "carl",
-    "name": "Carl",
-    "label": "le méga lutin",
+    "id": "pain_epices",
+    "name": "Le Pain d'épices mage",
+    "label": "le fuyard",
     "base": "gnome_mage",
-    "visual": "hero_carl",
+    "visual": "hero_pain_epices",
     "personality": "cautious",
     "stats": {
       "hp": 2.8,
       "damage": 1.8,
       "speed": 1.05,
       "size": 1.6,
-      "mass": 1.6
+      "mass": 1.5
+    },
+    "rival": "gobbo",
+    "upgrades": [
+      "gingerbread_cloud"
+    ],
+    "roleSpell": false,
+    "active": false,
+    "quotes": {
+      "cry": [
+        "POUF !",
+        "Abracadabiscuit !"
+      ],
+      "fear": [
+        "Pas les miettes !",
+        "Je file !"
+      ],
+      "win": [
+        "Croustillant !",
+        "Bien cuit !"
+      ]
+    }
+  },
+  {
+    "id": "carl",
+    "name": "Karl",
+    "label": "le Méga lutin",
+    "base": "gnome_melee",
+    "visual": "hero_carl",
+    "personality": "valiant",
+    "stats": {
+      "hp": 3.2,
+      "damage": 1.7,
+      "speed": 1.05,
+      "size": 1.6,
+      "mass": 1.8
     },
     "rival": "mimic",
     "upgrades": [
-      "gingerbread_cloud",
-      "rolling_pin"
+      "giga_mode"
     ],
     "active": false,
     "quotes": {
       "cry": [
         "ADMIREZ CES BICEPS !",
-        "C'EST L'HEURE DU PUMP !",
-        "SENTEZ LA PUISSANCE !"
+        "C'EST L'HEURE DU PUMP !"
       ],
       "fear": [
         "Pas mes abdos !"
       ],
       "win": [
-        "Trop facile, même pas chaud.",
+        "Même pas chaud.",
         "Qui veut une photo ?"
       ]
-    },
-    "roleSpell": false
+    }
   },
   {
     "id": "triple_t",
@@ -261,7 +259,7 @@
       "size": 1.6,
       "mass": 1.8
     },
-    "rival": "gobbo",
+    "rival": "glacon",
     "upgrades": [
       "home_run"
     ],
@@ -285,17 +283,17 @@
     "id": "glacon",
     "name": "Gros Glaçon",
     "label": "le bonhomme de neige",
-    "base": "goblin_charger",
+    "base": "goblin_melee",
     "visual": "hero_glacon",
     "personality": "reckless",
     "stats": {
-      "hp": 3.2,
-      "damage": 2.06,
-      "speed": 1.05,
+      "hp": 3,
+      "damage": 2.19,
+      "speed": 0.8,
       "size": 1.75,
       "mass": 2.3
     },
-    "rival": "marcel",
+    "rival": "triple_t",
     "upgrades": [
       "snow_roll"
     ],
@@ -316,27 +314,25 @@
   },
   {
     "id": "mimic",
-    "name": "Mimic",
-    "label": "le cadeau piégé",
-    "base": "goblin_shaman",
+    "name": "Le Mimique",
+    "label": "le cadeau gourmand",
+    "base": "goblin_melee",
     "visual": "hero_mimic",
-    "personality": "sneaky",
+    "personality": "valiant",
     "stats": {
-      "hp": 2.8,
-      "damage": 2.32,
-      "speed": 1.1,
+      "hp": 3.2,
+      "damage": 2.19,
+      "speed": 1.05,
       "size": 1.6,
-      "mass": 1.5
+      "mass": 1.8
     },
     "rival": "carl",
     "upgrades": [
-      "coal_cloud",
-      "big_sack"
+      "swallow"
     ],
     "active": false,
     "quotes": {
       "cry": [
-        "OUVREZ-MOI… HÉ HÉ !",
         "CROC CROC !",
         "UN CADEAU POUR TOI !"
       ],
@@ -345,42 +341,42 @@
       ],
       "win": [
         "Miam… pas sage !",
-        "Surprise !"
+        "BUUURP !"
       ]
-    },
-    "roleSpell": false
+    }
   },
   {
     "id": "gobbo",
-    "name": "Grunch",
-    "label": "le faux Père Noël",
-    "base": "goblin_melee",
-    "visual": "hero_gobbo",
-    "personality": "valiant",
+    "name": "Le Grunge",
+    "label": "le sournois",
+    "base": "goblin_shaman",
+    "visual": "hero_grunge",
+    "personality": "cautious",
     "stats": {
-      "hp": 3,
-      "damage": 2.19,
+      "hp": 2.8,
+      "damage": 2.32,
       "speed": 1.05,
       "size": 1.6,
-      "mass": 1.8
+      "mass": 1.5
     },
-    "rival": "triple_t",
+    "rival": "pain_epices",
     "upgrades": [
-      "mimic_gifts"
+      "coal_cloud"
     ],
     "active": false,
     "quotes": {
       "cry": [
-        "HO HO HO… GRRR !",
-        "Des cadeaux pour vous !"
+        "Hé hé… POUF.",
+        "Admirez le travail."
       ],
       "fear": [
-        "Ma fausse barbe !"
+        "Pas le visage !"
       ],
       "win": [
-        "C'est moi le vrai !",
-        "Ho ho ho !"
+        "Trop facile.",
+        "Aura +1000."
       ]
-    }
+    },
+    "roleSpell": false
   }
 ]

@@ -2209,54 +2209,154 @@
         "mark": "staff"
       }
     },
-    "hero_marcel": {
+    "hero_carl": {
       "type": "spritesheet",
-      "url": "sprites/hero_bob.png",
+      "url": "sprites/gnome_mage.png",
       "frameWidth": 48,
       "frameHeight": 48,
-      "size": 44,
+      "size": 40,
       "directions": 8,
       "animations": {
-        "death": {
+        "walk": {
           "frames": [
             1,
             2,
             3,
             4,
             5,
-            6,
-            7
+            6
           ],
           "fps": 10
         },
-        "attack": {
+        "getup": {
           "frames": [
+            7,
             8,
             9,
             10,
-            11,
-            12,
-            13
+            11
           ],
-          "fps": 14,
-          "hit": 5
+          "fps": 10
         },
-        "walk": {
+        "kick": {
           "frames": [
+            12,
+            13,
             14,
             15,
             16,
             17,
-            18,
-            19
+            18
+          ],
+          "fps": 14,
+          "hit": 3
+        },
+        "attack": {
+          "frames": [
+            19,
+            20,
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 14,
+          "hit": 5
+        },
+        "death": {
+          "frames": [
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31
           ],
           "fps": 10
+        },
+        "hurt": {
+          "frames": [
+            32,
+            33,
+            34,
+            35,
+            36,
+            37
+          ],
+          "fps": 16
         },
         "idle": {
           "frames": [
             0
           ],
           "fps": 1
+        },
+        "stroll": {
+          "frames": [
+            38,
+            39,
+            40,
+            41,
+            42,
+            43
+          ],
+          "fps": 8
+        },
+        "guard": {
+          "frames": [
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51
+          ],
+          "fps": 8
+        },
+        "cheer": {
+          "frames": [
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60
+          ],
+          "fps": 10
+        },
+        "toast": {
+          "frames": [
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69
+          ],
+          "fps": 8
+        },
+        "sulk": {
+          "frames": [
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78
+          ],
+          "fps": 9
         }
       },
       "bricks": {
@@ -2264,14 +2364,13 @@
       },
       "placeholder": {
         "body": "gnome",
-        "size": 22,
-        "color": "#3fa84a",
-        "accent": "#d83b3b",
-        "mark": "helmet",
-        "outline": "#fff4c2"
+        "size": 12,
+        "color": "#d83b3b",
+        "accent": "#f4f0e0",
+        "mark": "staff"
       }
     },
-    "hero_carl": {
+    "hero_pain_epices": {
       "type": "spritesheet",
       "url": "sprites/gnome_mage.png",
       "frameWidth": 48,
@@ -2817,7 +2916,7 @@
         "mark": "staff"
       }
     },
-    "hero_gobbo": {
+    "hero_grunge": {
       "type": "spritesheet",
       "url": "sprites/hero_morva.png",
       "frameWidth": 48,
@@ -2977,7 +3076,8 @@
         "accent": "#f4f0e0",
         "mark": "none",
         "outline": "#fff4c2"
-      }
+      },
+      "afterCast": "aura"
     },
     "toy_soldier": {
       "type": "spritesheet",
@@ -3733,6 +3833,10 @@
       "sprite": {
         "url": "sprites/fx/dust.png",
         "size": 30
+      },
+      "word": {
+        "text": "POUF !",
+        "color": "#ffe14a"
       }
     },
     "poof_coal": {
@@ -3744,6 +3848,10 @@
       "sprite": {
         "url": "sprites/fx/dust.png",
         "size": 30
+      },
+      "word": {
+        "text": "POUF !",
+        "color": "#d8b8ff"
       }
     },
     "rolling_pin": {
@@ -3786,6 +3894,13 @@
       "accent": "#ffffff",
       "size": 3,
       "duration": 0.35
+    },
+    "giga_burst": {
+      "kind": "ring",
+      "color": "#ffffff",
+      "accent": "#202020",
+      "size": 3,
+      "duration": 0.5
     }
   },
   "staging": {

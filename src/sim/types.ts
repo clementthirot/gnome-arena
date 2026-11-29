@@ -78,9 +78,28 @@ export interface Unit {
   /** Ralentissement en cours (glu, boue). */
   slowUntil: number;
   slowFactor: number;
+  /** Utilisations de chaque capacité dans ce combat (plafond maxUses). */
+  specialUses: number[];
+  /** Anticipation d'une capacité en cours : jusqu'à ce moment du combat (0 = aucune). */
+  castUntil: number;
+  /** Roulade en cours (boule de billard). */
+  roll: RollState | null;
+  /** Avalée par une autre unité : hors du combat jusqu'à `until`. */
+  swallowed: { by: number; until: number; effect: Extract<EffectDef, { type: 'swallow' }> } | null;
+  /** Bonus en cours (mode Giga). */
+  buff: { until: number; damage: number; rate: number; speed: number; armor: number } | null;
   kills: number;
   damageDealt: number;
   deathTime: number;
+}
+
+export interface RollState {
+  until: number;
+  dx: number;
+  dy: number;
+  effect: Extract<EffectDef, { type: 'roll' }>;
+  /** Unités déjà renversées par cette roulade. */
+  hit: number[];
 }
 
 export interface Projectile {
@@ -125,7 +144,13 @@ export type BattleEvent =
   | { type: 'fuse'; visual: string; x: number; y: number; duration: number }
   /** Début de l'événement final (blizzard, pluie de cadeaux, invasion du public). */
   | { type: 'finale'; finale: 'blizzard' | 'gifts' | 'invasion' }
-  | { type: 'special'; unit: number; ability: string; misfire: boolean }
+  /** Capacité déclenchée ; avec windup, ses effets partent windup s plus tard (événement cast), sauf interruption. */
+  | { type: 'special'; unit: number; ability: string; misfire: boolean; windup?: number }
+  | { type: 'cast'; unit: number; ability: string }
+  | { type: 'roll'; unit: number; phase: 'start' | 'bounce' | 'end'; hits: number }
+  | { type: 'swallow'; unit: number; by: number; duration: number }
+  | { type: 'spit'; unit: number; by: number }
+  | { type: 'buff'; unit: number; duration: number }
   | { type: 'effect'; visual: string; x: number; y: number; radius: number; source: number }
   | { type: 'beam'; visual: string; fromX: number; fromY: number; toX: number; toY: number; width?: number }
   | { type: 'launch'; unit: number }

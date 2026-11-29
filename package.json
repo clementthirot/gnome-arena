@@ -13,7 +13,8 @@
     "bench": "tsx scripts/bench.ts",
     "episode": "tsx scripts/episode.ts",
     "sprites": "tsx scripts/sprites.ts",
-    "audit": "tsx scripts/assets-audit.ts"
+    "audit": "tsx scripts/assets-audit.ts",
+    "signatures": "tsx scripts/signatures.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.0",

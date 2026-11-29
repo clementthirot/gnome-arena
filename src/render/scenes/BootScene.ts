@@ -4,6 +4,7 @@ import { asPlaceholder, manifest } from '../manifest';
 import { drawPlaceholder } from '../placeholders';
 import type { ArenaParams } from './ArenaScene';
 import { LOOPING_ANIMS } from '../animations';
+import { recolorInPlace } from '../recolor';
 
 /** Version des images, fixée au build (vite.config.ts) ; « dev » hors Vite (tests). */
 const ASSET_VERSION = typeof __ASSET_VERSION__ === 'string' ? __ASSET_VERSION__ : 'dev';
@@ -75,6 +76,7 @@ export class BootScene extends Phaser.Scene {
         if (fallback) this.textures.addCanvas(texture, drawPlaceholder(fallback));
         continue;
       }
+      if (entry.recolor) recolorInPlace(this, texture, entry.recolor);
       // Sheet en 8 directions : une animation par ligne (clé suffixée par l'indice de direction).
       const columns = this.textures.get(texture).source[0].width / entry.frameWidth;
       const rows = entry.directions ? Array.from({ length: entry.directions }, (_, d) => d) : [undefined];

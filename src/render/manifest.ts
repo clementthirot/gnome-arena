@@ -91,6 +91,24 @@ const SpriteSheetSchema = z.object({
   shrinkWithHp: z.number().min(0.2).max(1).optional(),
   /** Roule sur lui-même pendant ses charges (rendu seulement). */
   rollOnCharge: z.boolean().optional(),
+  /** Gag joué après chacun de ses sorts : « aura » = pose ultra satisfaite face caméra (rendu seulement). */
+  afterCast: z.enum(['aura']).optional(),
+  /**
+   * Recoloration au chargement (src/render/recolor.ts) : une même image sert un autre personnage sans régénération
+   * (mage pain d'épices tiré du mage, Grunge tiré du faux Père Noël).
+   */
+  recolor: z
+    .array(
+      z.object({
+        hue: z.tuple([z.number().min(0).max(360), z.number().min(0).max(360)]),
+        to: z.number().min(0).max(360).optional(),
+        shift: z.number().optional(),
+        sat: z.number().min(0).optional(),
+        light: z.number().min(0).optional(),
+        minSat: z.number().min(0).max(1).optional(),
+      }),
+    )
+    .optional(),
   /** Silhouette de secours si l'image ne charge pas ; sert aussi à générer une sheet de remplacement. */
   placeholder: PlaceholderShapeSchema.optional(),
 });
@@ -162,6 +180,8 @@ const EffectVisualSchema = z.object({
   size: z.number().positive().default(2),
   /** Durée d'affichage (s) pour les effets qui persistent (flaques, anneaux). */
   duration: z.number().positive().default(0.35),
+  /** Mot affiché sur l'effet (« POUF ! » du nuage) : le seul texte gardé dans l'arène pour les signatures. */
+  word: z.object({ text: z.string(), color }).optional(),
   /** Trace laissée au sol après l'effet (clé d'un autre effet, en général une flaque) : cratère… */
   decal: z.string().optional(),
   /** Image facultative (PixelLab) jouée par-dessus le dessin par code : grossit puis s'efface. */

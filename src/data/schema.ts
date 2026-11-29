@@ -237,6 +237,73 @@ const TransformEffect = z.object({
   heroes: z.boolean().default(false),
   friendlyFire: z.boolean().default(false),
   visual: visualKey.optional(),
+  /**
+   * Nombre minimal de cibles : en dessous, le sort n'est pas lancé (pas de recharge consommée).
+   * Une unité déjà transformée ou avalée n'est jamais une cible.
+   */
+  minTargets: z.number().int().positive().default(1),
+});
+
+/**
+ * Roulade : le lanceur se déplace comme un projectile pendant `duration` (vers sa cible au départ), rebondit sur
+ * les murs du terrain comme une boule de billard et renverse chaque ennemi touché (une fois par roulade).
+ * Il finit étourdi `stun` secondes ; après au moins `dance` victimes, il fait une petite danse de victoire.
+ */
+const RollEffect = z.object({
+  type: z.literal('roll'),
+  /** Vitesse de la roulade (px/s). */
+  speed: positive,
+  duration: positive,
+  power: z.number().min(0).default(0),
+  amount: z.number().min(0).default(0),
+  knockback: z.number().min(0).default(0),
+  /** Envol des victimes (px/s, divisé par la racine de la masse) ; 0 = elles restent au sol. */
+  lift: z.number().min(0).default(0),
+  /** false : les héros touchés encaissent mais ne décollent pas. */
+  heroes: z.boolean().default(true),
+  /** Distance de contact en plus des rayons (px monde). */
+  reach: z.number().min(0).default(2),
+  /** Étourdissement du lanceur à la fin de la roulade (s). */
+  stun: z.number().min(0).default(0),
+  /** Victimes nécessaires pour la danse de victoire (0 = jamais) et sa durée (s). */
+  dance: z.number().int().min(0).default(0),
+  danceTime: positive.default(1.4),
+  visual: visualKey.optional(),
+});
+
+/**
+ * Avaler : la cible (ou l'ennemi le plus proche à portée) disparaît du combat pendant `duration`, puis le lanceur la
+ * recrache devant lui (launch). Une unité transformée ou déjà avalée ne peut pas l'être.
+ */
+const SwallowEffect = z.object({
+  type: z.literal('swallow'),
+  duration: positive,
+  /** Portée (bord à bord, px monde). */
+  reach: z.number().min(0).default(6),
+  /** Recrachée : vitesse horizontale (px/s, divisée par la masse) et envol (px/s, divisé par la racine de la masse). */
+  force: z.number().min(0).default(0),
+  lift: z.number().min(0).default(0),
+  /** Dégâts à la sortie. */
+  power: z.number().min(0).default(0),
+  amount: z.number().min(0).default(0),
+  /** Les héros sont épargnés par défaut. */
+  heroes: z.boolean().default(false),
+  visual: visualKey.optional(),
+});
+
+/**
+ * Bonus sur le lanceur pendant `duration` : dégâts, cadence, vitesse, dégâts subis (armor < 1 = encaisse moins) ;
+ * `heal` rend une part des PV max au déclenchement.
+ */
+const BuffEffect = z.object({
+  type: z.literal('buff'),
+  duration: positive,
+  damage: positive.default(1),
+  rate: positive.default(1),
+  speed: positive.default(1),
+  armor: positive.default(1),
+  heal: fraction.default(0),
+  visual: visualKey.optional(),
 });
 
 export type EffectDef =
@@ -249,6 +316,9 @@ export type EffectDef =
   | z.infer<typeof SpawnEffect>
   | z.infer<typeof StunEffect>
   | z.infer<typeof TransformEffect>
+  | z.infer<typeof RollEffect>
+  | z.infer<typeof SwallowEffect>
+  | z.infer<typeof BuffEffect>
   | ProjectileEffectDef
   | FuseEffectDef;
 
@@ -287,6 +357,9 @@ export const EffectSchema: z.ZodType<EffectDef, z.ZodTypeDef, unknown> = z.lazy(
     SpawnEffect,
     StunEffect,
     TransformEffect,
+    RollEffect,
+    SwallowEffect,
+    BuffEffect,
     z.object({
       type: z.literal('projectile'),
       speed: positive,
@@ -316,6 +389,17 @@ const SpecialSchema = z.object({
   effects: z.array(EffectSchema).min(1),
   /** Défaut de l'upgrade : le tir part vers un allié, sur soi ou au hasard. */
   misfire: z.object({ chance: fraction, mode: z.enum(['ally', 'self', 'random']) }).optional(),
+  /** Plafond d'utilisations par combat (absent = illimité). */
+  maxUses: z.number().int().positive().optional(),
+  /**
+   * Anticipation (s) : le lanceur s'arrête et arme son coup (le rendu le montre), puis les effets partent.
+   * Étourdi, projeté, transformé ou avalé pendant ce temps : le coup est annulé (l'utilisation est rendue).
+   */
+  windup: z.number().min(0).default(0),
+  /** Pendant l'anticipation, recule de cette part de sa vitesse (prise d'élan). */
+  windupBack: z.number().min(0).default(0),
+  /** Déclenchement automatique, sans cible ni portée : quand les PV du lanceur passent sous ce seuil (part des PV max). */
+  trigger: z.object({ hpBelow: fraction }).optional(),
 });
 export type SpecialDef = z.infer<typeof SpecialSchema>;
 

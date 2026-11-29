@@ -21,6 +21,9 @@ export interface EffectHost {
   defer(delay: number, run: () => void): void;
   stunUnit(u: Unit, duration: number): void;
   transformUnit(u: Unit, duration: number, skin: string): void;
+  startRoll(u: Unit, effect: Extract<EffectDef, { type: 'roll' }>, dirX: number, dirY: number): void;
+  swallowUnit(victim: Unit, by: Unit, effect: Extract<EffectDef, { type: 'swallow' }>): void;
+  buffUnit(u: Unit, effect: Extract<EffectDef, { type: 'buff' }>): void;
   emit(event: BattleEvent): void;
   readonly time: number;
 }
@@ -39,7 +42,7 @@ export interface EffectContext {
   fromY: number;
 }
 
-const alive = (u: Unit) => u.state !== 'dead';
+const alive = (u: Unit) => u.state !== 'dead' && !u.swallowed;
 
 function canHit(u: Unit, ctx: EffectContext, friendlyFire: boolean): boolean {
   return alive(u) && (friendlyFire || ctx.team === null || u.team !== ctx.team);
@@ -224,16 +227,31 @@ function runEffect(host: EffectHost, effect: EffectDef, base: EffectContext): vo
       return;
     }
     case 'transform': {
+      const found = transformTargets(host, effect, ctx);
+      if (found.length < effect.minTargets) return;
       if (effect.visual) host.emit({ type: 'effect', visual: effect.visual, x: ctx.x, y: ctx.y, radius: effect.radius, source });
-      const found: { u: Unit; d: number }[] = [];
-      host.queryUnits(ctx.x, ctx.y, effect.radius + host.maxRadius, (u) => {
-        if (!canHit(u, ctx, effect.friendlyFire) || u === ctx.source || (u.hero && !effect.heroes)) return;
-        const d = hypot(u.x - ctx.x, u.y - ctx.y);
-        if (d <= effect.radius + u.radius) found.push({ u, d });
-      });
-      // Les plus proches du centre d'abord ; à égalité, l'ordre de création (déterministe).
-      found.sort((a, b) => a.d - b.d || a.u.index - b.u.index);
-      for (const { u } of found.slice(0, effect.maxTargets)) host.transformUnit(u, effect.duration, effect.skin);
+      for (const u of found.slice(0, effect.maxTargets)) host.transformUnit(u, effect.duration, effect.skin);
+      return;
+    }
+    case 'roll': {
+      if (!ctx.source) return;
+      if (effect.visual) host.emit({ type: 'effect', visual: effect.visual, x: ctx.source.x, y: ctx.source.y, radius: 0, source });
+      const [dx, dy] = direction(ctx.source.x, ctx.source.y, ctx.x, ctx.y);
+      host.startRoll(ctx.source, effect, dx, dy);
+      return;
+    }
+    case 'swallow': {
+      if (!ctx.source) return;
+      const victim = swallowTarget(host, effect, ctx);
+      if (!victim) return;
+      if (effect.visual) host.emit({ type: 'effect', visual: effect.visual, x: victim.x, y: victim.y, radius: 0, source });
+      host.swallowUnit(victim, ctx.source, effect);
+      return;
+    }
+    case 'buff': {
+      if (!ctx.source) return;
+      if (effect.visual) host.emit({ type: 'effect', visual: effect.visual, x: ctx.source.x, y: ctx.source.y, radius: 0, source });
+      host.buffUnit(ctx.source, effect);
       return;
     }
     case 'projectile':
@@ -247,6 +265,44 @@ function runEffect(host: EffectHost, effect: EffectDef, base: EffectContext): vo
       return;
     }
   }
+}
+
+/** Hors d'atteinte d'une transformation ou d'une bouchée : déjà transformée ou avalée. */
+function spellbound(host: EffectHost, u: Unit): boolean {
+  return u.transformUntil > host.time || u.swallowed !== null;
+}
+
+/** Cibles d'une transformation, les plus proches du centre d'abord (à égalité, l'ordre de création). */
+function transformTargets(host: EffectHost, effect: Extract<EffectDef, { type: 'transform' }>, ctx: EffectContext): Unit[] {
+  const found: { u: Unit; d: number }[] = [];
+  host.queryUnits(ctx.x, ctx.y, effect.radius + host.maxRadius, (u) => {
+    if (!canHit(u, ctx, effect.friendlyFire) || u === ctx.source || (u.hero && !effect.heroes) || spellbound(host, u)) return;
+    const d = hypot(u.x - ctx.x, u.y - ctx.y);
+    if (d <= effect.radius + u.radius) found.push({ u, d });
+  });
+  found.sort((a, b) => a.d - b.d || a.u.index - b.u.index);
+  return found.map((f) => f.u);
+}
+
+/** Victime d'une bouchée : la cible visée si elle est à portée, sinon l'ennemi valable le plus proche du lanceur. */
+function swallowTarget(host: EffectHost, effect: Extract<EffectDef, { type: 'swallow' }>, ctx: EffectContext): Unit | undefined {
+  const src = ctx.source!;
+  const ok = (u: Unit) =>
+    u !== src && u.z <= 0 && canHit(u, ctx, false) && (!u.hero || effect.heroes) && !spellbound(host, u) && hypot(u.x - src.x, u.y - src.y) - u.radius - src.radius <= effect.reach;
+  if (ctx.target && ok(ctx.target)) return ctx.target;
+  return nearestAt(host, src.x, src.y, effect.reach + src.radius, ok);
+}
+
+/**
+ * La capacité a-t-elle de quoi agir ? Une transformation sans assez de cibles, ou une bouchée sans victime à portée,
+ * n'est pas lancée (la recharge n'est pas consommée). Ne tire aucun nombre aléatoire.
+ */
+export function canCast(host: EffectHost, effects: readonly EffectDef[], ctx: EffectContext): boolean {
+  for (const e of effects) {
+    if (e.type === 'transform' && transformTargets(host, e, e.at === 'self' && ctx.source ? { ...ctx, x: ctx.source.x, y: ctx.source.y } : ctx).length < e.minTargets) return false;
+    if (e.type === 'swallow' && !swallowTarget(host, e, ctx)) return false;
+  }
+  return true;
 }
 
 /** Trajectoire d'un rayon : jusqu'au mur, puis un segment par rebond. */

@@ -2,12 +2,13 @@
 // Même données + même seed = même combat, tick pour tick.
 import type { ArenaEventDef, AttackDef, BiomeDef, EffectDef, EquipmentDef, FinaleId, GameData, HeroDef, TeamId, Tuning, UnitDef } from '../data/schema';
 import type { EffectContext as Ctx } from './effects';
-import { runEffects, type EffectContext, type EffectHost } from './effects';
+import { canCast, runEffects, type EffectContext, type EffectHost } from './effects';
 import { cos, hypot, nthRoot, sin } from './detmath';
 import { SpatialGrid } from './grid';
 import { Rng, hashSeed } from './rng';
 import type { BattleConfig } from '../data/schema';
 import type { BattleEvent, BattleResult, FieldRect, Projectile, Unit } from './types';
+import type { SpecialDef } from '../data/schema';
 
 export const TEAMS: readonly TeamId[] = ['gnomes', 'goblins'];
 
@@ -252,6 +253,11 @@ export class Battle implements EffectHost {
       transformSkin: '',
       slowUntil: 0,
       slowFactor: 1,
+      specialUses: [...equipment, ...(spell ? [spell] : [])].map(() => 0),
+      castUntil: 0,
+      roll: null,
+      swallowed: null,
+      buff: null,
       kills: 0,
       damageDealt: 0,
       deathTime: -1,
@@ -281,7 +287,7 @@ export class Battle implements EffectHost {
     this.tick++;
 
     this.updateZone();
-    this.grid.rebuild(this.units, (u) => u.state !== 'dead');
+    this.grid.rebuild(this.units, (u) => u.state !== 'dead' && !u.swallowed);
     this.countAttackers();
     this.updateFury();
     if (this.finaleActive) {
@@ -289,7 +295,21 @@ export class Battle implements EffectHost {
       this.brawling = f.brawl || (f.brawlBelow > 0 && this.alive().length <= f.brawlBelow);
     }
     for (const u of this.units) {
+      if (u.swallowed) {
+        // Avalée : elle suit son mangeur, jusqu'à être recrachée (ou libérée s'il tombe).
+        const by = this.units[u.swallowed.by];
+        if (this.time >= u.swallowed.until || by.state === 'dead') this.spit(u, true);
+        else {
+          u.x = by.x;
+          u.y = by.y;
+          continue;
+        }
+      }
       if (u.state === 'dead' || u.z > 0) continue; // en l'air : on ne décide rien
+      if (u.roll) {
+        this.updateRoll(u);
+        continue;
+      }
       if (u.stunTimer > 0) {
         u.stunTimer -= this.dt;
         u.vx = u.vy = 0;
@@ -301,6 +321,7 @@ export class Battle implements EffectHost {
         u.state = 'choose';
         continue;
       }
+      if (u.castUntil > this.time) continue; // arme son coup (anticipation) : immobile, ou prend son élan
       this.think(u);
     }
     for (const u of this.units) this.move(u);
@@ -321,8 +342,9 @@ export class Battle implements EffectHost {
     this.events = [];
     this.time += this.dt;
     this.tick++;
-    this.grid.rebuild(this.units, (u) => u.state !== 'dead');
+    this.grid.rebuild(this.units, (u) => u.state !== 'dead' && !u.swallowed);
     for (const u of this.units) {
+      if (u.swallowed) this.spit(u, false);
       if (u.state !== 'dead' && u.z <= 0) {
         // Combat fini : les survivants s'arrêtent net là où ils sont (plus d'errance ni de bousculade),
         // seul le recul du dernier coup finit de s'amortir. Le rendu les fait fêter sur place.
@@ -368,6 +390,7 @@ export class Battle implements EffectHost {
   /** Un tick de décision : moral, cible, déplacement, attaque. */
   private think(u: Unit): void {
     this.tickTimers(u);
+    this.tryTriggered(u);
     if (this.updateGag(u)) return;
     if (this.followWaypoint(u)) return;
     if (this.updateMorale(u)) return;
@@ -437,9 +460,11 @@ export class Battle implements EffectHost {
 
   /** @internal EffectHost */
   stunUnit(u: Unit, duration: number): void {
-    if (u.state === 'dead') return;
+    // Une roulade lancée ne s'arrête pas : on ne sonne pas une boule de neige.
+    if (u.state === 'dead' || u.roll) return;
     u.stunTimer = Math.max(u.stunTimer, duration);
     u.charging = false;
+    u.castUntil = 0;
     this.events.push({ type: 'stun', unit: u.index, duration });
   }
 
@@ -449,6 +474,7 @@ export class Battle implements EffectHost {
     u.transformUntil = Math.max(u.transformUntil, this.time + duration);
     u.transformSkin = skin;
     u.charging = false;
+    u.castUntil = 0;
     this.events.push({ type: 'transform', unit: u.index, skin, duration });
   }
 
@@ -504,7 +530,7 @@ export class Battle implements EffectHost {
   private pickTarget(u: Unit): Unit | undefined {
     const rules = this.data.battle.rules;
     const target = u.target >= 0 ? this.units[u.target] : undefined;
-    if (!target || target.state === 'dead') return this.chooseTarget(u);
+    if (!target || target.state === 'dead' || target.swallowed) return this.chooseTarget(u);
     const crowded = this.occupiesSlot(u) && this.attackers[target.index] > rules.maxAttackersPerTarget;
     if (crowded && !u.charging && this.rng.chance(this.tuning.crowdedRetargetChance * this.dt)) {
       // Cible surchargée : on va chercher quelqu'un d'autre plutôt que de faire la queue.
@@ -591,7 +617,7 @@ export class Battle implements EffectHost {
     u.state = attackIndex >= 0 ? 'attack' : 'approach';
     if (attackIndex < 0 || u.attackCooldowns[attackIndex] > 0) return;
     const attack = u.role.attacks[attackIndex];
-    u.attackCooldowns[attackIndex] = attack.cooldown * this.rng.range(...this.tuning.cooldownJitter);
+    u.attackCooldowns[attackIndex] = (attack.cooldown * this.rng.range(...this.tuning.cooldownJitter)) / this.buffOf(u, 'rate');
     this.performAttack(u, target, attack, nx, ny, dist);
   }
 
@@ -609,7 +635,7 @@ export class Battle implements EffectHost {
     }
     this.defer(windup, () => {
       // Interrompu (mort, projeté, sonné) ou cible partie entre-temps : le coup tombe dans le vide.
-      if (u.state === 'dead' || u.z > 0 || u.stunTimer > 0 || u.transformUntil > this.time || target.state === 'dead' || target.z > 0) return;
+      if (u.state === 'dead' || u.z > 0 || u.stunTimer > 0 || u.transformUntil > this.time || target.state === 'dead' || target.z > 0 || target.swallowed) return;
       const dx = target.x - u.x;
       const dy = target.y - u.y;
       const d = hypot(dx, dy) || 1;
@@ -624,7 +650,7 @@ export class Battle implements EffectHost {
     let best: Unit | undefined;
     let bestScore = Infinity;
     for (const e of this.units) {
-      if (e.team === u.team || e.state === 'dead') continue;
+      if (e.team === u.team || e.state === 'dead' || e.swallowed) continue;
       let score = hypot(e.x - u.x, e.y - u.y) * (1 + this.rng.next() * rules.targetRandomness);
       const t = this.tuning.targeting;
       if (this.attackers[e.index] >= rules.maxAttackersPerTarget && this.occupiesSlot(u)) score *= t.saturatedPenalty;
@@ -785,7 +811,7 @@ export class Battle implements EffectHost {
   /** @internal EffectHost */
   rollDamage(u: Unit, base: number): number {
     const fury = 1 + this.fury[u.team] * (u.hero ? this.data.battle.rules.underdog.heroFactor : 1);
-    return base * fury * this.data.battle.rules.damageScale * this.rng.range(...this.tuning.damageSpread);
+    return base * fury * this.buffOf(u, 'damage') * this.data.battle.rules.damageScale * this.rng.range(...this.tuning.damageSpread);
   }
 
   /** Rage du camp mené : plus l'écart de force est grand, plus il frappe fort. Empêche l'effet boule de neige. */
@@ -805,6 +831,7 @@ export class Battle implements EffectHost {
     const rules = this.data.battle.rules;
     // Événement final : les coups des combattants sont décuplés pour trancher vite (pas les dégâts du décor).
     if (source && !silent) damage *= this.finaleDamageMult(this.rangedHit);
+    damage *= this.buffOf(t, 'armor');
     t.hp -= damage;
     t.kx += (dirX * knockback) / t.mass;
     t.ky += (dirY * knockback) / t.mass;
@@ -873,6 +900,8 @@ export class Battle implements EffectHost {
     if (lift <= 0) return;
     u.vz = Math.max(u.vz, lift);
     u.charging = false;
+    u.castUntil = 0;
+    if (u.roll) this.endRoll(u, false);
     if (u.z <= 0) {
       u.z = 0.001;
       this.events.push({ type: 'launch', unit: u.index });
@@ -995,6 +1024,7 @@ export class Battle implements EffectHost {
   // ---------------------------------------------------------------- mouvement
 
   private move(u: Unit): void {
+    if (u.swallowed) return;
     const dt = this.dt;
     const rules = this.data.battle.rules;
     const decay = this.decayPerTick;
@@ -1038,8 +1068,8 @@ export class Battle implements EffectHost {
 
     this.wanderAngle[u.index] += this.rng.range(-1, 1) * this.tuning.wanderTurn * dt;
     const wa = this.wanderAngle[u.index];
-    const slow = u.slowUntil > this.time ? u.slowFactor : 1;
-    if (slow === 1) u.slowFactor = 1;
+    const slow = (u.slowUntil > this.time ? u.slowFactor : 1) * (u.roll ? 1 : this.buffOf(u, 'speed'));
+    if (u.slowUntil <= this.time) u.slowFactor = 1;
     let vx = u.vx * slow + sx + cos(wa) * rules.wander;
     let vy = u.vy * slow + sy + sin(wa) * rules.wander;
 
@@ -1084,9 +1114,12 @@ export class Battle implements EffectHost {
     for (let i = 0; i < u.abilities.length; i++) {
       const ability = u.abilities[i];
       const sp = ability.special;
-      if (!sp || u.specialCooldowns[i] > 0 || gap < sp.minRange || gap > sp.maxRange) continue;
-      u.specialCooldowns[i] = sp.cooldown * this.rng.range(...this.tuning.cooldownJitter);
+      if (!sp || sp.trigger || u.specialCooldowns[i] > 0 || gap < sp.minRange || gap > sp.maxRange) continue;
+      if (sp.maxUses !== undefined && u.specialUses[i] >= sp.maxUses) continue;
       const ctx: EffectContext = { source: u, team: u.team, x: target.x, y: target.y, target, fromX: u.x, fromY: u.y };
+      // Rien à transformer ou à avaler : on garde la capacité pour plus tard (sans tirage aléatoire).
+      if (!canCast(this, sp.effects, ctx)) continue;
+      u.specialCooldowns[i] = sp.cooldown * this.rng.range(...this.tuning.cooldownJitter);
       let misfire = false;
       if (sp.misfire && this.rng.chance(sp.misfire.chance)) {
         misfire = true;
@@ -1103,18 +1136,196 @@ export class Battle implements EffectHost {
           Object.assign(ctx, { x: u.x + cos(a) * d, y: u.y + sin(a) * d, target: undefined });
         }
       }
-      this.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire });
-      runEffects(this, sp.effects, ctx);
+      this.useAbility(u, i, sp, ctx, misfire);
       return true;
     }
     return false;
+  }
+
+  /** Capacités à déclenchement automatique (seuil de PV) : mode Giga. */
+  private tryTriggered(u: Unit): void {
+    for (let i = 0; i < u.abilities.length; i++) {
+      const sp = u.abilities[i].special;
+      if (!sp?.trigger || u.specialCooldowns[i] > 0 || u.hp > u.maxHp * sp.trigger.hpBelow) continue;
+      if (sp.maxUses !== undefined && u.specialUses[i] >= sp.maxUses) continue;
+      u.specialCooldowns[i] = sp.cooldown;
+      this.useAbility(u, i, sp, { source: u, team: u.team, x: u.x, y: u.y, target: u, fromX: u.x, fromY: u.y }, false);
+    }
+  }
+
+  /** Lance une capacité : tout de suite, ou après son anticipation (windup) si rien ne l'interrompt. */
+  private useAbility(u: Unit, i: number, sp: SpecialDef, ctx: EffectContext, misfire: boolean): void {
+    const ability = u.abilities[i];
+    u.specialUses[i]++;
+    if (sp.windup <= 0) {
+      this.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire });
+      runEffects(this, sp.effects, ctx);
+      return;
+    }
+    const until = this.time + sp.windup;
+    u.castUntil = until;
+    u.charging = false;
+    // Prise d'élan : il recule face à sa cible avant de s'élancer.
+    const [bx, by] = [ctx.x - u.x, ctx.y - u.y];
+    const bl = hypot(bx, by) || 1;
+    u.vx = (-bx / bl) * u.speed * sp.windupBack;
+    u.vy = (-by / bl) * u.speed * sp.windupBack;
+    if (Math.abs(bx) > 1) u.facing = bx > 0 ? 1 : -1;
+    this.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire, windup: sp.windup });
+    this.defer(sp.windup, () => {
+      // Interrompu (sonné, projeté, transformé, avalé, K.O.) : le coup ne part pas et l'utilisation est rendue.
+      if (u.castUntil !== until || u.state === 'dead' || u.z > 0 || u.swallowed || u.transformUntil > this.time) {
+        if (u.castUntil === until) u.castUntil = 0;
+        u.specialUses[i]--;
+        return;
+      }
+      u.castUntil = 0;
+      u.vx = u.vy = 0;
+      const t = ctx.target;
+      // La cible a bougé pendant l'anticipation : on vise là où elle est maintenant.
+      if (t && t !== u && t.state !== 'dead' && !t.swallowed) Object.assign(ctx, { x: t.x, y: t.y });
+      Object.assign(ctx, { fromX: u.x, fromY: u.y });
+      this.events.push({ type: 'cast', unit: u.index, ability: ability.id });
+      runEffects(this, sp.effects, ctx);
+    });
+  }
+
+  /** Multiplicateur du bonus en cours (1 sans bonus). */
+  private buffOf(u: Unit, key: 'damage' | 'rate' | 'speed' | 'armor'): number {
+    return u.buff && u.buff.until > this.time ? u.buff[key] : 1;
+  }
+
+  /** @internal EffectHost */
+  buffUnit(u: Unit, effect: Extract<EffectDef, { type: 'buff' }>): void {
+    if (u.state === 'dead') return;
+    u.buff = { until: this.time + effect.duration, damage: effect.damage, rate: effect.rate, speed: effect.speed, armor: effect.armor };
+    if (effect.heal > 0) u.hp = Math.min(u.maxHp, u.hp + effect.heal * u.maxHp);
+    // Le comeback : il se relève d'un coup, sans peur.
+    u.morale = 1;
+    u.stunTimer = 0;
+    if (u.state === 'flee') u.state = 'choose';
+    this.events.push({ type: 'buff', unit: u.index, duration: effect.duration });
+  }
+
+  /** @internal EffectHost — l'unité se met en boule et part dans une direction. */
+  startRoll(u: Unit, effect: Extract<EffectDef, { type: 'roll' }>, dirX: number, dirY: number): void {
+    if (u.state === 'dead' || u.z > 0) return;
+    u.roll = { until: this.time + effect.duration, dx: dirX, dy: dirY, effect, hit: [] };
+    u.charging = false;
+    u.stunTimer = 0;
+    this.events.push({ type: 'roll', unit: u.index, phase: 'start', hits: 0 });
+    this.updateRoll(u);
+  }
+
+  /** Roulade : trajectoire de boule de billard, renverse chaque ennemi touché une fois. */
+  private updateRoll(u: Unit): void {
+    const r = u.roll!;
+    if (this.time >= r.until) {
+      this.endRoll(u, true);
+      return;
+    }
+    const f = this.field;
+    const e = r.effect;
+    // Rebond sur les murs du terrain : la composante vers le mur s'inverse.
+    let bounced = false;
+    if ((u.x <= f.x + u.radius + 1 && r.dx < 0) || (u.x >= f.x + f.width - u.radius - 1 && r.dx > 0)) {
+      r.dx = -r.dx;
+      bounced = true;
+    }
+    if ((u.y <= f.y + u.radius + 1 && r.dy < 0) || (u.y >= f.y + f.height - u.radius - 1 && r.dy > 0)) {
+      r.dy = -r.dy;
+      bounced = true;
+    }
+    if (bounced) this.events.push({ type: 'roll', unit: u.index, phase: 'bounce', hits: r.hit.length });
+    u.vx = r.dx * e.speed;
+    u.vy = r.dy * e.speed;
+    u.kx = u.ky = 0;
+    if (Math.abs(r.dx) > 0.05) u.facing = r.dx > 0 ? 1 : -1;
+    const victims: Unit[] = [];
+    this.grid.query(u.x, u.y, u.radius + this.maxRadius + e.reach, (o) => {
+      if (o.team === u.team || o.state === 'dead' || o.z > 0 || r.hit.includes(o.index)) return;
+      if (hypot(o.x - u.x, o.y - u.y) <= u.radius + o.radius + e.reach) victims.push(o);
+    });
+    victims.sort((a, b) => a.index - b.index);
+    for (const o of victims) {
+      r.hit.push(o.index);
+      // Projetée sur le côté de la trajectoire, un peu vers l'avant.
+      const ax = o.x - u.x;
+      const ay = o.y - u.y;
+      const side = ax * -r.dy + ay * r.dx >= 0 ? 1 : -1;
+      const px = r.dx * 0.5 + -r.dy * side;
+      const py = r.dy * 0.5 + r.dx * side;
+      const pl = hypot(px, py) || 1;
+      const dmg = (e.power > 0 ? this.rollDamage(u, u.damage * e.power) : 0) + e.amount;
+      this.applyDamage(o, dmg, u, px / pl, py / pl, e.knockback);
+      if (o.state !== 'dead' && e.lift > 0 && (e.heroes || !o.hero)) this.launchUnit(o, e.lift / Math.sqrt(o.mass));
+    }
+  }
+
+  /** Fin de roulade : étourdi (si elle est allée au bout), puis petite danse s'il a renversé assez de monde. */
+  private endRoll(u: Unit, finished: boolean): void {
+    const r = u.roll!;
+    u.roll = null;
+    u.vx = u.vy = 0;
+    this.events.push({ type: 'roll', unit: u.index, phase: 'end', hits: r.hit.length });
+    if (!finished || u.state === 'dead') return;
+    if (r.effect.stun > 0) this.stunUnit(u, r.effect.stun);
+    if (r.effect.dance > 0 && r.hit.length >= r.effect.dance) {
+      this.defer(r.effect.stun + 0.05, () => {
+        if (u.state === 'dead' || u.z > 0 || u.gag !== 'none' || u.stunTimer > 0 || u.roll || u.swallowed) return;
+        u.gag = 'dance';
+        u.gagTimer = r.effect.danceTime;
+        this.events.push({ type: 'gag', unit: u.index, kind: 'dance', x: u.x, y: u.y });
+      });
+    }
+  }
+
+  /** @internal EffectHost — la victime disparaît dans la bouche du lanceur. */
+  swallowUnit(victim: Unit, by: Unit, effect: Extract<EffectDef, { type: 'swallow' }>): void {
+    if (victim.state === 'dead' || victim.swallowed) return;
+    victim.swallowed = { by: by.index, until: this.time + effect.duration, effect };
+    victim.vx = victim.vy = victim.kx = victim.ky = 0;
+    victim.charging = false;
+    victim.castUntil = 0;
+    victim.stunTimer = 0;
+    victim.gag = 'none';
+    victim.x = by.x;
+    victim.y = by.y;
+    this.releaseTarget(victim);
+    // Ceux qui la visaient la perdent de vue (ils choisiront une autre cible à leur prochaine décision).
+    for (const o of this.units) if (o.target === victim.index) this.releaseTarget(o);
+    this.events.push({ type: 'swallow', unit: victim.index, by: by.index, duration: effect.duration });
+  }
+
+  /** Recrachée devant son mangeur, en vrille (envol) ; hurt : dégâts de sortie (pas après la fin du combat). */
+  private spit(u: Unit, hurt: boolean): void {
+    const { by: byIndex, effect } = u.swallowed!;
+    u.swallowed = null;
+    const by = this.units[byIndex];
+    const t = by.target >= 0 ? this.units[by.target] : undefined;
+    let dx = t && t.state !== 'dead' && t !== u ? t.x - by.x : by.facing;
+    let dy = t && t.state !== 'dead' && t !== u ? t.y - by.y : 0;
+    const l = hypot(dx, dy) || 1;
+    dx /= l;
+    dy /= l;
+    u.x = by.x + dx * (by.radius + u.radius + 2);
+    u.y = by.y + dy * (by.radius + u.radius + 2);
+    this.clampToField(u);
+    this.events.push({ type: 'spit', unit: u.index, by: byIndex });
+    if (!hurt) return;
+    u.kx = (dx * effect.force) / u.mass;
+    u.ky = (dy * effect.force) / u.mass;
+    this.launchUnit(u, effect.lift / Math.sqrt(u.mass));
+    const source = by.state === 'dead' ? null : by;
+    const dmg = (source && effect.power > 0 ? this.rollDamage(source, source.damage * effect.power) : 0) + effect.amount;
+    if (dmg > 0) this.applyDamage(u, dmg, source, dx, dy, 0);
   }
 
   private nearest(u: Unit, accept: (o: Unit) => boolean): Unit | undefined {
     let best: Unit | undefined;
     let bestD = Infinity;
     for (const o of this.units) {
-      if (o.state === 'dead' || !accept(o)) continue;
+      if (o.state === 'dead' || o.swallowed || !accept(o)) continue;
       const d = hypot(o.x - u.x, o.y - u.y);
       if (d < bestD) {
         bestD = d;

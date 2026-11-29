@@ -1,5 +1,5 @@
 {
-  "$comment": "Thème de Noël (?theme=noel) : mêmes règles, autres assets. Seul ce qui change est listé ; le reste vient de assets.manifest.json. Sprites du thème dans public/sprites/themes/noel/ (npm run sprites -- pixellab <dossier> <clés…> --theme=noel les ajoute ici). Pack « Calendrier de l'Avent » : brief dans le Claude Doc de Clément ; assets et prompts dans docs/sprites.md (Pack Noël). Héros de base (arcs ouverts avant le pack) : en thème noel, ils portent les skins des héros de Noël du même rôle (Bob → Marcel, Kevin → Carl, Gertrude → Triple T, Grok → Gros Glaçon, Snik → Mimic, Morva → Grunch) et prennent leur nom (labels.heroes) ; règles inchangées (Gertrude n'a pas la batte de Triple T).",
+  "$comment": "Thème de Noël (?theme=noel) : mêmes règles, autres assets. Seul ce qui change est listé ; le reste vient de assets.manifest.json. Sprites du thème dans public/sprites/themes/noel/ (npm run sprites -- pixellab <dossier> <clés…> --theme=noel les ajoute ici). Pack « Calendrier de l'Avent » : brief dans le Claude Doc de Clément ; assets et prompts dans docs/sprites.md (Pack Noël). Héros de base (arcs ouverts avant le pack) : en thème noel, ils portent les skins des héros de Noël du même rôle (Bob → Marcel, Kevin → Karl, Gertrude → Triple T, Grok → Gros Glaçon, Snik → Le Mimique, Morva → Le Grunge) et prennent leur nom (labels.heroes) ; règles inchangées (Gertrude n'a pas la batte de Triple T).",
   "name": "Lutins vs Vilains — Calendrier de l'Avent",
   "teams": {
     "gnomes": {
@@ -14,11 +14,11 @@
     }
   },
   "heroes": [
-    "marcel",
     "carl",
     "triple_t",
-    "glacon",
+    "pain_epices",
     "mimic",
+    "glacon",
     "gobbo"
   ],
   "biome": "noel",
@@ -75,10 +75,22 @@
       "meteor": "BOULE PIÉGÉE !"
     },
     "heroes": {
-      "kevin": { "name": "Carl", "label": "le méga lutin" },
-      "gertrude": { "name": "Triple T", "label": "la batte de Noël" },
-      "snik": { "name": "Mimic", "label": "le cadeau piégé" },
-      "morva": { "name": "Grunch", "label": "le faux Père Noël" }
+      "kevin": {
+        "name": "Karl",
+        "label": "le Méga lutin"
+      },
+      "gertrude": {
+        "name": "Triple T",
+        "label": "la batte de Noël"
+      },
+      "snik": {
+        "name": "Le Mimique",
+        "label": "le cadeau gourmand"
+      },
+      "morva": {
+        "name": "Le Grunge",
+        "label": "le sournois"
+      }
     }
   },
   "manifest": {
@@ -1458,134 +1470,6 @@
           "mark": "staff"
         }
       },
-      "hero_marcel": {
-        "type": "spritesheet",
-        "url": "sprites/themes/noel/hero_marcel.png",
-        "frameWidth": 64,
-        "frameHeight": 64,
-        "size": 37,
-        "directions": 8,
-        "animations": {
-          "attack": {
-            "frames": [
-              1,
-              2,
-              3,
-              4,
-              5,
-              6
-            ],
-            "fps": 14,
-            "hit": 3
-          },
-          "death": {
-            "frames": [
-              7,
-              8,
-              9,
-              10,
-              11,
-              12,
-              13
-            ],
-            "fps": 10
-          },
-          "walk": {
-            "frames": [
-              14,
-              15,
-              16,
-              17,
-              18,
-              19
-            ],
-            "fps": 10
-          },
-          "idle": {
-            "frames": [
-              0
-            ],
-            "fps": 1
-          },
-          "stroll": {
-            "frames": [
-              20,
-              21,
-              22,
-              23,
-              24,
-              25
-            ],
-            "fps": 8
-          },
-          "guard": {
-            "frames": [
-              26,
-              27,
-              28,
-              29,
-              30,
-              31,
-              32,
-              33
-            ],
-            "fps": 8
-          },
-          "cheer": {
-            "frames": [
-              34,
-              35,
-              36,
-              37,
-              38,
-              39,
-              40,
-              41,
-              42
-            ],
-            "fps": 10
-          },
-          "toast": {
-            "frames": [
-              43,
-              44,
-              45,
-              46,
-              47,
-              48,
-              49,
-              50,
-              51
-            ],
-            "fps": 8
-          },
-          "sulk": {
-            "frames": [
-              52,
-              53,
-              54,
-              55,
-              56,
-              57,
-              58,
-              59,
-              60
-            ],
-            "fps": 9
-          }
-        },
-        "bricks": {
-          "death": "stay"
-        },
-        "placeholder": {
-          "body": "gnome",
-          "size": 22,
-          "color": "#3fa84a",
-          "accent": "#d83b3b",
-          "mark": "helmet",
-          "outline": "#fff4c2"
-        }
-      },
       "hero_triple_t": {
         "type": "spritesheet",
         "url": "sprites/themes/noel/hero_triple_t.png",
@@ -1842,8 +1726,7 @@
           "mark": "helmet",
           "outline": "#fff4c2"
         },
-        "shrinkWithHp": 0.6,
-        "rollOnCharge": true
+        "shrinkWithHp": 0.6
       },
       "hero_mimic": {
         "type": "spritesheet",
@@ -1983,7 +1866,7 @@
           "mark": "staff"
         }
       },
-      "hero_gobbo": {
+      "hero_grunge": {
         "type": "spritesheet",
         "url": "sprites/themes/noel/hero_gobbo.png",
         "frameWidth": 64,
@@ -2105,11 +1988,32 @@
         "placeholder": {
           "body": "goblin",
           "size": 20,
-          "color": "#d83b3b",
+          "color": "#4a3a6a",
           "accent": "#f4f0e0",
           "mark": "none",
           "outline": "#fff4c2"
-        }
+        },
+        "recolor": [
+          {
+            "hue": [
+              60,
+              170
+            ],
+            "to": 285,
+            "sat": 0.55,
+            "light": 0.9
+          },
+          {
+            "hue": [
+              330,
+              30
+            ],
+            "to": 190,
+            "sat": 0.5,
+            "light": 0.7
+          }
+        ],
+        "afterCast": "aura"
       },
       "toy_soldier": {
         "type": "spritesheet",
@@ -2417,6 +2321,169 @@
           "color": "#d83b3b",
           "accent": "#f4f0e0",
           "mark": "staff"
+        }
+      },
+      "hero_pain_epices": {
+        "type": "spritesheet",
+        "url": "sprites/themes/noel/gnome_mage.png",
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "size": 32,
+        "directions": 8,
+        "animations": {
+          "death": {
+            "frames": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "fps": 10
+          },
+          "walk": {
+            "frames": [
+              8,
+              9,
+              10,
+              11,
+              12,
+              13
+            ],
+            "fps": 10
+          },
+          "attack": {
+            "frames": [
+              14,
+              15,
+              16,
+              17,
+              18,
+              19
+            ],
+            "fps": 14,
+            "hit": 5
+          },
+          "hurt": {
+            "frames": [
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ],
+            "fps": 16
+          },
+          "kick": {
+            "frames": [
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32
+            ],
+            "fps": 14,
+            "hit": 3
+          },
+          "idle": {
+            "frames": [
+              0
+            ],
+            "fps": 1
+          },
+          "stroll": {
+            "frames": [
+              33,
+              34,
+              35,
+              36,
+              37,
+              38
+            ],
+            "fps": 8
+          },
+          "guard": {
+            "frames": [
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46
+            ],
+            "fps": 8
+          },
+          "cheer": {
+            "frames": [
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55
+            ],
+            "fps": 10
+          },
+          "toast": {
+            "frames": [
+              56,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62,
+              63,
+              64
+            ],
+            "fps": 8
+          },
+          "sulk": {
+            "frames": [
+              65,
+              66,
+              67,
+              68,
+              69,
+              70,
+              71,
+              72,
+              73
+            ],
+            "fps": 9
+          }
+        },
+        "placeholder": {
+          "body": "gnome",
+          "size": 14,
+          "color": "#c8803a",
+          "accent": "#f4f0e0",
+          "mark": "staff",
+          "outline": "#fff4c2"
+        },
+        "recolor": [
+          {
+            "hue": [
+              0,
+              360
+            ],
+            "to": 26,
+            "sat": 0.8,
+            "light": 0.95
+          }
+        ],
+        "bricks": {
+          "death": "stay"
         }
       },
       "hero_bob": {
@@ -3204,11 +3271,31 @@
         "placeholder": {
           "body": "goblin",
           "size": 20,
-          "color": "#d83b3b",
+          "color": "#4a3a6a",
           "accent": "#f4f0e0",
           "mark": "none",
           "outline": "#fff4c2"
-        }
+        },
+        "recolor": [
+          {
+            "hue": [
+              60,
+              170
+            ],
+            "to": 285,
+            "sat": 0.55,
+            "light": 0.9
+          },
+          {
+            "hue": [
+              330,
+              30
+            ],
+            "to": 190,
+            "sat": 0.5,
+            "light": 0.7
+          }
+        ]
       }
     },
     "accessories": {
@@ -3445,7 +3532,16 @@
         "hype": "sprites/themes/noel/arena/dj_villain_hype.png",
         "frame": 64,
         "scale": 0.85,
-        "records": [[16, 8], [39, 8]]
+        "records": [
+          [
+            16,
+            8
+          ],
+          [
+            39,
+            8
+          ]
+        ]
       },
       "djBottom": {
         "booth": "sprites/themes/noel/arena/dj_booth_back.png",
@@ -3453,14 +3549,30 @@
         "hype": "sprites/themes/noel/arena/dj_elf_back_hype.png",
         "frame": 64,
         "scale": 0.85,
-        "records": [[15, 7], [40, 7]]
+        "records": [
+          [
+            15,
+            7
+          ],
+          [
+            40,
+            7
+          ]
+        ]
       },
       "steps": {
         "icing": "#fbf4ea",
         "riser": "#5e3016",
-        "candies": ["#d8282e", "#2fa84a", "#f2c230"]
+        "candies": [
+          "#d8282e",
+          "#2fa84a",
+          "#f2c230"
+        ]
       },
-      "wallStripes": ["#d8282e", "#f6f0e8"],
+      "wallStripes": [
+        "#d8282e",
+        "#f6f0e8"
+      ],
       "menu": {
         "pattern": "sprites/themes/noel/ui/pattern.png",
         "card": "sprites/themes/noel/ui/card.png",
@@ -3657,7 +3769,9 @@
         ]
       },
       "easterEggs": {
-        "emperorFall": { "line": "MES PLATINES !" }
+        "emperorFall": {
+          "line": "MES PLATINES !"
+        }
       },
       "reveal": {
         "style": "gifts",
@@ -3677,7 +3791,12 @@
           "#7a4ac8"
         ],
         "giftsTitle": "AIDEZ LES {team}\nEN COMMENTAIRE",
-        "comeback": ["DEMAIN JE REVIENS PLUS FORT !", "VOUS NE PERDEZ RIEN POUR ATTENDRE !", "LA REVANCHE, C'EST DEMAIN !", "RIRA BIEN QUI RIRA DEMAIN !"],
+        "comeback": [
+          "DEMAIN JE REVIENS PLUS FORT !",
+          "VOUS NE PERDEZ RIEN POUR ATTENDRE !",
+          "LA REVANCHE, C'EST DEMAIN !",
+          "RIRA BIEN QUI RIRA DEMAIN !"
+        ],
         "rarity": {
           "giant_snowball": "legendary",
           "chicken_launcher": "epic",

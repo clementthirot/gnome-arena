@@ -451,3 +451,22 @@ Sans ces fichiers (thème de base), bande unie à double liseré, sans cadre ni 
 Pluie de cadeaux (retour de Clément du 29/11, 22 h) : plus de zone qui se resserre ; cadence qui s'accélère
 (`accel`), trois tailles (vert petit 11 px, rouge moyen 16 px, violet gros 24 px, rayons d'explosion 12/18/28) ;
 les cadeaux visent plutôt le camp qui mène et, à 6 combattants ou moins, plus personne ne fuit (`brawlBelow`).
+
+## Mécaniques uniques des héros : sprites remappés, visuels à valider (29/11/2026)
+
+Aucune génération : les six héros réutilisent des images existantes (règle d'économie d'assets).
+- Karl : `hero_carl` (inchangé). Mode Giga : copie noir et blanc contrastée de ses propres images, créée au chargement
+  (`monoTexture`, src/render/recolor.ts), un tiers plus grande.
+- Le Mimique : `hero_mimic`. Triple T : `hero_triple_t`. Gros Glaçon : `hero_glacon` (plus de `rollOnCharge` : la boule
+  ne tourne que pendant sa roulade, par rotation du sprite).
+- Le Pain d'épices mage : `hero_pain_epices` = `gnome_mage.png` du thème recoloré en brun biscuit (champ `recolor`
+  du manifeste ; les blancs restent, ils font le glaçage).
+- Le Grunge : `hero_grunge` = `hero_gobbo.png` recoloré (peau violette, costume gris anthracite) pour s'éloigner du
+  Grinch ; Morva le porte aussi en thème Noël.
+
+Visuels manquants, à générer seulement après validation :
+1. Le Grunge : silhouette propre (aujourd'hui celle du faux Père Noël recoloré).
+2. Le Pain d'épices mage : vrai personnage biscuit (aujourd'hui le mage gnome recoloré, sprite 32 px agrandi).
+3. Gros Glaçon en boule : une animation de rotation (aujourd'hui le sprite debout qui tourne).
+4. Animations de signature : Triple T qui arme sa batte, mage bras levés, Mimique bouche ouverte, Karl mâchoire carrée
+   et regard de côté (aujourd'hui des poses par déformation du sprite et des particules).

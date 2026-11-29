@@ -31,37 +31,103 @@ describe('pack Noël : héros et capacités', () => {
     expect(strip(a)).toEqual(strip(b));
   });
 
-  it('les deux invocations sont strictement symétriques', () => {
-    const a = data.equipment.find((e) => e.id === 'toy_soldiers')!;
-    const b = data.equipment.find((e) => e.id === 'mimic_gifts')!;
-    const strip = (e: typeof a) => JSON.parse(JSON.stringify(e, (k, v) => (['id', 'label', 'short', 'units', 'unit', 'visual', 'description', 'gnomes', 'goblins'].includes(k) ? undefined : v)));
-    expect(strip(a)).toEqual(strip(b));
-  });
-
-  it('la transformation fige des unités ennemies, jamais les héros', () => {
-    let transformed = 0;
+  it('la transformation fige 3 à 5 ennemis, jamais les héros ni une unité déjà transformée ou avalée', () => {
+    let clouds = 0;
     for (let s = 1; s <= 6; s++) {
       const b = new Battle(data, { seed: s, heroes: NOEL });
-      for (const { e } of run(b)) {
-        if (e.type !== 'transform') continue;
-        transformed++;
-        expect(b.units[e.unit].hero).toBeFalsy();
+      while (!b.result) {
+        b.step();
+        const batch = b.events.filter((e) => e.type === 'transform');
+        if (batch.length) {
+          clouds++;
+          expect(batch.length).toBeGreaterThanOrEqual(3);
+          expect(batch.length).toBeLessThanOrEqual(5);
+        }
+        for (const e of batch) expect(b.units[e.unit].hero).toBeFalsy();
+        for (const u of b.units) expect(Boolean(u.swallowed) && u.transformUntil > b.time).toBe(false);
       }
     }
-    expect(transformed).toBeGreaterThan(0);
+    expect(clouds).toBeGreaterThan(0);
   });
 
-  it('Grunch invoque ses cadeaux mimiques à côté de lui (plus de soldats de bois côté Lutins)', () => {
-    const seen = new Set<string>();
+  it('chaque signature respecte son plafond par combat', () => {
     for (let s = 1; s <= 6; s++) {
       const b = new Battle(data, { seed: s, heroes: NOEL });
-      for (const { e } of run(b)) if (e.type === 'spawn') seen.add(b.units[e.unit].defId);
+      run(b);
+      for (const u of b.units) {
+        u.abilities.forEach((a, i) => {
+          if (a.special?.maxUses !== undefined) expect(u.specialUses[i]).toBeLessThanOrEqual(a.special.maxUses);
+        });
+      }
     }
-    expect(seen.has('toy_soldier')).toBe(false);
-    expect(seen.has('mimic_gift')).toBe(true);
   });
 
-  it('la batte de Triple T envoie valser la troupe, jamais les héros', () => {
+  it('Karl passe en mode Giga une seule fois par combat, sous son seuil de PV', () => {
+    let giga = 0;
+    for (let s = 1; s <= 8; s++) {
+      const b = new Battle(data, { seed: s, heroes: NOEL });
+      const karl = b.units.find((u) => u.hero?.id === 'carl')!;
+      let count = 0;
+      while (!b.result) {
+        const before = karl.hp;
+        b.step();
+        for (const e of b.events) {
+          if (e.type !== 'buff' || e.unit !== karl.index) continue;
+          count++;
+          expect(before).toBeLessThanOrEqual(karl.maxHp * 0.25 + 1e-9);
+        }
+      }
+      expect(count).toBeLessThanOrEqual(1);
+      giga += count;
+    }
+    expect(giga).toBeGreaterThan(0);
+  });
+
+  it('le Mimique avale un lutin (hors du combat, intouchable) puis le recrache', () => {
+    let spat = 0;
+    for (let s = 1; s <= 6; s++) {
+      const b = new Battle(data, { seed: s, heroes: NOEL });
+      const inside = new Set<number>();
+      while (!b.result) {
+        b.step();
+        for (const e of b.events) {
+          if (e.type === 'swallow') {
+            expect(b.units[e.by].hero?.id).toBe('mimic');
+            expect(b.units[e.unit].hero).toBeFalsy();
+            inside.add(e.unit);
+          }
+          if (e.type === 'spit') {
+            expect(inside.has(e.unit)).toBe(true);
+            inside.delete(e.unit);
+            spat++;
+          }
+        }
+        for (const u of b.units) if (u.state !== 'dead' && u.target >= 0) expect(b.units[u.target].swallowed).toBeNull();
+      }
+    }
+    expect(spat).toBeGreaterThan(0);
+  });
+
+  it('Gros Glaçon roule, renverse et finit étourdi ; il ne charge plus', () => {
+    let rolls = 0;
+    for (let s = 1; s <= 6; s++) {
+      const b = new Battle(data, { seed: s, heroes: NOEL });
+      const glacon = b.units.find((u) => u.hero?.id === 'glacon')!;
+      expect(glacon.role.charge).toBeUndefined();
+      while (!b.result) {
+        b.step();
+        for (const e of b.events) {
+          if (e.type === 'roll' && e.phase === 'end' && e.unit === glacon.index && glacon.state !== 'dead' && glacon.z <= 0) {
+            rolls++;
+            expect(glacon.stunTimer).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+    expect(rolls).toBeGreaterThan(0);
+  });
+
+  it('la batte de Triple T, armée puis frappée, envoie valser la troupe autour de lui, jamais les héros', () => {
     let swings = 0;
     let flying = 0;
     for (let s = 1; s <= 6; s++) {
@@ -70,10 +136,8 @@ describe('pack Noël : héros et capacités', () => {
         b.step();
         let batter = -1;
         for (const e of b.events) {
-          // Les envols qui suivent directement le coup (avant l'action d'une autre unité) sont ceux de la batte ;
-          // un mort projeté par son K.O. ne compte pas.
-          if (!['effect', 'hit', 'death', 'launch'].includes(e.type)) batter = -1;
-          if (e.type === 'special' && e.ability === 'home_run') {
+          if (!['effect', 'hit', 'death', 'launch', 'cast'].includes(e.type)) batter = -1;
+          if (e.type === 'cast' && e.ability === 'home_run') {
             batter = e.unit;
             swings++;
           }
@@ -103,7 +167,7 @@ describe('pack Noël : upgrades votables', () => {
     const ids = votablePool({}, data).map((e) => e.id);
     expect(ids).not.toContain('giant_snowball');
     expect(ids).not.toContain('sleigh_bells');
-    expect(ids).not.toContain('forge_slam');
+    expect(ids).not.toContain('giga_mode');
   });
 
   it('le pool du thème Noël contient les deux nouveautés et aucune capacité innée', () => {
@@ -113,6 +177,6 @@ describe('pack Noël : upgrades votables', () => {
   });
 
   it('un arc refuse une capacité innée dans son pool', () => {
-    expect(() => parseArc({ id: 'x', title: 'X', heroes: noel.heroes, upgrades: ['forge_slam', 'grenades'], episodes: [] }, data)).toThrow();
+    expect(() => parseArc({ id: 'x', title: 'X', heroes: noel.heroes, upgrades: ['giga_mode', 'grenades'], episodes: [] }, data)).toThrow();
   });
 });

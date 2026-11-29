@@ -33,6 +33,8 @@ export interface UnitView {
   trailAt?: number;
   /** Apparence de transformation affichée à la place du sprite (pain d'épices, charbon). */
   skin?: Phaser.GameObjects.Image;
+  /** Liseré aux couleurs du camp derrière l'apparence de transformation : on sait toujours qui est qui. */
+  skinRim?: Phaser.GameObjects.Image;
   /** Le sprite rapetisse avec les PV (part de taille gardée à 0 PV) ; 1 = taille fixe. */
   shrinkMin?: number;
   /** Roule sur lui-même pendant ses charges (bonhomme de neige). */
