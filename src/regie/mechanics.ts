@@ -158,14 +158,15 @@ export function mechanicsSection(data: GameData, el: El): HTMLElement {
     const categories = [...new Set(shown.map((m) => m.category))];
     for (const cat of categories) {
       const rows = shown.filter((m) => m.category === cat);
-      const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Mécanique'), el('th', {}, 'Ce que ça fait'), el('th', {}, 'Données'), el('th', {}, 'Assets'), el('th', {}, 'Tri'))));
+      const th = (label: string, width: string) => el('th', { style: `width:${width}` }, label);
+      const table = el('table', { style: 'table-layout:fixed;width:100%;font-size:13px' }, el('thead', {}, el('tr', {}, th('Mécanique', '18%'), th('Ce que ça fait', '38%'), th('Données', '14%'), th('Assets', '15%'), th('Tri', '15%'))));
       const tbody = el('tbody');
       for (const m of rows) {
         const t = triage[m.id] ?? { verdict: '' as Verdict, note: '' };
         const verdict = el('select', { 'aria-label': `Tri de ${m.name}` });
         for (const v of ['', 'garder', 'revoir', 'retirer']) verdict.append(el('option', { value: v }, v || '—'));
         verdict.value = t.verdict;
-        const note = el('input', { type: 'text', placeholder: 'note', 'aria-label': `Note sur ${m.name}` });
+        const note = el('input', { type: 'text', placeholder: 'note', style: 'width:100%;margin-top:4px', 'aria-label': `Note sur ${m.name}` });
         note.value = t.note;
         const save = () => {
           triage[m.id] = { verdict: verdict.value as Verdict, note: note.value };
@@ -176,7 +177,7 @@ export function mechanicsSection(data: GameData, el: El): HTMLElement {
         const assets = el('td');
         m.assets.forEach((a, i) => {
           if (i) assets.append(' ');
-          assets.append(el('code', { style: STATE_STYLE[assetState(a)], title: assetState(a) }, a));
+          assets.append(el('code', { style: `${STATE_STYLE[assetState(a)]};display:inline-block;font-size:11px`, title: assetState(a) }, a));
         });
         tbody.append(el('tr', {}, el('td', {}, m.name), el('td', {}, m.what), el('td', { class: 'muted' }, m.data), assets, el('td', {}, verdict, ' ', note)));
       }
