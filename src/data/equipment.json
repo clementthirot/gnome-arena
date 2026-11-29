@@ -427,6 +427,39 @@
     }
   },
   {
+    "id": "home_run",
+    "label": "Coup de batte",
+    "short": "batte",
+    "visual": "acc_none",
+    "innate": true,
+    "special": {
+      "maxRange": 8,
+      "cooldown": 2.6,
+      "effects": [
+        {
+          "type": "damage",
+          "power": 2.5,
+          "knockback": 100,
+          "visual": "bat_bonk"
+        },
+        {
+          "type": "damage",
+          "power": 1.4,
+          "radius": 14,
+          "edge": 0.6
+        },
+        {
+          "type": "launch",
+          "force": 380,
+          "lift": 190,
+          "radius": 14,
+          "edge": 0.7,
+          "heroes": false
+        }
+      ]
+    }
+  },
+  {
     "id": "toy_soldiers",
     "label": "Soldats de bois",
     "short": "soldats",

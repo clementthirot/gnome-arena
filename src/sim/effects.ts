@@ -165,7 +165,7 @@ function runEffect(host: EffectHost, effect: EffectDef, base: EffectContext): vo
     }
     case 'launch': {
       host.queryUnits(ctx.x, ctx.y, effect.radius + host.maxRadius, (u) => {
-        if (!canHit(u, ctx, effect.friendlyFire)) return;
+        if (!canHit(u, ctx, effect.friendlyFire) || (u.hero && !effect.heroes)) return;
         const d = hypot(u.x - ctx.x, u.y - ctx.y);
         if (d > effect.radius + u.radius) return;
         const k = 1 - (1 - effect.edge) * Math.min(1, d / (effect.radius + u.radius));

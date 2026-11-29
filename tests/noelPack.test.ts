@@ -51,14 +51,41 @@ describe('pack Noël : héros et capacités', () => {
     expect(transformed).toBeGreaterThan(0);
   });
 
-  it('Papy Boulon et Gobbo Claus invoquent leurs unités à côté d\'eux', () => {
+  it('Grunch invoque ses cadeaux mimiques à côté de lui (plus de soldats de bois côté Lutins)', () => {
     const seen = new Set<string>();
     for (let s = 1; s <= 6; s++) {
       const b = new Battle(data, { seed: s, heroes: NOEL });
       for (const { e } of run(b)) if (e.type === 'spawn') seen.add(b.units[e.unit].defId);
     }
-    expect(seen.has('toy_soldier')).toBe(true);
+    expect(seen.has('toy_soldier')).toBe(false);
     expect(seen.has('mimic_gift')).toBe(true);
+  });
+
+  it('la batte de Triple T envoie valser la troupe, jamais les héros', () => {
+    let swings = 0;
+    let flying = 0;
+    for (let s = 1; s <= 6; s++) {
+      const b = new Battle(data, { seed: s, heroes: NOEL });
+      while (!b.result) {
+        b.step();
+        let batter = -1;
+        for (const e of b.events) {
+          // Les envols qui suivent directement le coup (avant l'action d'une autre unité) sont ceux de la batte ;
+          // un mort projeté par son K.O. ne compte pas.
+          if (!['effect', 'hit', 'death', 'launch'].includes(e.type)) batter = -1;
+          if (e.type === 'special' && e.ability === 'home_run') {
+            batter = e.unit;
+            swings++;
+          }
+          if (e.type === 'launch' && batter >= 0 && b.units[e.unit].team !== b.units[batter].team && b.units[e.unit].state !== 'dead') {
+            expect(b.units[e.unit].hero).toBeFalsy();
+            flying++;
+          }
+        }
+      }
+    }
+    expect(swings).toBeGreaterThan(0);
+    expect(flying).toBeGreaterThan(0);
   });
 
   it('le combat Noël reste déterministe', () => {

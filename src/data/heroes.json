@@ -212,11 +212,11 @@
     }
   },
   {
-    "id": "mere_noel",
-    "name": "Mère Noël",
-    "label": "la magicienne",
+    "id": "carl",
+    "name": "Carl",
+    "label": "le méga lutin",
     "base": "gnome_mage",
-    "visual": "hero_mere_noel",
+    "visual": "hero_carl",
     "personality": "cautious",
     "stats": {
       "hp": 2.8,
@@ -225,7 +225,7 @@
       "size": 1.6,
       "mass": 1.6
     },
-    "rival": "fouettard",
+    "rival": "mimic",
     "upgrades": [
       "gingerbread_cloud",
       "rolling_pin"
@@ -233,25 +233,26 @@
     "active": false,
     "quotes": {
       "cry": [
-        "Au four, les vilains !",
-        "Qui veut du pain d'épices ?"
+        "ADMIREZ CES BICEPS !",
+        "C'EST L'HEURE DU PUMP !",
+        "SENTEZ LA PUISSANCE !"
       ],
       "fear": [
-        "Oh, mes biscuits !"
+        "Pas mes abdos !"
       ],
       "win": [
-        "Tout chaud sorti du four !",
-        "Joyeux Noël !"
+        "Trop facile, même pas chaud.",
+        "Qui veut une photo ?"
       ]
     },
     "roleSpell": false
   },
   {
-    "id": "papy_boulon",
-    "name": "Papy Boulon",
-    "label": "l'inventeur",
+    "id": "triple_t",
+    "name": "Triple T",
+    "label": "la batte de Noël",
     "base": "gnome_melee",
-    "visual": "hero_papy_boulon",
+    "visual": "hero_triple_t",
     "personality": "reckless",
     "stats": {
       "hp": 3,
@@ -262,19 +263,21 @@
     },
     "rival": "gobbo",
     "upgrades": [
-      "toy_soldiers"
+      "home_run"
     ],
     "active": false,
     "quotes": {
       "cry": [
-        "En avant, mes jouets !",
-        "Un tour de clé !"
+        "HOME RUN !",
+        "BATTE EN BOIS, CŒUR DE BOIS !",
+        "AU FOND DES GRADINS !"
       ],
       "fear": [
-        "Mon dos !"
+        "Ça fait des échardes !"
       ],
       "win": [
-        "Encore une invention géniale !"
+        "Coup de circuit !",
+        "Joyeux Noël, la batte !"
       ]
     }
   },
@@ -312,11 +315,11 @@
     }
   },
   {
-    "id": "fouettard",
-    "name": "Père Fouettard",
-    "label": "le magicien",
+    "id": "mimic",
+    "name": "Mimic",
+    "label": "le cadeau piégé",
     "base": "goblin_shaman",
-    "visual": "hero_fouettard",
+    "visual": "hero_mimic",
     "personality": "sneaky",
     "stats": {
       "hp": 2.8,
@@ -325,7 +328,7 @@
       "size": 1.6,
       "mass": 1.5
     },
-    "rival": "mere_noel",
+    "rival": "carl",
     "upgrades": [
       "coal_cloud",
       "big_sack"
@@ -333,22 +336,23 @@
     "active": false,
     "quotes": {
       "cry": [
-        "Du charbon pour tout le monde !",
-        "Dans le sac !"
+        "OUVREZ-MOI… HÉ HÉ !",
+        "CROC CROC !",
+        "UN CADEAU POUR TOI !"
       ],
       "fear": [
-        "Pas le martinet !"
+        "Pas le papier !"
       ],
       "win": [
-        "Hé hé hé…",
-        "Pas sages !"
+        "Miam… pas sage !",
+        "Surprise !"
       ]
     },
     "roleSpell": false
   },
   {
     "id": "gobbo",
-    "name": "Gobbo Claus",
+    "name": "Grunch",
     "label": "le faux Père Noël",
     "base": "goblin_melee",
     "visual": "hero_gobbo",
@@ -360,7 +364,7 @@
       "size": 1.6,
       "mass": 1.8
     },
-    "rival": "papy_boulon",
+    "rival": "triple_t",
     "upgrades": [
       "mimic_gifts"
     ],

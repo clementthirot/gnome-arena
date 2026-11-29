@@ -306,6 +306,11 @@ Fait :
 - **Héros** : Marcel l'Enclume (onde de choc), Mère Noël (nuage pain d'épice + rouleau géant), Papy Boulon (soldats de bois)
   contre Gros Glaçon (charge roulée, rapetisse avec ses PV), Père Fouettard (nuage de charbon + sac qui avale et recrache),
   Gobbo Claus (cadeaux mimiques). Transformations et invocations strictement symétriques (test).
+  Le 29/11/2026, à la demande de Clément : Mère Noël devient **Carl** (méga lutin musclé torse nu, mêmes capacités),
+  Papy Boulon devient **Triple T** (bonhomme de bois à bonnet et écharpe, batte à guirlandes : coup spécial `home_run`
+  qui assomme sa cible et envoie valser la troupe autour, jamais les héros ; il n'invoque plus de soldats de bois),
+  le Père Fouettard devient **Mimic** (cadeau bleu à dents, mêmes capacités), Gobbo Claus s'appelle **Grunch**.
+  En thème Noël, Kevin, Gertrude, Snik et Morva portent ces costumes et ces noms (Morva → Grunch). Équilibre 50/50 sur 1000 seeds.
 - **Upgrades** : les 6 reskins du brief (libellés du thème, mêmes stats) et 2 nouvelles, Boule à neige géante et Grelots du traîneau.
 - **Événement** : boule de Noël piégée (le météore rhabillé : ombre annoncée, explosion de zone).
 - **Arène et interface** : sol enneigé, gradins en pain d'épice, neige qui tombe, jauge en sucre d'orge, cadres en pain

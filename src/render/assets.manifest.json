@@ -2271,7 +2271,7 @@
         "outline": "#fff4c2"
       }
     },
-    "hero_mere_noel": {
+    "hero_carl": {
       "type": "spritesheet",
       "url": "sprites/gnome_mage.png",
       "frameWidth": 48,
@@ -2432,7 +2432,7 @@
         "mark": "staff"
       }
     },
-    "hero_papy_boulon": {
+    "hero_triple_t": {
       "type": "spritesheet",
       "url": "sprites/hero_gertrude.png",
       "frameWidth": 48,
@@ -2656,7 +2656,7 @@
         "outline": "#fff4c2"
       }
     },
-    "hero_fouettard": {
+    "hero_mimic": {
       "type": "spritesheet",
       "url": "sprites/goblin_shaman.png",
       "frameWidth": 48,
@@ -3407,6 +3407,11 @@
       "equipment": "iron_pot"
     },
     "specials": {
+      "home_run": {
+        "text": "BONK !",
+        "color": "#ffe14a",
+        "size": 44
+      },
       "fan_whistle": {
         "text": "TUUUT !",
         "color": "#ffe14a",
@@ -3750,6 +3755,13 @@
       "color": "#ffd23a",
       "accent": "#fff6c0",
       "size": 2,
+      "duration": 0.35
+    },
+    "bat_bonk": {
+      "kind": "ring",
+      "color": "#ffe14a",
+      "accent": "#ffffff",
+      "size": 3,
       "duration": 0.35
     }
   },

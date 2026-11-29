@@ -91,14 +91,14 @@ partir des votes précédents, donc chaque épisode publié reste rejouable à l
 
 ### Pack Noël « Calendrier de l'Avent »
 
-Lutins contre Vilains, mêmes règles : six héros propres au pack (Marcel l'Enclume, Mère Noël, Papy Boulon contre
-Gros Glaçon, Père Fouettard, Gobbo Claus), upgrades rhabillées et deux nouvelles (Boule à neige géante, Grelots du
+Lutins contre Vilains, mêmes règles : six héros propres au pack (Marcel l'Enclume, Carl le méga lutin, Triple T et sa
+batte contre Gros Glaçon, Mimic le cadeau piégé, Grunch le faux Père Noël), upgrades rhabillées et deux nouvelles (Boule à neige géante, Grelots du
 traîneau), arène enneigée, cadeaux qui s'ouvrent à la place des rouleaux. Gnomes contre Gobelins reste l'arc par défaut.
 
 ```bash
 npm run episode -- close                                  # un seul arc ouvert à la fois
 npm run episode -- new-arc --id noel --theme noel         # roster, biome et pool d'upgrades du thème
-npm run bench -- --heroes marcel,mere_noel,papy_boulon,glacon,fouettard,gobbo   # équilibre du pack
+npm run bench -- --heroes marcel,carl,triple_t,glacon,mimic,gobbo   # équilibre du pack
 ```
 
 Aperçu sans arc : `?theme=noel`. Détails des assets et prompts : `docs/sprites.md`.

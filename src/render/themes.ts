@@ -10,7 +10,7 @@
 //   heroes    roster du pack quand aucun arc n'est ouvert (?theme=noel&seed=3) ; un arc garde le sien
 //   biome     biome par défaut sans arc (décor seulement si ses règles physiques sont neutres)
 //   upgrades  pool d'upgrades votables proposé par la régie pour un nouvel arc de ce thème
-//   labels    noms affichés à l'écran (upgrades, unités, incidents) : du texte seulement, les règles ne changent pas
+//   labels    noms affichés à l'écran (upgrades, unités, incidents, héros) : du texte seulement, les règles ne changent pas
 
 export interface TeamLook {
   label?: string;
@@ -26,6 +26,8 @@ export interface ThemeLabels {
   units?: Record<string, string>;
   /** Incidents d'arène (annonce à l'écran). */
   events?: Record<string, string>;
+  /** Héros : nom et surnom affichés (ex. Morva s'appelle Grunch quand elle porte le costume du thème). */
+  heroes?: Record<string, { name?: string; label?: string }>;
 }
 
 export interface ThemeFile {
@@ -91,6 +93,7 @@ interface Labelled {
   equipment: { id: string; label: string; short: string }[];
   units: { id: string; label: string }[];
   events: { id: string; label: string }[];
+  heroes?: { id: string; name: string; label: string }[];
 }
 
 /**
@@ -103,5 +106,6 @@ export function applyThemeLabels<T extends Labelled>(data: T, file: ThemeFile = 
   for (const e of data.equipment) Object.assign(e, l.equipment?.[e.id] ?? {});
   for (const u of data.units) if (l.units?.[u.id]) u.label = l.units[u.id];
   for (const ev of data.events) if (l.events?.[ev.id]) ev.label = l.events[ev.id];
+  for (const h of data.heroes ?? []) Object.assign(h, l.heroes?.[h.id] ?? {});
   return data;
 }

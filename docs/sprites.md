@@ -378,3 +378,23 @@ bénéficiaire, « recevra le prochain cadeau »), portrait en grand à droite, 
 | ui/comment_bubble.png | `art.menu.bubble` | `create-image-pixen` 64, seed 6721 | white comment speech bubble icon with three dots, small red Christmas ribbon bow on top, cartoon |
 
 Sans ces fichiers (thème de base), étiquette crème dessinée, ni houx ni bulle. 4 générations.
+
+## Carl, Triple T et Mimic remplacent trois héros Noël (PixelLab, 29/11/2026)
+
+Demande de Clément (références de style : son gnome musclé, un « Triple T » de Noël, un mimic cadeau bleu). Personnages
+`create-character-v3` (64 px, `low top-down`, template `mannequin`, contour noir), deux graines chacun, la meilleure gardée.
+Animations comme les autres héros Noël : templates `running-6-frames`, `walking-6-frames`, `fight-stance-idle-8-frames`,
+`falling-back-death`, `cross-punch`, `throw-object`, `jumping-1` (cheer, sud) ; toast et sulk en v3 (sud, 8 images).
+Sheets assemblées dans la disposition des anciennes (colonne 0 rotation, puis walk, attack, death, stroll, guard,
+cheer, toast, sulk, throw), sans le script `pixellab` (colonnes v3 recadrées au centre).
+
+| Clé (remplace) | Seed | character_id | Prompt |
+| --- | --- | --- | --- |
+| hero_carl (hero_mere_noel, aussi Kevin) | 6802 | 3752eac0-1b60-4a73-b958-1849a8bb026b | Huge muscular Christmas elf bodybuilder, shirtless bare chest with big pecs, six pack and bulging biceps, small pointy green elf hat with red trim and a golden bell, big pointy elf ears, short brown beard, cocky grin, red and white striped elf trousers, curled green elf shoes, fists clenched |
+| hero_triple_t (hero_papy_boulon, aussi Gertrude) | 6812 | 23f67fb3-74d6-44ca-90fa-b99b619f414a | Tall skinny wooden tiki man carved from orange-brown wood, long rectangular wooden head with big round white googly eyes and a smug smile, red Santa hat with white fur and pompom, red and white striped scarf, holding a big wooden baseball bat wrapped in colorful Christmas string lights, bare wooden feet |
+| hero_mimic (hero_fouettard, aussi Snik) | 6821 | cc037b9b-fb04-4375-971c-3da3e9d3256a | Evil mimic monster made of a dark navy blue Christmas gift box, pale blue ribbon and a big pale blue bow on top, lid half open showing rows of sharp jagged white teeth and small glowing red eyes inside, long dark red tongue hanging out, two short stubby legs |
+
+Triple T : pas de coup de poing ni de lancer, son `attack` est un coup de batte v3 (« swinging the big baseball bat hard
+in a wide horizontal arc… », 6 images + la pose de départ, `hit: 3`), joué aussi pour son coup spécial `home_run`.
+Mimic : la mort du template donnait un mannequin humain ; remplacée par une bascule v3 (« tips over onto its side, the lid
+slams shut… ») prise de profil ouest (miroir pour les directions est, vue nord pour le nord). ~190 générations en tout.

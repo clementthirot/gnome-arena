@@ -1172,6 +1172,9 @@ export class ArenaScene extends Phaser.Scene {
             this.director.request('misfire', () => s, this.battle.time);
           }
           else if (eq) this.popup(u, eq.short.toUpperCase() + ' !', '#ffe14a', TEXT.XS + 2);
+          // Coup spécial au contact (batte de Triple T) : le héros frappe avec son animation de coup.
+          const first = eq?.special?.effects[0];
+          if (!e.misfire && first?.type === 'damage' && first.radius === 0) this.playStrike(this.views[e.unit], 'attack', 0);
           break;
         }
         case 'effect':

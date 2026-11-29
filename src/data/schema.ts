@@ -166,6 +166,8 @@ const LaunchEffect = z.object({
   radius: positive,
   edge: fraction.default(0.5),
   friendlyFire: z.boolean().default(false),
+  /** false : les héros ne décollent pas (coup de batte qui n'envoie valser que la troupe). */
+  heroes: z.boolean().default(true),
 });
 
 /** Rayon instantané qui traverse tout ce qui est sur sa ligne jusqu'au mur, puis rebondit. */

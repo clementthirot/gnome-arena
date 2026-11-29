@@ -1,4 +1,4 @@
-// Mode accéléré en ligne de commande : npm run bench -- --runs 200 --from 1 [--set chemin=valeur] [--up grok:laser_goggles+iron_pot] [--heroes marcel,mere_noel,…]
+// Mode accéléré en ligne de commande : npm run bench -- --runs 200 --from 1 [--set chemin=valeur] [--up grok:laser_goggles+iron_pot] [--heroes marcel,carl,…]
 import { parseGameData, rawGameData } from '../src/data';
 import { aggregate, formatReport, simulate, spectacleScore, WINNER_LABEL } from '../src/tools/metrics';
 
@@ -38,7 +38,7 @@ const upgrades = upIndex >= 0
 // --biome neige : mesure un autre biome.
 const biomeIndex = args.indexOf('--biome');
 const biome = biomeIndex >= 0 ? args[biomeIndex + 1] : undefined;
-// --heroes marcel,mere_noel,… : un autre roster (pack de thème) que les héros actifs.
+// --heroes marcel,carl,… : un autre roster (pack de thème) que les héros actifs.
 const heroesIndex = args.indexOf('--heroes');
 const heroes = heroesIndex >= 0
   ? args[heroesIndex + 1].split(',').map((id) => {

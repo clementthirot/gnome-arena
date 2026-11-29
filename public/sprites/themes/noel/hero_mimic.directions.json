@@ -4,7 +4,7 @@
   "bodyHeight": 60,
   "scale": 1.25,
   "animations": {
-    "attack": {
+    "walk": {
       "frames": [
         1,
         2,
@@ -13,10 +13,9 @@
         5,
         6
       ],
-      "fps": 14,
-      "hit": 3
+      "fps": 10
     },
-    "walk": {
+    "attack": {
       "frames": [
         7,
         8,
@@ -25,7 +24,8 @@
         11,
         12
       ],
-      "fps": 10
+      "fps": 14,
+      "hit": 3
     },
     "death": {
       "frames": [

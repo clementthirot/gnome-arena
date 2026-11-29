@@ -1,7 +1,7 @@
 {
   "frameWidth": 64,
   "frameHeight": 64,
-  "bodyHeight": 60,
+  "bodyHeight": 62,
   "scale": 1.25,
   "animations": {
     "walk": {
@@ -110,6 +110,17 @@
         60
       ],
       "fps": 9
+    },
+    "throw": {
+      "frames": [
+        61,
+        62,
+        63,
+        64,
+        65
+      ],
+      "fps": 16,
+      "hit": 3
     }
   }
 }
