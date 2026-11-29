@@ -265,6 +265,10 @@ Fait :
   écritures concurrentes CLI/régie détectées, upgrades en double ou inconnues refusées.
 - **Révélation du vote précédent** en ouverture (machine à sous qui s'arrête sur la gagnante, % des voix, accessoire qui vole
   jusqu'au héros, « NOUVEAU ») ; combat lancé vers 4 s au lieu de 8,5 s.
+- **Face-à-face d'avant-combat** (29/11/2026, `src/render/faceoff.ts`, réglages `staging.faceoff`) : la vidéo s'ouvre zoomée
+  sur les héros alignés au centre (vilains en haut, lutins en bas) sous le titre des effectifs, ils échangent 3 répliques
+  en bulles (2 si la révélation du vote suit), échange tiré par la seed, puis dézoom, bond des héros à leur poste, musique,
+  « COMBAT ! ». Combat lancé vers 7 s (≈ 9 s avec révélation). Répliques : `exchanges` du manifeste et du thème.
 - **Fin en deux temps** (vainqueur + MVP, puis carte de vote seule dans la zone sûre), « MATCH NUL » au lieu de « VICTOIRE ÉGALITÉ »,
   fondu final qui reboucle sur la première image.
 - **Zone sûre des overlays** (`src/render/safeZone.ts`, `?safe=1`) ; barre de rapport de force verticale à gauche ; caméra

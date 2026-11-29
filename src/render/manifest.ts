@@ -215,6 +215,39 @@ const StagingSchema = z.object({
       .default({}),
   }),
   heroIntro: z.object({ enabled: z.boolean().default(true), duration: z.number().positive().default(2.8) }),
+  /**
+   * Face-à-face d'avant-combat (ouverture « quick ») : la caméra s'ouvre zoomée sur les héros des deux camps alignés
+   * au centre, ils échangent quelques répliques en bulles, puis la caméra dézoome, ils bondissent à leur poste,
+   * la musique part et le combat commence. Uniquement visuel : la simulation ne bouge pas pendant ce temps.
+   */
+  faceoff: z
+    .object({
+      enabled: z.boolean().default(true),
+      zoom: z.number().min(1).max(3).default(1.9),
+      /** Titre (effectifs) en surimpression sur le face-à-face, avant la première réplique (ms). */
+      titleMs: z.number().min(0).default(1100),
+      /** Temps de lecture d'une réplique : base + par caractère (ms). */
+      lineMs: z.number().positive().default(950),
+      perCharMs: z.number().min(0).default(28),
+      /** Blanc entre deux répliques (ms). */
+      gapMs: z.number().min(0).default(120),
+      /** Répliques jouées au plus (2 quand le vote de l'épisode précédent suit, pour garder l'ouverture courte). */
+      maxLines: z.number().int().min(1).default(3),
+      maxLinesWithVote: z.number().int().min(0).default(2),
+      /** Écart entre les rangs des deux camps et entre deux héros d'un même rang (px monde). */
+      rowGap: z.number().positive().default(52),
+      spacing: z.number().positive().default(46),
+      /** Dézoom et bond des héros vers leur poste (ms). */
+      returnMs: z.number().positive().default(650),
+      /**
+       * Échanges possibles, un tiré par la seed. Chaque réplique : camp qui parle, et éventuellement le héros (id) ;
+       * un échange qui nomme un héros absent n'est pas tiré. {foe} : nom du héros adverse qui vient de parler (ou d'en face).
+       */
+      exchanges: z
+        .array(z.array(z.object({ team: z.enum(['gnomes', 'goblins']), hero: z.string().optional(), text: z.string() })).min(1))
+        .default([]),
+    })
+    .default({}),
   /** Ouverture : « quick » (titre en surimpression, révélation du vote, combat en ≤ 4,5 s) ou « classic » (roster des héros, prono, 3-2-1). */
   intro: z.enum(['quick', 'classic']).default('quick'),
   /** Révélation du vote précédent, écran de fin et carte de vote (textes : {hero}, {upgrade}, {pct}, {team}, {n}…). */

@@ -23,6 +23,8 @@ export interface UnitView {
   whirlUntil: number;
   /** Sheet en 8 directions : direction affichée (indice dans DIRECTIONS). Absent : miroir gauche/droite. */
   dir?: number;
+  /** Direction imposée tant qu'elle est définie (face-à-face d'avant-combat : les héros se regardent). */
+  poseDir?: number;
   /** Prochain point de la traînée de vol (ms, horloge de la scène). */
   trailAt?: number;
   /** Apparence de transformation affichée à la place du sprite (pain d'épices, charbon). */

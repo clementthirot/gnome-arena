@@ -1,6 +1,8 @@
 // Ouverture d'un épisode : titre lisible dès la première image, puis, si le public a voté la fois
 // d'avant, la révélation : machine à sous sur les options, arrêt sur la gagnante (avec la part des voix),
 // l'accessoire vole jusqu'au héros et s'accroche. Combat lancé en ≤ 4,5 s (≤ 1,5 s sans révélation).
+// Avec le face-à-face (staging.faceoff), le titre se pose d'abord sur les héros alignés au centre, caméra zoomée,
+// qui échangent leurs répliques ; le dézoom lance ensuite le combat (ou la révélation).
 // La première image est aussi photographiée : l'écran de fin s'y refond pour boucler la vidéo.
 import Phaser from 'phaser';
 import type { GameData, TeamId } from '../data/schema';
@@ -29,6 +31,13 @@ export interface OpeningContext {
   /** Cadrage imposé pendant la révélation (null : retour au plan large). Sans lui, pas de recadrage. */
   frame?(target: (() => { x: number; y: number }) | null, zoom: number): void;
   emperorSays(text: string, holdMs: number): void;
+  /**
+   * Face-à-face d'avant-combat : pose les héros au centre, cadre la caméra dessus et planifie `maxLines` répliques
+   * à partir de `delayMs`. Rend la durée des répliques (ms), 0 sans face-à-face (pas de héros, désactivé).
+   */
+  faceoff?(maxLines: number, delayMs: number): number;
+  /** Fin du face-à-face : dézoom, les héros bondissent à leur poste. */
+  faceoffEnd?(): void;
   /** Lance le combat. */
   go(): void;
 }
@@ -39,6 +48,11 @@ export interface OpeningTitle {
   hook?: string;
   /** Sans révélation : « 50 GNOMES » / « vs » / « 50 GOBELINS ». */
   stack?: [string, string, string];
+  /**
+   * Posé sur le face-à-face : voile léger, textes en haut (vilains, en haut de l'arène) et en bas (lutins),
+   * pour laisser voir les héros alignés au centre dès la première image.
+   */
+  faceoff?: boolean;
 }
 
 /** Texture de la première image, photographiée au lancement (fondu de boucle de l'écran de fin). */
@@ -63,6 +77,7 @@ export function fill(template: string, values: Record<string, string | number>):
 
 /** Voile, numéro d'épisode et accroche : identiques à la première et à la dernière image. */
 export function drawOpeningTitle(scene: Phaser.Scene, title: OpeningTitle, depth: number): Phaser.GameObjects.GameObject[] {
+  if (title.faceoff) return drawFaceoffTitle(scene, title, depth);
   const { width: w, height: h } = scene.scale;
   const items: Phaser.GameObjects.GameObject[] = [scene.add.rectangle(0, 0, w, h, 0x000000, VEIL_ALPHA).setOrigin(0).setDepth(depth)];
   if (title.episode) items.push(scene.add.text(CX, 310, title.episode, textStyle(88, '#ffe14a')).setOrigin(0.5).setDepth(depth + 1));
@@ -93,10 +108,45 @@ export function drawOpeningTitle(scene: Phaser.Scene, title: OpeningTitle, depth
   return items;
 }
 
+/**
+ * Titre du face-à-face : en haut, l'épisode ou la phrase d'accroche puis l'effectif des vilains (leur camp est en haut) ;
+ * en bas, l'effectif des lutins ; « vs » entre les deux rangs de héros. Chaque bloc a son propre aplat.
+ */
+function drawFaceoffTitle(scene: Phaser.Scene, title: OpeningTitle, depth: number): Phaser.GameObjects.GameObject[] {
+  const { width: w, height: h } = scene.scale;
+  const items: Phaser.GameObjects.GameObject[] = [scene.add.rectangle(0, 0, w, h, 0x000000, 0.25).setOrigin(0).setDepth(depth)];
+  const top: Phaser.GameObjects.Text[] = [];
+  let y = SAFE.top + 40;
+  if (title.episode) {
+    top.push(scene.add.text(CX, y, title.episode, textStyle(56, '#ffe14a')).setOrigin(0.5, 0).setDepth(depth + 1));
+    y += 80;
+  }
+  if (title.hook) {
+    const hook = scene.add.text(CX, y, title.hook, textStyle(title.stack ? 30 : 38, '#ffffff', { wordWrap: { width: SAFE.centered.w - 60 }, lineSpacing: 10 })).setOrigin(0.5, 0).setDepth(depth + 1);
+    top.push(hook);
+    y += hook.height + 24;
+  }
+  const groups: Phaser.GameObjects.Text[][] = [top];
+  if (title.stack) {
+    const [a, vs, b] = title.stack;
+    top.push(scene.add.text(CX, y, b, textStyle(64, TEAM_COLORS.goblins.main)).setOrigin(0.5, 0).setDepth(depth + 1));
+    // « vs » en bas, au-dessus de l'effectif des lutins : entre les deux rangs, il cacherait les visages.
+    const bottom = scene.add.text(CX, SAFE.captionTop - 40, a, textStyle(64, TEAM_COLORS.gnomes.main)).setOrigin(0.5, 1).setDepth(depth + 1);
+    const group = [bottom];
+    if (vs) group.unshift(scene.add.text(CX, bottom.y - bottom.height - 4, vs, textStyle(36)).setOrigin(0.5, 1).setDepth(depth + 1));
+    groups.push(group);
+  }
+  for (const g of groups) {
+    items.push(...g);
+    if (g.length) backTexts(scene, items, depth, g);
+  }
+  return items;
+}
+
 /** Thème avec textBacking : un aplat uni derrière tout le bloc de texte (règle « fond uni sous le texte »). */
-function backTexts(scene: Phaser.Scene, items: Phaser.GameObjects.GameObject[], depth: number) {
+function backTexts(scene: Phaser.Scene, items: Phaser.GameObjects.GameObject[], depth: number, only?: Phaser.GameObjects.Text[]) {
   const color = manifest.staging.reveal.textBacking;
-  const texts = items.filter((o): o is Phaser.GameObjects.Text => o instanceof Phaser.GameObjects.Text);
+  const texts = only ?? items.filter((o): o is Phaser.GameObjects.Text => o instanceof Phaser.GameObjects.Text);
   if (!color || !texts.length) return;
   const b = texts.map((t) => t.getBounds()).reduce((acc, r) => Phaser.Geom.Rectangle.Union(acc, r));
   const pad = 24;
@@ -142,17 +192,47 @@ export function playOpening(ctx: OpeningContext): void {
     title.stack = parts.length === 3 ? [parts[0], parts[1], parts[2]] : [parts.join(' '), '', ''];
     if (cfg.tagline) title.hook = fill(cfg.tagline, { n: ctx.episode?.number ?? 1 });
   }
+  // Face-à-face des héros sous le titre (src/render/faceoff.ts), puis dézoom : le combat ou la révélation suit.
+  const fo = manifest.staging.faceoff;
+  const span = ctx.faceoff?.(vote ? fo.maxLinesWithVote : fo.maxLines, fo.titleMs) ?? 0;
+  if (span > 0) title.faceoff = true;
   scene.registry.set(REGISTRY_TITLE, title);
   const titleItems = drawOpeningTitle(scene, title, ctx.uiDepth + 50);
   photographFirstFrame(scene);
   sound.fanfare();
+
+  if (span > 0) {
+    scene.tweens.add({ targets: titleItems, alpha: 0, delay: Math.max(0, fo.titleMs - 250), duration: 250, onComplete: () => titleItems.forEach((o) => o.destroy()) });
+    const end = fo.titleMs + span;
+    scene.time.delayedCall(end, () => ctx.faceoffEnd?.());
+    if (!vote) {
+      // « COMBAT ! » et la musique pendant le dézoom ; le combat part quand les héros ont regagné leur poste.
+      scene.time.delayedCall(end + Math.round(fo.returnMs * 0.5), () => combat(ctx, []));
+      scene.time.delayedCall(end + fo.returnMs, () => ctx.go());
+      return;
+    }
+    scene.time.delayedCall(end + fo.returnMs, () => {
+      // Révélation sur un voile neuf : le titre de la première image s'est déjà effacé.
+      const { width: w, height: h } = scene.scale;
+      const veil = scene.add.rectangle(0, 0, w, h, 0x000000, VEIL_ALPHA).setOrigin(0).setDepth(ctx.uiDepth + 50).setAlpha(0);
+      scene.tweens.add({ targets: veil, alpha: 1, duration: 200 });
+      revealVote(ctx, vote, [veil]);
+    });
+    return;
+  }
 
   if (!vote) {
     scene.time.delayedCall(QUICK.go, () => combat(ctx, titleItems));
     scene.time.delayedCall(QUICK.start, () => ctx.go());
     return;
   }
+  revealVote(ctx, vote, titleItems);
+}
 
+/** Révélation du vote précédent : rouleau, arrêt sur l'upgrade, vol de l'accessoire jusqu'au héros, puis « COMBAT ! ». */
+function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof resolveVote>>, titleItems: Phaser.GameObjects.GameObject[]): void {
+  const { scene } = ctx;
+  const cfg = manifest.staging.reveal;
   const d = ctx.uiDepth + 60;
   const hint = scene.add.text(CX, 600, cfg.chose, textStyle(46, '#ffe14a')).setOrigin(0.5).setDepth(d).setAlpha(0);
   scene.tweens.add({ targets: hint, alpha: 1, duration: 200, delay: T.chose });

@@ -283,11 +283,12 @@ export class Show {
     this.bubble(lines[Math.floor(rand() * lines.length)], () => ({ x: sprite.x, y: sprite.y - sprite.displayHeight - 46 }), 1400);
   }
 
-  /** Coup d'envoi : l'empereur lance le combat, deux héros poussent leur cri de guerre. */
-  start(): void {
+  /** Coup d'envoi : l'empereur lance le combat, deux héros poussent leur cri de guerre (sauf après le face-à-face, où ils ont déjà parlé). */
+  start(cries = true): void {
     // Appelé hors d'un tick (fin de l'intro) : on réamorce le flux pour ne dépendre que de la seed.
     seedTick(this.battle.tick);
     this.emperorSays(this.cfg.lines.start, 1800, 'raise');
+    if (!cries) return;
     const heroes = this.battle.units.filter((u) => u.hero);
     for (let i = 0; i < 2 && heroes.length; i++) {
       const u = heroes.splice(Math.floor(rand() * heroes.length), 1)[0];

@@ -64,6 +64,19 @@ export class Director {
     this.shot = { target, until: now + hold, priority: PRIORITY.lastStand - 0.5, zoom };
   }
 
+  /**
+   * Plan imposé, cadré dès cette image (sans glissement depuis le plan large) : ouverture de la vidéo sur le face-à-face.
+   * Ignore `enabled` : c'est un plan de mise en scène, pas un gros plan de réalisateur.
+   */
+  snap(target: () => { x: number; y: number }, now: number, hold: number, zoom: number): void {
+    this.shot = { target, until: now + hold, priority: CINEMA, zoom };
+    const t = target();
+    this.x = t.x;
+    this.y = t.y + (this.height / 2 - SAFE.centerY) / zoom;
+    this.cam.setZoom(zoom);
+    this.cam.centerOn(this.x, this.y);
+  }
+
   /** Retour immédiat au plan large (fin de combat, cartons). */
   release(now: number): void {
     this.shot = null;

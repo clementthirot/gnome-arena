@@ -3486,6 +3486,175 @@
       }
     },
     "staging": {
+      "faceoff": {
+        "exchanges": [
+          [
+            {
+              "team": "goblins",
+              "hero": "grunch",
+              "text": "HO HO HO… PAS DE CADEAUX CETTE ANNÉE !"
+            },
+            {
+              "team": "gnomes",
+              "text": "T'ES MÊME PAS LE VRAI, {foe} !"
+            },
+            {
+              "team": "goblins",
+              "hero": "grunch",
+              "text": "… CHUT !"
+            }
+          ],
+          [
+            {
+              "team": "gnomes",
+              "hero": "carl",
+              "text": "ADMIREZ CES BICEPS !"
+            },
+            {
+              "team": "goblins",
+              "text": "ON VA TE DÉGONFLER, {foe} !"
+            },
+            {
+              "team": "gnomes",
+              "hero": "carl",
+              "text": "C'EST DU MUSCLE, PAS DE L'AIR !"
+            }
+          ],
+          [
+            {
+              "team": "goblins",
+              "hero": "mimic",
+              "text": "UN CADEAU POUR TOI… CROC CROC !"
+            },
+            {
+              "team": "gnomes",
+              "text": "ON N'OUVRE RIEN AVANT LE 25 !"
+            },
+            {
+              "team": "goblins",
+              "hero": "mimic",
+              "text": "DOMMAGE… HÉ HÉ !"
+            }
+          ],
+          [
+            {
+              "team": "gnomes",
+              "hero": "triple t",
+              "text": "PRÊTS POUR UN HOME RUN ?"
+            },
+            {
+              "team": "goblins",
+              "text": "PRÊT À FINIR EN BOIS DE CHAUFFAGE ?"
+            },
+            {
+              "team": "gnomes",
+              "hero": "triple t",
+              "text": "AU FOND DES GRADINS !"
+            }
+          ],
+          [
+            {
+              "team": "goblins",
+              "hero": "gros glaçon",
+              "text": "VOUS ALLEZ PRENDRE UN COUP DE FROID !"
+            },
+            {
+              "team": "gnomes",
+              "hero": "marcel",
+              "text": "MA FORGE VA TE FAIRE FONDRE !"
+            },
+            {
+              "team": "goblins",
+              "hero": "gros glaçon",
+              "text": "… GLOUPS."
+            }
+          ],
+          [
+            {
+              "team": "goblins",
+              "text": "LE PÈRE NOËL NE VIENDRA PAS VOUS SAUVER !"
+            },
+            {
+              "team": "gnomes",
+              "text": "ON N'A PAS BESOIN DE LUI !"
+            },
+            {
+              "team": "goblins",
+              "text": "ON VERRA ÇA !"
+            }
+          ],
+          [
+            {
+              "team": "gnomes",
+              "text": "RENDEZ LES CADEAUX !"
+            },
+            {
+              "team": "goblins",
+              "text": "VENEZ LES CHERCHER !"
+            },
+            {
+              "team": "gnomes",
+              "text": "AVEC PLAISIR !"
+            }
+          ],
+          [
+            {
+              "team": "goblins",
+              "text": "VOUS SENTEZ LE PAIN D'ÉPICE !"
+            },
+            {
+              "team": "gnomes",
+              "text": "ET VOUS, LE CHARBON !"
+            },
+            {
+              "team": "goblins",
+              "text": "LE CHARBON, ÇA TAPE FORT !"
+            }
+          ],
+          [
+            {
+              "team": "gnomes",
+              "text": "DIRECTION LA LISTE DES PAS SAGES !"
+            },
+            {
+              "team": "goblins",
+              "text": "ON EST DÉJÀ TOUT EN HAUT !"
+            },
+            {
+              "team": "gnomes",
+              "text": "PLUS POUR LONGTEMPS !"
+            }
+          ],
+          [
+            {
+              "team": "goblins",
+              "text": "JOLI BONNET, {foe}. JE LE GARDE."
+            },
+            {
+              "team": "gnomes",
+              "text": "VIENS LE CHERCHER !"
+            },
+            {
+              "team": "goblins",
+              "text": "AVEC PLAISIR !"
+            }
+          ],
+          [
+            {
+              "team": "gnomes",
+              "text": "CE SOIR, ON VOUS EMBALLE !"
+            },
+            {
+              "team": "goblins",
+              "text": "AVEC UN JOLI NŒUD ?"
+            },
+            {
+              "team": "gnomes",
+              "text": "ET DU SCOTCH !"
+            }
+          ]
+        ]
+      },
       "easterEggs": {
         "emperorFall": { "line": "MES PLATINES !" }
       },

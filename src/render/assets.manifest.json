@@ -3813,6 +3813,132 @@
       "enabled": true,
       "duration": 2.8
     },
+    "faceoff": {
+      "$comment": "Face-à-face d'avant-combat (demande de Clément, 29/11/2026) : les héros alignés au centre, caméra zoomée, échangent leurs répliques (un échange tiré par la seed), puis dézoom et combat. Réglages : src/render/manifest.ts (faceoff).",
+      "enabled": true,
+      "exchanges": [
+        [
+          {
+            "team": "goblins",
+            "text": "LES GNOMES, ÇA SE PLANTE DANS LES JARDINS !"
+          },
+          {
+            "team": "gnomes",
+            "text": "ET LES GOBELINS, ÇA SE RAMASSE !"
+          },
+          {
+            "team": "goblins",
+            "text": "RÉPÈTE UN PEU ?"
+          }
+        ],
+        [
+          {
+            "team": "gnomes",
+            "text": "RENTREZ DANS VOS GROTTES !"
+          },
+          {
+            "team": "goblins",
+            "text": "APRÈS VOUS AVOIR APLATIS !"
+          },
+          {
+            "team": "gnomes",
+            "text": "ON VERRA BIEN !"
+          }
+        ],
+        [
+          {
+            "team": "goblins",
+            "text": "JOLI BONNET, {foe}. JE LE GARDE."
+          },
+          {
+            "team": "gnomes",
+            "text": "VIENS LE CHERCHER !"
+          },
+          {
+            "team": "goblins",
+            "text": "AVEC PLAISIR !"
+          }
+        ],
+        [
+          {
+            "team": "gnomes",
+            "text": "VOUS SENTEZ LE MARAIS D'ICI !"
+          },
+          {
+            "team": "goblins",
+            "text": "C'EST L'ODEUR DE LA VICTOIRE !"
+          },
+          {
+            "team": "gnomes",
+            "text": "BEURK !"
+          }
+        ],
+        [
+          {
+            "team": "goblins",
+            "hero": "grok",
+            "text": "GROK ÉCRASER PETITS BONNETS !"
+          },
+          {
+            "team": "gnomes",
+            "text": "ESSAIE UN PEU, {foe} !"
+          },
+          {
+            "team": "goblins",
+            "hero": "grok",
+            "text": "GROK ESSAYER !"
+          }
+        ],
+        [
+          {
+            "team": "gnomes",
+            "hero": "gertrude",
+            "text": "QUI VEUT DES GNONS ?"
+          },
+          {
+            "team": "goblins",
+            "text": "C'EST NOUS QUI LES DISTRIBUONS !"
+          },
+          {
+            "team": "gnomes",
+            "hero": "gertrude",
+            "text": "À MOI, ALORS !"
+          }
+        ],
+        [
+          {
+            "team": "gnomes",
+            "hero": "bob",
+            "text": "ON CHARGE AU PREMIER CRI !"
+          },
+          {
+            "team": "goblins",
+            "text": "ON CRIERA PLUS FORT !"
+          },
+          {
+            "team": "gnomes",
+            "hero": "bob",
+            "text": "CHAAARGE ?"
+          }
+        ],
+        [
+          {
+            "team": "goblins",
+            "hero": "snik",
+            "text": "HÉ HÉ… VOUS AVEZ PEUR ?"
+          },
+          {
+            "team": "gnomes",
+            "text": "MÊME PAS EN RÊVE, {foe} !"
+          },
+          {
+            "team": "goblins",
+            "hero": "snik",
+            "text": "ALORS POURQUOI TU TREMBLES ?"
+          }
+        ]
+      ]
+    },
     "intro": "quick",
     "reveal": {
       "episode": "ÉP. {n}",

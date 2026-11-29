@@ -18,6 +18,7 @@ import { sound } from '../audio';
 import { runningGagCanvas, Show } from '../show';
 import { closeCurtain, heroPortrait } from '../curtain';
 import { playOpening } from '../reveal';
+import { faceoffCenter, faceoffSpan, lineup, planFaceoff, speechBubble } from '../faceoff';
 import { asPlaceholder, bricksFor, DIRECTIONS, effectVisual, hasEffect, manifest, resolveAsset } from '../manifest';
 import { drawAccessory, drawPlaceholder, drawSpectator } from '../placeholders';
 import { rand, randAt, seedNoise, seedRender, seedTick, streamFrom } from '../random';
@@ -242,6 +243,9 @@ export class ArenaScene extends Phaser.Scene {
   /** Tête de lecture : moment visé (s de combat) pendant le rattrapage, vitesse et son à rendre ensuite. */
   private seekTo?: number;
   private seekRestore = { speed: 1, muted: false };
+  /** Face-à-face d'avant-combat en cours (noms des héros à taille d'écran, barres de vie cachées). */
+  private faceoffOn = false;
+  private faceoffPlayed = false;
 
   constructor() {
     super('arena');
@@ -267,6 +271,8 @@ export class ArenaScene extends Phaser.Scene {
     this.running = false;
     this.paused = false;
     this.ending = false;
+    this.faceoffOn = false;
+    this.faceoffPlayed = false;
     this.timeScale = params.speed;
     this.routed = new WeakSet();
     this.lastStandCheck = 0;
@@ -724,11 +730,93 @@ export class ArenaScene extends Phaser.Scene {
       focus: (target, hold) => this.director.request('heroDuel', target, this.battle.time, hold),
       frame: (target, zoom) => (target && manifest.staging.camera.triggers.reveal ? this.director.cinema(target, this.battle.time, 60, zoom) : this.director.release(this.battle.time)),
       emperorSays: (text, ms) => this.show.emperorSays(text, ms, 'raise'),
+      faceoff: (maxLines, delayMs) => this.startFaceoff(maxLines, delayMs),
+      faceoffEnd: () => this.endFaceoff(),
       go: () => {
         this.running = true;
-        this.show.start();
+        this.show.start(!this.faceoffPlayed);
       },
     });
+  }
+
+  /**
+   * Face-à-face d'avant-combat (src/render/faceoff.ts) : héros alignés au centre par leurs décalages d'affichage,
+   * caméra cadrée dessus dès la première image, répliques planifiées. Rend la durée des répliques (ms), 0 sans face-à-face.
+   */
+  private startFaceoff(maxLines: number, delayMs: number): number {
+    const cfg = manifest.staging.faceoff;
+    const heroes = this.battle.units.filter((u) => u.hero && u.state !== 'dead');
+    if (!cfg.enabled || !TEAMS.every((t) => heroes.some((u) => u.team === t))) return 0;
+    const lines = planFaceoff(heroes, cfg, maxLines);
+    if (!lines.length) return 0;
+    const spots = lineup(heroes, this.battle.field, cfg);
+    for (const u of heroes) {
+      const v = this.views[u.index];
+      const s = spots.get(u.index)!;
+      v.offX = s.x - u.x;
+      v.offY = s.y - u.y;
+      // Ils se regardent : les lutins (en bas) vers le haut, les vilains (en haut) vers la caméra.
+      if (v.dir !== undefined) v.poseDir = u.team === 'gnomes' ? 4 : 0;
+    }
+    this.faceoffOn = true;
+    this.faceoffPlayed = true;
+    const c = faceoffCenter(this.battle.field);
+    this.director.snap(() => ({ x: c.x * SCALE, y: c.y * SCALE }), this.battle.time, 3600, cfg.zoom);
+    for (const l of lines) {
+      this.time.delayedCall(delayMs + l.at, () => {
+        const i = l.unit.index;
+        const v = this.views[i];
+        // Vilains en haut : bulle au-dessus du nom ; lutins en bas : bulle sous les pieds.
+        const below = l.unit.team === 'gnomes';
+        speechBubble(
+          this,
+          l.text,
+          () => {
+            const cam = this.cameras.main;
+            const b = this.bodyRect(i);
+            const sx = (v.sprite.x - cam.worldView.x) * cam.zoom;
+            return below ? { x: sx, y: (b.bottom - cam.worldView.y) * cam.zoom + 8, below } : { x: sx, y: (b.top - cam.worldView.y) * cam.zoom - 84, below };
+          },
+          UI_DEPTH + 40,
+          l.ms,
+        );
+        sound.play('beep');
+        this.tweens.add({ targets: v, squash: 0.85, duration: 90, yoyo: true, repeat: 1 });
+      });
+    }
+    return faceoffSpan(lines);
+  }
+
+  /** Fin du face-à-face : retour au plan large, les héros bondissent jusqu'à leur poste. */
+  private endFaceoff(): void {
+    if (!this.faceoffOn) return;
+    const cfg = manifest.staging.faceoff;
+    this.director.release(this.battle.time);
+    sound.play('whoosh');
+    for (const u of this.battle.units) {
+      const v = this.views[u.index];
+      if (!u.hero || (v.offX === 0 && v.offY === 0)) continue;
+      const ox = v.offX;
+      const oy = v.offY;
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: cfg.returnMs,
+        ease: 'Sine.easeInOut',
+        onUpdate: (tw) => {
+          const k = tw.getValue() ?? 0;
+          v.offX = ox * (1 - k);
+          v.offY = oy * (1 - k) - Math.sin(Math.PI * k) * 14;
+        },
+        onComplete: () => {
+          v.offX = 0;
+          v.offY = 0;
+          v.poseDir = undefined;
+        },
+      });
+    }
+    // Les noms reprennent leur taille de combat une fois le dézoom fini.
+    this.time.delayedCall(cfg.returnMs, () => (this.faceoffOn = false));
   }
 
   /** « Qui va gagner ? Dis-le en commentaire ! » */
@@ -1982,7 +2070,8 @@ export class ArenaScene extends Phaser.Scene {
       else if (!busy) {
         // 8 directions : on regarde où l'on va, sinon sa cible, sinon son camp d'en face.
         const t = u.target >= 0 ? units[u.target] : undefined;
-        if (this.ending && !moving) v.dir = this.battle.result?.winner === 'draw' ? v.dir : 0;
+        if (v.poseDir !== undefined) v.dir = v.poseDir;
+        else if (this.ending && !moving) v.dir = this.battle.result?.winner === 'draw' ? v.dir : 0;
         else if (moving) v.dir = directionOf(u.vx, u.vy);
         else if (t && t.state !== 'dead') v.dir = directionOf(t.x - u.x, t.y - u.y);
         else v.dir = directionOf(u.facing, 0);
@@ -2088,9 +2177,12 @@ export class ArenaScene extends Phaser.Scene {
     const bh = 16;
     const bx = Math.round(v.sprite.x - bw / 2);
     const by = Math.round(top - 18);
+    // Face-à-face (caméra zoomée) : le nom garde sa taille d'écran, sans barre de vie (pleine de toute façon).
+    hud.name.setScale(this.faceoffOn ? 1 / (this.cameras.main.zoom || 1) : 1);
     hud.name.setPosition(this.nameX(hud.name, v.sprite.x), by - 6);
-    const frac = Math.max(0, u.hp / u.maxHp);
     hud.bar.clear();
+    if (this.faceoffOn) return;
+    const frac = Math.max(0, u.hp / u.maxHp);
     hud.bar.fillStyle(0x000000, 1).fillRect(bx - 4, by - 4, bw + 8, bh + 8);
     hud.bar.fillStyle(0x3a2030, 1).fillRect(bx, by, bw, bh);
     hud.bar.fillStyle(frac < 0.3 ? 0xff5050 : TEAM_COLORS[u.team].bar, 1).fillRect(bx, by, Math.round(bw * frac), bh);
