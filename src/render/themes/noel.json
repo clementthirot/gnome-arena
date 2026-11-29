@@ -3469,6 +3469,8 @@
         "tagSlice": [40, 8, 8, 8],
         "holly": "sprites/themes/noel/ui/holly.png",
         "bubble": "sprites/themes/noel/ui/comment_bubble.png",
+        "curtainLock": "sprites/themes/noel/ui/curtain_lock.png",
+        "curtainGarland": "sprites/themes/noel/ui/curtain_garland.png",
         "cloudFall": "snow",
         "slice": [
           18,

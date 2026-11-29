@@ -18,13 +18,41 @@ export interface Curtain {
   /** Titre, plaque, cadres et rouleaux qui apparaissent par fondu. */
   title: Phaser.GameObjects.GameObject[];
   reels: Phaser.GameObjects.Image[];
+  /** Serrure masquée sous les rouleaux : elle chevaucherait leurs cadres, elle s'efface quand ils apparaissent. */
+  hidden: Phaser.GameObjects.GameObject[];
 }
 
-/** Un pan du rideau : fond sombre, motif PixelLab qui défile en diagonale, liseré doré. */
-function panel(scene: Phaser.Scene, y: number, w: number, h: number): Phaser.GameObjects.GameObject[] {
+/** Hauteur de la bande à double liseré du pan bas (croquis de Clément). */
+const BAND = 88;
+/** Nom de la serrure, pour la retrouver parmi les morceaux du pan haut. */
+const LOCK = 'curtain_lock';
+/** Agrandissement des pixels de la serrure et de la guirlande. */
+const ART_SCALE = 3;
+
+/**
+ * Bordure du croquis de Clément : le pan haut finit sur un simple liseré doré, une serrure posée à cheval au milieu ;
+ * le pan bas commence par une bande bordée d'un double liseré (guirlande du thème dedans, sinon bande unie).
+ */
+function border(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom'): Phaser.GameObjects.GameObject[] {
+  if (side === 'top') {
+    if (!scene.textures.exists('ui_curtainLock')) return [];
+    // Au-dessus du pan bas (la serrure déborde sur lui une fois fermé), sous la plaque du titre.
+    return [scene.add.image(w / 2, y + h, 'ui_curtainLock').setScale(ART_SCALE).setDepth(DEPTH + 0.5).setName(LOCK)];
+  }
+  const band: Phaser.GameObjects.GameObject[] = [scene.add.rectangle(0, y, w, BAND, 0x2a1020).setOrigin(0).setDepth(DEPTH)];
+  if (scene.textures.exists('ui_curtainGarland')) {
+    band.push(scene.add.tileSprite(0, y + BAND / 2, w, 24 * ART_SCALE, 'ui_curtainGarland').setOrigin(0, 0.5).setTileScale(ART_SCALE).setDepth(DEPTH));
+  }
+  // Second liseré du bas de la bande ; le premier est le bord du pan.
+  band.push(scene.add.rectangle(0, y + BAND, w, 8, 0xffe14a).setOrigin(0, 0.5).setDepth(DEPTH));
+  return band;
+}
+
+/** Un pan du rideau : fond sombre, motif PixelLab qui défile en diagonale, liseré doré, bordure du croquis. */
+function panel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom'): Phaser.GameObjects.GameObject[] {
   const menu = manifest.art.menu;
   const bg = scene.add.rectangle(0, y, w, h, 0x1c1826).setOrigin(0).setDepth(DEPTH).setStrokeStyle(8, 0xffe14a);
-  if (!scene.textures.exists('ui_pattern')) return [bg.setFillStyle(0x3a1a4a)];
+  if (!scene.textures.exists('ui_pattern')) return [bg.setFillStyle(0x3a1a4a), ...border(scene, y, w, h, side)];
   const tile = scene.add.tileSprite(0, y, w, h, 'ui_pattern').setOrigin(0).setTileScale(4).setAlpha(menu.patternAlpha).setDepth(DEPTH);
   const ev = scene.time.addEvent({
     delay: 16,
@@ -36,8 +64,11 @@ function panel(scene: Phaser.Scene, y: number, w: number, h: number): Phaser.Gam
       tile.setTilePosition(-off, -off);
     },
   });
+  const parts: Phaser.GameObjects.GameObject[] = [bg, tile];
+  const deco = border(scene, y, w, h, side);
+  // La bande du pan bas passe au-dessus du motif, le liseré du pan par-dessus le tout.
   const edge = scene.add.rectangle(0, y, w, h).setOrigin(0).setDepth(DEPTH).setStrokeStyle(8, 0xffe14a);
-  return [bg, tile, edge];
+  return side === 'top' ? [...parts, edge, ...deco] : [...parts, ...deco, edge];
 }
 
 /** Icônes d'accessoires disponibles pour les rouleaux. */
@@ -61,8 +92,8 @@ export interface CurtainOptions {
 function build(scene: Phaser.Scene, closed: boolean, opts: CurtainOptions = {}): Curtain {
   const text = opts.title === undefined ? manifest.staging.reveal.curtainTitle : opts.title;
   const { width: w, height: h } = scene.scale;
-  const top = panel(scene, closed ? 0 : -h / 2, w, h / 2);
-  const bottom = panel(scene, closed ? h / 2 : h, w, h / 2);
+  const top = panel(scene, closed ? 0 : -h / 2, w, h / 2, 'top');
+  const bottom = panel(scene, closed ? h / 2 : h, w, h / 2, 'bottom');
   const title: Phaser.GameObjects.GameObject[] = [];
   const plaqueY = opts.icons ? h / 2 - 170 : h / 2;
   const plaque = text === null ? undefined : goldFrame(scene, w / 2, plaqueY, 640, 250);
@@ -107,16 +138,20 @@ function build(scene: Phaser.Scene, closed: boolean, opts: CurtainOptions = {}):
       reels.forEach((r, k) => r.active && r.setTexture(textures[(i + k * 2) % textures.length]));
     },
   });
-  return { parts: [...top, ...bottom, ...title, ...reels], top, bottom, title, reels };
+  const hidden = opts.icons ? top.filter((o) => o.name === LOCK) : [];
+  hidden.forEach((o) => (o as Phaser.GameObjects.Image).setAlpha(closed ? 0 : 1));
+  return { parts: [...top, ...bottom, ...title, ...reels], top, bottom, title, reels, hidden };
 }
 
 /** Ferme le rideau (fin du combat), puis appelle done. */
+// Déplacements relatifs : chaque morceau d'un pan (serrure, bande, liserés) garde son décalage dans le pan.
 export function closeCurtain(scene: Phaser.Scene, durationMs: number, done: (curtain: Curtain) => void, opts?: CurtainOptions, holdMs = 450): void {
   const { height: h } = scene.scale;
   const c = build(scene, false, opts);
-  scene.tweens.add({ targets: c.top, y: 0, duration: durationMs, ease: 'Bounce.easeOut' });
-  scene.tweens.add({ targets: c.bottom, y: h / 2, duration: durationMs, ease: 'Bounce.easeOut' });
+  scene.tweens.add({ targets: c.top, y: `+=${h / 2}`, duration: durationMs, ease: 'Bounce.easeOut' });
+  scene.tweens.add({ targets: c.bottom, y: `-=${h / 2}`, duration: durationMs, ease: 'Bounce.easeOut' });
   scene.tweens.add({ targets: [...c.title, ...c.reels], alpha: 1, delay: durationMs * 0.6, duration: 200 });
+  if (c.hidden.length) scene.tweens.add({ targets: c.hidden, alpha: 0, delay: durationMs * 0.6, duration: 200 });
   scene.time.delayedCall(durationMs + holdMs, () => done(c));
 }
 
@@ -125,6 +160,7 @@ export function openCurtain(scene: Phaser.Scene, delayMs: number, durationMs: nu
   const { height: h } = scene.scale;
   const c = build(scene, true, opts);
   scene.tweens.add({ targets: [...c.title, ...c.reels], alpha: 0, delay: delayMs, duration: 180 });
-  scene.tweens.add({ targets: c.top, y: -h / 2, delay: delayMs + 120, duration: durationMs, ease: 'Quad.easeIn' });
-  scene.tweens.add({ targets: c.bottom, y: h, delay: delayMs + 120, duration: durationMs, ease: 'Quad.easeIn', onComplete: () => c.parts.forEach((p) => p.destroy()) });
+  if (c.hidden.length) scene.tweens.add({ targets: c.hidden, alpha: 1, delay: delayMs, duration: 180 });
+  scene.tweens.add({ targets: c.top, y: `-=${h / 2}`, delay: delayMs + 120, duration: durationMs, ease: 'Quad.easeIn' });
+  scene.tweens.add({ targets: c.bottom, y: `+=${h / 2}`, delay: delayMs + 120, duration: durationMs, ease: 'Quad.easeIn', onComplete: () => c.parts.forEach((p) => p.destroy()) });
 }

@@ -420,3 +420,16 @@ invasion du public (« LE PUBLIC EN A MARRE, BAGARRE GÉNÉRALE ! »). L'invasio
 
 Rendu : image `anchor: "fly"` (16 px, tourne lentement) qui tombe du ciel sur son ombre ; l'explosion reprend
 `sprites/fx/explosion.png` aux couleurs du cadeau. Thème de base : boules de couleur, sans image.
+
+## Bordure du rideau de transition d'après le croquis de Clément (PixelLab, 29/11/2026)
+
+Le pan haut du rideau finit sur un simple liseré doré avec une serrure posée à cheval au milieu ; le pan bas commence
+par une bande bordée d'un double liseré, guirlande dedans (`border` dans `src/render/curtain.ts`). La serrure s'efface
+quand les rouleaux apparaissent (elle chevaucherait leurs cadres) et passe sous la plaque du titre.
+
+| Fichier (sous `sprites/themes/noel/`) | Clé | Génération | Prompt |
+| --- | --- | --- | --- |
+| ui/curtain_lock.png (57 × 56) | `art.menu.curtainLock` (×3) | `create-image-pixen` 64, vue `side`, seed 6901 (essai 6902 écarté) | small square ornate golden lock plate with a black keyhole in the center, holly sprig with red berries on top corner, Christmas, front view, flat |
+| ui/curtain_garland.png (512 × 24) | `art.menu.curtainGarland` (×3, répétée) | `create-image-pixen` 256 × 32, seed 6921 (essai 6911 sucre d'orge écarté) ; recadrée à 24 px de haut et doublée en miroir pour se raccorder | long horizontal Christmas garland border band, dark green pine garland with small red baubles and gold ribbon between two thin gold rails, flat front view, repeating pattern |
+
+Sans ces fichiers (thème de base), bande unie à double liseré, sans serrure. 4 générations.
