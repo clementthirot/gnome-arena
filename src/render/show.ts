@@ -4,7 +4,7 @@ import type Phaser from 'phaser';
 import type { HeroDef, TeamId } from '../data/schema';
 import type { Battle } from '../sim/battle';
 import type { BattleEvent, Unit } from '../sim/types';
-import type { Staging } from './manifest';
+import { manifest, type Staging } from './manifest';
 import { DARK_OUTLINE } from './pixels';
 import { rand, seedTick } from './random';
 import { SAFE } from './safeZone';
@@ -96,7 +96,9 @@ export interface ShowHooks {
 }
 
 export class Show {
+  /** Celui qui anime la loge : roi PixelLab, empereur ASCII ou lutin DJ (sprite animé). */
   private readonly emperor: Phaser.GameObjects.Image;
+  private readonly dj?: Phaser.GameObjects.Sprite;
   private readonly emperorPos: { x: number; y: number };
   private bubbles: Bubble[] = [];
   private nextAnnounceAt = 0;
@@ -119,6 +121,34 @@ export class Show {
     private readonly hooks: ShowHooks,
   ) {
     const f = battle.field;
+    const dj = manifest.art.dj;
+    if (dj && scene.textures.exists('dj_booth') && scene.anims.exists('dj_dance')) {
+      // Croquis de Clément : la cabine à platines posée sur le muret du haut, le lutin DJ derrière.
+      const s = dj.scale;
+      const booth = scene.textures.get('dj_booth').getSourceImage() as HTMLImageElement;
+      const bottom = f.y + 3;
+      const top = bottom - booth.height * s;
+      const cx = f.x + f.width / 2;
+      const left = cx - (booth.width * s) / 2;
+      // Mains du lutin (rangée ~48 de l'image 64) au niveau du plateau (rangée ~9 de la cabine).
+      this.emperorPos = { x: cx, y: top + 25 * s };
+      this.dj = scene.add.sprite(cx * scale, this.emperorPos.y * scale, 'dj_dance', 0).setScale(scale * s * 1.25).setOrigin(0.5, 1).setDepth(-301);
+      this.dj.play('dj_dance');
+      this.dj.on('animationcomplete-dj_hype', () => this.dj?.play('dj_dance'));
+      this.emperor = this.dj;
+      scene.add.image(cx * scale, bottom * scale, 'dj_booth').setScale(scale * s).setOrigin(0.5, 1).setDepth(-300);
+      // Disques qui tournent : un reflet blanc fait le tour de chaque étiquette.
+      const glints = dj.records.map(() => scene.add.rectangle(0, 0, scale * 0.8, scale * 0.8, 0xffffff).setDepth(-299));
+      if (glints.length) {
+        const k = scale * s;
+        scene.events.on('update', () => {
+          const a = scene.time.now / 160;
+          dj.records.forEach(([rx, ry], i) => glints[i].setPosition((left * scale) + rx * k + Math.cos(a) * 4.5 * k, (top * scale) + ry * k + Math.sin(a) * 2 * k));
+        });
+      }
+      Show.logeHalf = (booth.width * s) / 2 + 2;
+      return;
+    }
     // Roi PixelLab assis devant son trône (il peut en tomber) ; sinon l'empereur en pixel art ASCII.
     const art = scene.textures.exists('art_king') && scene.textures.exists('art_throne');
     this.emperorPos = { x: f.x + f.width / 2, y: art ? f.y - 10 : f.y - 6 };
@@ -133,10 +163,13 @@ export class Show {
     scene.add.rectangle(this.emperorPos.x * scale, (f.y - 5) * scale, 22 * scale, 3 * scale, 0xa02030).setDepth(-302);
   }
 
+  /** Demi-largeur de la loge (monde) : la cabine du DJ est plus large que le trône. */
+  private static logeHalf = manifest.art.dj ? (32 * manifest.art.dj.scale) + 2 : 18;
+
   /** Zone de la loge, que les spectateurs ordinaires laissent libre. */
   static logeContains(field: { x: number; y: number; width: number }, x: number, y: number): boolean {
     const cx = field.x + field.width / 2;
-    return Math.abs(x - cx) < 18 && y > field.y - 36 && y < field.y;
+    return Math.abs(x - cx) < Show.logeHalf && y > field.y - 36 && y < field.y;
   }
 
   private bubble(text: string, follow: () => { x: number; y: number }, holdMs: number, color = '#141420', below = false, emperor = false): void {
@@ -170,7 +203,7 @@ export class Show {
     const p = this.emperorPos;
     // L'empereur est presque sous la barre du haut des réseaux : sa bulle s'ouvre en dessous de lui.
     this.bubble(text, () => ({ x: p.x * this.scale, y: Math.max((p.y + 4) * this.scale, SAFE.top + 64) }), holdMs, '#141420', true, true);
-    if (gesture === 'raise') this.scene.tweens.add({ targets: this.emperor, y: this.emperor.y - 3 * this.scale, duration: 140, yoyo: true, repeat: 1 });
+    if (gesture === 'raise') this.hype();
     if (gesture === 'up' || gesture === 'down') {
       const thumb = this.scene.add.text(p.x * this.scale + 70, (p.y - 8) * this.scale, gesture === 'up' ? '👍' : '👎', { fontSize: '44px' }).setOrigin(0.5).setDepth(9861);
       this.scene.tweens.add({ targets: thumb, scale: { from: 0.2, to: 1.2 }, duration: 220, ease: 'Back.easeOut' });
@@ -189,8 +222,14 @@ export class Show {
   }
 
   private gesture(gesture: 'raise' | 'up' | 'down' | 'none'): void {
-    if (gesture === 'raise' || gesture === 'none') this.scene.tweens.add({ targets: this.emperor, y: this.emperor.y - 3 * this.scale, duration: 140, yoyo: true, repeat: 1 });
+    if (gesture === 'raise' || gesture === 'none') this.hype();
     else this.emperorSays(gesture === 'up' ? '!!!' : '...', 900, gesture);
+  }
+
+  /** Geste d'annonce : le DJ lève les bras (puis reprend ses platines), le roi sautille sur son trône. */
+  private hype(): void {
+    if (this.dj) this.dj.play('dj_hype', true);
+    else this.scene.tweens.add({ targets: this.emperor, y: this.emperor.y - 3 * this.scale, duration: 140, yoyo: true, repeat: 1 });
   }
 
   /** Easter egg : un énorme coup secoue la loge, l'empereur tombe de son trône puis remonte, vexé. */

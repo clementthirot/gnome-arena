@@ -3390,6 +3390,14 @@
         "url": "sprites/themes/noel/arena/ground_slush.png"
       },
       "stands": "sprites/themes/noel/arena/stands_gingerbread.png",
+      "dj": {
+        "booth": "sprites/themes/noel/arena/dj_booth.png",
+        "dance": "sprites/themes/noel/arena/dj_elf_dance.png",
+        "hype": "sprites/themes/noel/arena/dj_elf_hype.png",
+        "frame": 64,
+        "scale": 0.85,
+        "records": [[15, 9], [39, 9]]
+      },
       "steps": {
         "icing": "#fbf4ea",
         "riser": "#5e3016",
@@ -3414,6 +3422,9 @@
       }
     },
     "staging": {
+      "easterEggs": {
+        "emperorFall": { "line": "MES PLATINES !" }
+      },
       "reveal": {
         "style": "gifts",
         "episode": "JOUR {n}",

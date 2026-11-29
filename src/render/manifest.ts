@@ -507,6 +507,21 @@ export const ManifestSchema = z.object({
       king: z.string().optional(),
       throne: z.string().optional(),
       /**
+       * Lutin DJ (thème Noël) à la place du roi : cabine à platines posée sur le muret du haut, lutin animé derrière
+       * (dance en boucle, hype pour les gestes). records : centres des disques dans la cabine (px de l'image),
+       * un reflet y tourne. scale : taille dans le monde (1 = pixels de l'image).
+       */
+      dj: z
+        .object({
+          booth: z.string(),
+          dance: z.string(),
+          hype: z.string(),
+          frame: z.number().int().positive().default(64),
+          scale: z.number().positive().default(0.6),
+          records: z.array(z.tuple([z.number(), z.number()])).default([]),
+        })
+        .optional(),
+      /**
        * Écran de fin : motif de fond qui défile en diagonale, cadre des cartes de vote et plaque du titre
        * (agrandis en 9-slice), couronne posée sur la plaque. Sans fichier, fond rayé et rectangles.
        */

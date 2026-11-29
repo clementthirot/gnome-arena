@@ -1793,7 +1793,7 @@ export class ArenaScene extends Phaser.Scene {
   private emperorFall(): void {
     if (!this.eggs.take('emperorFall')) return;
     this.show.emperorTumble(manifest.staging.easterEggs.emperorFall.line);
-    const emperor = this.children.list.find((o): o is Phaser.GameObjects.Image => o instanceof Phaser.GameObjects.Image && (o.texture.key === 'emperor' || o.texture.key === 'art_king'));
+    const emperor = this.children.list.find((o): o is Phaser.GameObjects.Image => o instanceof Phaser.GameObjects.Image && ['emperor', 'art_king', 'dj_dance', 'dj_hype'].includes(o.texture.key));
     // Cadré un peu sous lui : la bulle « MON TRÔNE ! » au-dessus reste dans l'image.
     if (emperor) this.director.cutaway(() => ({ x: emperor.x, y: emperor.y - 20 }), this.battle.time, 1.3, 1.5);
   }
