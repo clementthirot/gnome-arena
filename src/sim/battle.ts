@@ -106,6 +106,10 @@ export class Battle {
   nextProjectileId = 0;
   /** @internal */
   nextIncidentAt = -1;
+  /** @internal Aucune signature de héros avant cet instant : une seule à la fois, toutes les 6 à 8 s (tuning.signatureGap). */
+  nextSignatureAt = 0;
+  /** @internal Camp de la dernière signature : l'autre camp a la main pendant tuning.signatureTurn s quand le créneau s'ouvre. */
+  lastSignatureTeam: TeamId | null = null;
   /** @internal Gags déjà joués dans ce combat, pour respecter les plafonds. */
   readonly gagCount = { headClash: 0, victoryDance: 0, lostWeapon: 0 };
   /** @internal */
@@ -140,10 +144,20 @@ export class Battle {
     this.extraUpgrades = setup.upgrades ?? {};
     const finales = data.battle.ending.finales;
     const forced = setup.finale ? finales.find((f) => f.id === setup.finale) : undefined;
-    const pick = new Rng((this.seed ^ 0x6a09e667) >>> 0).weighted(Object.fromEntries(finales.map((f) => [f.id, f.weight])));
-    this.finale = forced ?? finales.find((f) => f.id === pick)!;
+    this.finale = forced ?? this.pickFinale(setup.seed);
     spawnArmies(this, setup.heroes ?? data.heroes.filter((h) => h.active));
     sampleStrength(this);
+  }
+
+  /** Fin du combat sans forçage : à tour de rôle selon la seed (seeds numériques), ou tirée au sort. */
+  private pickFinale(seed: string | number): BattleConfig['ending']['finales'][number] {
+    const { finales, finalePick } = this.data.battle.ending;
+    if (finalePick === 'rotate') {
+      const n = typeof seed === 'number' || /^\d+$/.test(seed) ? Math.trunc(Number(seed)) - 1 : this.seed;
+      return finales[((n % finales.length) + finales.length) % finales.length];
+    }
+    const pick = new Rng((this.seed ^ 0x6a09e667) >>> 0).weighted(Object.fromEntries(finales.map((f) => [f.id, f.weight])));
+    return finales.find((f) => f.id === pick)!;
   }
 
   // ---------------------------------------------------------------- boucle

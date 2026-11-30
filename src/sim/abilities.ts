@@ -13,6 +13,7 @@ export function trySpecial(b: Battle, u: Unit, target: Unit, gap: number): boole
     const ability = u.abilities[i];
     const sp = ability.special;
     if (!sp || sp.trigger || !ready(u, i, sp) || gap < sp.minRange || gap > sp.maxRange) continue;
+    if (ability.signature && b.time < b.nextSignatureAt + (u.team === b.lastSignatureTeam ? b.tuning.signatureTurn : 0)) continue;
     const ctx: EffectContext = { source: u, team: u.team, x: target.x, y: target.y, target, fromX: u.x, fromY: u.y };
     // Rien à transformer ou à avaler : on garde la capacité pour plus tard (sans tirage aléatoire).
     if (!canCast(b, sp.effects, ctx)) continue;
@@ -58,6 +59,11 @@ function ready(u: Unit, i: number, sp: SpecialDef): boolean {
 export function useAbility(b: Battle, u: Unit, i: number, sp: SpecialDef, ctx: EffectContext, misfire: boolean): void {
   const ability = u.abilities[i];
   u.specialUses[i]++;
+  // Une signature (même déclenchée, comme le mode Giga) repousse la suivante : les grands moments restent rares.
+  if (ability.signature) {
+    b.nextSignatureAt = b.time + b.rng.range(...b.tuning.signatureGap);
+    b.lastSignatureTeam = u.team;
+  }
   if (sp.windup <= 0) {
     b.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire });
     runEffects(b, sp.effects, ctx);

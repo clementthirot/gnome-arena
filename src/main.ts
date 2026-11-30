@@ -11,7 +11,7 @@
 //   ?draft=<json>       réglages d'arc en brouillon, pour un épisode pas encore figé (aperçu de la régie)
 //   ?vote=kevin:laser_goggles,magic_sword,grenades   carte de vote en brouillon (aperçu de la régie)
 //   ?prev=kevin:laser_goggles:120,340,95   vote précédent à révéler en ouverture (essais ; voix facultatives)
-//   ?finale=gifts       fin de combat : blizzard (défaut à l'accueil), gifts (cadeaux explosifs), invasion (le public), hasard (tirage par seed, défaut dans un arc)
+//   ?finale=gifts       fin de combat forcée : blizzard, gifts (cadeaux explosifs), invasion (le public) ; sans paramètre, elles tournent d'une seed à l'autre
 //   ?scene=piles        scénette d'ouverture (src/data/scenettes.json) ; dans un arc : réglages de l'épisode, sinon elle tourne
 //   ?theme=noel         thème visuel (src/render/themes/noel.json) : mêmes règles, autres assets ; Noël par défaut, ?theme=base pour le thème de base
 import '@fontsource/pixelify-sans/400.css';
@@ -146,8 +146,8 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       // Vote précédent simulé : le héros porte déjà l'upgrade gagnée.
       upgrades: prev ? mergeUpgrades(manual, { [prev.recipient]: [prev.upgrade] }) : manual,
       biome: params.get('biome') ?? theme.biome,
-      // À l'ouverture de l'appli, la fin est le blizzard ; ?finale=hasard pour le tirage au sort.
-      finale: finaleParam(params, 'blizzard'),
+      // Les fins tournent d'une seed à l'autre (blizzard, cadeaux, public) ; ?finale= en force une.
+      finale: finaleParam(params),
       episode: prev ? { number: Number(params.get('ep')) || 2, previousVote: prev } : undefined,
       scenette: params.get('scene') ?? undefined,
     };
@@ -205,8 +205,8 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
 }
 
 /**
- * ?finale=blizzard|gifts|invasion force l'événement final ; ?finale=hasard le tire au sort depuis la seed.
- * Sans paramètre : `fallback` (blizzard sur la page d'accueil, tirage au sort dans un épisode d'arc).
+ * ?finale=blizzard|gifts|invasion force l'événement final ; sans paramètre (ou ?finale=hasard), la simulation
+ * le choisit depuis la seed (ending.finalePick : à tour de rôle par défaut).
  */
 function finaleParam(params: URLSearchParams, fallback?: 'blizzard'): 'blizzard' | 'gifts' | 'invasion' | undefined {
   const f = params.get('finale');

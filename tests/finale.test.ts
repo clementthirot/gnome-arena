@@ -103,3 +103,15 @@ describe('événement final', () => {
     }
   });
 });
+
+describe('fins à tour de rôle', () => {
+  it('seeds 1, 2, 3 : blizzard, cadeaux, public, puis on recommence', async () => {
+    const { loadGameData } = await import('../src/data');
+    const { Battle } = await import('../src/sim');
+    const data = loadGameData();
+    const order = data.battle.ending.finales.map((f) => f.id);
+    expect(order).toEqual(['blizzard', 'gifts', 'invasion']);
+    for (let s = 1; s <= 9; s++) expect(new Battle(data, { seed: s }).finale.id).toBe(order[(s - 1) % 3]);
+    expect(new Battle(data, { seed: '4' }).finale.id).toBe('blizzard');
+  });
+});

@@ -8,6 +8,8 @@ export interface Ability {
   /** Nom court affiché au lancement (« LASER ! »). */
   readonly short: string;
   readonly special?: SpecialDef;
+  /** Signature d'un héros (capacité innée) : soumise à l'écart minimal entre deux signatures du combat. */
+  readonly signature?: boolean;
 }
 
 /** Les 5 états de la machine à états d'une entité. */
