@@ -1,0 +1,89 @@
+// Capacités spéciales : attaque d'une upgrade, sort du rôle, signature de héros. Portée, recharge, plafond
+// d'utilisations, raté éventuel, anticipation (windup) et déclenchement automatique (trigger.hpBelow).
+import type { SpecialDef } from '../data/schema';
+import { nearest } from './ai';
+import type { Battle } from './battle';
+import { cos, hypot, sin } from './detmath';
+import { canCast, runEffects, type EffectContext } from './effects';
+import type { Unit } from './types';
+
+/** Attaque spéciale d'une upgrade ou sort du rôle, avec son éventuel raté. Renvoie vrai si elle a été utilisée. */
+export function trySpecial(b: Battle, u: Unit, target: Unit, gap: number): boolean {
+  for (let i = 0; i < u.abilities.length; i++) {
+    const ability = u.abilities[i];
+    const sp = ability.special;
+    if (!sp || sp.trigger || u.specialCooldowns[i] > 0 || gap < sp.minRange || gap > sp.maxRange) continue;
+    if (sp.maxUses !== undefined && u.specialUses[i] >= sp.maxUses) continue;
+    const ctx: EffectContext = { source: u, team: u.team, x: target.x, y: target.y, target, fromX: u.x, fromY: u.y };
+    // Rien à transformer ou à avaler : on garde la capacité pour plus tard (sans tirage aléatoire).
+    if (!canCast(b, sp.effects, ctx)) continue;
+    u.specialCooldowns[i] = sp.cooldown * b.rng.range(...b.tuning.cooldownJitter);
+    let misfire = false;
+    if (sp.misfire && b.rng.chance(sp.misfire.chance)) {
+      misfire = true;
+      // Le tir part de travers et n'épargne plus personne.
+      ctx.team = null;
+      if (sp.misfire.mode === 'self') {
+        Object.assign(ctx, { x: u.x, y: u.y, target: u });
+      } else if (sp.misfire.mode === 'ally') {
+        const ally = nearest(b, u, (o) => o.team === u.team && o !== u);
+        if (ally) Object.assign(ctx, { x: ally.x, y: ally.y, target: ally });
+      } else {
+        const a = b.rng.range(0, Math.PI * 2);
+        const d = hypot(target.x - u.x, target.y - u.y);
+        Object.assign(ctx, { x: u.x + cos(a) * d, y: u.y + sin(a) * d, target: undefined });
+      }
+    }
+    useAbility(b, u, i, sp, ctx, misfire);
+    return true;
+  }
+  return false;
+}
+
+/** Capacités à déclenchement automatique (seuil de PV) : mode Giga. */
+export function tryTriggered(b: Battle, u: Unit): void {
+  for (let i = 0; i < u.abilities.length; i++) {
+    const sp = u.abilities[i].special;
+    if (!sp?.trigger || u.specialCooldowns[i] > 0 || u.hp > u.maxHp * sp.trigger.hpBelow) continue;
+    if (sp.maxUses !== undefined && u.specialUses[i] >= sp.maxUses) continue;
+    u.specialCooldowns[i] = sp.cooldown;
+    useAbility(b, u, i, sp, { source: u, team: u.team, x: u.x, y: u.y, target: u, fromX: u.x, fromY: u.y }, false);
+  }
+}
+
+/** Lance une capacité : tout de suite, ou après son anticipation (windup) si rien ne l'interrompt. */
+export function useAbility(b: Battle, u: Unit, i: number, sp: SpecialDef, ctx: EffectContext, misfire: boolean): void {
+  const ability = u.abilities[i];
+  u.specialUses[i]++;
+  if (sp.windup <= 0) {
+    b.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire });
+    runEffects(b, sp.effects, ctx);
+    return;
+  }
+  const until = b.time + sp.windup;
+  u.castUntil = until;
+  u.charging = false;
+  // Prise d'élan : il recule face à sa cible avant de s'élancer.
+  const [bx, by] = [ctx.x - u.x, ctx.y - u.y];
+  const bl = hypot(bx, by) || 1;
+  u.vx = (-bx / bl) * u.speed * sp.windupBack;
+  u.vy = (-by / bl) * u.speed * sp.windupBack;
+  if (Math.abs(bx) > 1) u.facing = bx > 0 ? 1 : -1;
+  b.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire, windup: sp.windup });
+  b.defer(sp.windup, () => {
+    // Interrompu (sonné, projeté, transformé, avalé, K.O.) : le coup ne part pas et l'utilisation est rendue.
+    if (u.castUntil !== until || u.state === 'dead' || u.z > 0 || u.swallowed || u.transformUntil > b.time) {
+      if (u.castUntil === until) u.castUntil = 0;
+      u.specialUses[i]--;
+      return;
+    }
+    u.castUntil = 0;
+    u.vx = u.vy = 0;
+    const t = ctx.target;
+    // La cible a bougé pendant l'anticipation : on vise là où elle est maintenant.
+    if (t && t !== u && t.state !== 'dead' && !t.swallowed) Object.assign(ctx, { x: t.x, y: t.y });
+    Object.assign(ctx, { fromX: u.x, fromY: u.y });
+    b.events.push({ type: 'cast', unit: u.index, ability: ability.id });
+    runEffects(b, sp.effects, ctx);
+  });
+}
