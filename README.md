@@ -144,6 +144,9 @@ commande donne le même combat dans Chrome, Firefox ou Safari.
 
 ## Ajouter du contenu (JSON uniquement)
 
+Pour une nouvelle brique d'effet, un nouveau champ d'équipement ou une signature de héros qui demande du code :
+[docs/extending.md](docs/extending.md).
+
 - **Une unité** : `src/data/units.json`, son effectif dans `battle.json > armies`, sa clé visuelle dans le manifeste.
 - **Un héros** : `src/data/heroes.json` (unité de base, personnalité fixe, multiplicateurs), puis l'ajouter à l'arc.
 - **Un équipement** : `src/data/equipment.json` — stats, attaque spéciale composée d'effets, raté éventuel (`misfire` : allié, soi-même ou au hasard) — et son accessoire dans `manifest.accessories`.
