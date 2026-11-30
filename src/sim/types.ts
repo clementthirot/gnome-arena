@@ -1,5 +1,6 @@
 // Types publics du moteur : ce que le rendu et les outils ont le droit de lire.
 import type { AttackDef, EffectDef, EquipmentDef, PersonalityDef, RoleDef, SpecialDef, TeamId } from '../data/schema';
+import type { GearBonuses } from './gear';
 
 /** Capacité utilisable : attaque spéciale d'une upgrade ou sort du rôle. */
 export interface Ability {
@@ -12,7 +13,8 @@ export interface Ability {
 /** Les 5 états de la machine à états d'une entité. */
 export type UnitState = 'choose' | 'approach' | 'attack' | 'flee' | 'dead';
 
-export interface Unit {
+/** Unité en combat. Les bonus cumulés des équipements (onHit, lifesteal, thorns, passives…) viennent de GearBonuses. */
+export interface Unit extends GearBonuses {
   readonly index: number;
   readonly team: TeamId;
   readonly defId: string;
@@ -32,12 +34,7 @@ export interface Unit {
   readonly abilities: readonly Ability[];
   /** Attaques de base : celles des upgrades d'abord, puis celles du rôle. */
   readonly attacks: readonly AttackDef[];
-  /** Effets des coups de base (upgrades), vol de vie et épines cumulés. */
-  readonly onHit: readonly { chance: number; effects: readonly EffectDef[] }[];
-  readonly lifesteal: number;
-  readonly thorns: number;
-  /** Auras des upgrades et temps avant leur prochain déclenchement. */
-  readonly passives: readonly { every: number; effects: readonly EffectDef[] }[];
+  /** Temps avant le prochain déclenchement de chaque aura (passives, voir GearBonuses). */
   passiveTimers: number[];
 
   x: number;

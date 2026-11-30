@@ -308,21 +308,26 @@ const BuffEffect = z.object({
   visual: visualKey.optional(),
 });
 
-export type EffectDef =
-  | z.infer<typeof DamageEffect>
-  | z.infer<typeof KnockbackEffect>
-  | z.infer<typeof SlowEffect>
-  | z.infer<typeof RicochetEffect>
-  | z.infer<typeof LaunchEffect>
-  | z.infer<typeof BeamEffect>
-  | z.infer<typeof SpawnEffect>
-  | z.infer<typeof StunEffect>
-  | z.infer<typeof TransformEffect>
-  | z.infer<typeof RollEffect>
-  | z.infer<typeof SwallowEffect>
-  | z.infer<typeof BuffEffect>
-  | ProjectileEffectDef
-  | FuseEffectDef;
+/**
+ * Briques « feuilles » (sans effets imbriqués). Ajouter un type d'effet : son schéma ci-dessus, une entrée ici,
+ * et son gestionnaire dans src/sim/effects/ (voir docs/extending.md). L'ordre est sans effet sur la lecture.
+ */
+const EFFECT_SCHEMAS = [
+  DamageEffect,
+  KnockbackEffect,
+  SlowEffect,
+  RicochetEffect,
+  LaunchEffect,
+  BeamEffect,
+  SpawnEffect,
+  StunEffect,
+  TransformEffect,
+  RollEffect,
+  SwallowEffect,
+  BuffEffect,
+] as const;
+
+export type EffectDef = z.infer<(typeof EFFECT_SCHEMAS)[number]> | ProjectileEffectDef | FuseEffectDef;
 
 /** Mèche : l'objet reste posé au sol `delay` secondes, puis ses effets se déclenchent (cadeau explosif). */
 export interface FuseEffectDef {
@@ -350,18 +355,7 @@ export interface ProjectileEffectDef {
 
 export const EffectSchema: z.ZodType<EffectDef, z.ZodTypeDef, unknown> = z.lazy(() =>
   z.discriminatedUnion('type', [
-    DamageEffect,
-    KnockbackEffect,
-    SlowEffect,
-    RicochetEffect,
-    LaunchEffect,
-    BeamEffect,
-    SpawnEffect,
-    StunEffect,
-    TransformEffect,
-    RollEffect,
-    SwallowEffect,
-    BuffEffect,
+    ...EFFECT_SCHEMAS,
     z.object({
       type: z.literal('projectile'),
       speed: positive,

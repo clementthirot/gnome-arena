@@ -4,7 +4,8 @@ import { TEAMS, opposingTeam as other, type Battle } from './battle';
 import { cos, sin } from './detmath';
 import type { EffectContext as Ctx } from './effects';
 import { clampToField, launchUnit } from './movement';
-import type { Unit } from './types';
+import { gearAttacks, gearBonuses, gearStat, type GearStat } from './gear';
+import type { Ability, Unit } from './types';
 
 export function spawnArmies(b: Battle, heroes: readonly HeroDef[]): void {
   for (const team of TEAMS) {
@@ -84,15 +85,20 @@ export function createUnit(b: Battle, team: TeamId, def: UnitDef, x: number, y: 
   const equipment: EquipmentDef[] = hero
     ? [...hero.upgrades, ...(b.extraUpgrades[hero.id] ?? [])].map((id) => b.data.equipment.find((e) => e.id === id)!).filter(Boolean)
     : [];
-  const gear = (key: 'hp' | 'damage' | 'speed' | 'mass' | 'size') => equipment.reduce((m, e) => m * e.stats[key], 1);
+  const gear = (key: GearStat) => gearStat(equipment, key);
+  const bonuses = gearBonuses(equipment);
   const personalityId = hero ? hero.personality : b.rng.weighted(def.personalities);
   const personality = b.data.personalities.find((p) => p.id === personalityId)!;
   const role = roleDef(b, def.role);
-  const attacks = [...equipment.flatMap((e) => (e.attack ? [e.attack] : [])), ...role.attacks];
-  const passives = equipment.flatMap((e) => (e.passive ? [e.passive] : []));
+  const attacks = [...gearAttacks(equipment), ...role.attacks];
   // Un héros peut remplacer le sort de son rôle par ses propres capacités.
   const spell = hero && !hero.roleSpell ? undefined : role.spell;
   const maxHp = def.hp * (s?.hp ?? 1) * gear('hp');
+  // Les upgrades d'abord, puis le sort éventuel du rôle.
+  const abilities: Ability[] = [
+    ...equipment.map((e) => ({ id: e.id, short: e.short, special: e.special })),
+    ...(spell ? [{ id: `${role.id}_sort`, short: spell.label, special: spell }] : []),
+  ];
   const unit: Unit = {
     index: b.units.length,
     team,
@@ -107,17 +113,10 @@ export function createUnit(b: Battle, team: TeamId, def: UnitDef, x: number, y: 
     damage: def.damage * (s?.damage ?? 1) * gear('damage'),
     speed: def.speed * (s?.speed ?? 1) * personality.speedFactor * gear('speed') * b.biome.physics.speedFactor,
     equipment,
-    // Les upgrades d'abord (même ordre qu'avant), puis le sort éventuel du rôle.
-    abilities: [
-      ...equipment.map((e) => ({ id: e.id, short: e.short, special: e.special })),
-      ...(spell ? [{ id: `${role.id}_sort`, short: spell.label, special: spell }] : []),
-    ],
+    abilities,
     attacks,
-    onHit: equipment.flatMap((e) => (e.onHit ? [e.onHit] : [])),
-    lifesteal: equipment.reduce((m, e) => m + e.lifesteal, 0),
-    thorns: equipment.reduce((m, e) => m + e.thorns, 0),
-    passives,
-    passiveTimers: passives.map((p) => p.every),
+    ...bonuses,
+    passiveTimers: bonuses.passives.map((p) => p.every),
     x,
     y,
     vx: 0,
@@ -146,12 +145,12 @@ export function createUnit(b: Battle, team: TeamId, def: UnitDef, x: number, y: 
     gagY: 0,
     blockedTime: 0,
     lastGap: Infinity,
-    specialCooldowns: [...equipment, ...(spell ? [spell] : [])].map(() => b.rng.range(...b.tuning.specialStartCooldown)),
+    specialCooldowns: abilities.map(() => b.rng.range(...b.tuning.specialStartCooldown)),
     transformUntil: 0,
     transformSkin: '',
     slowUntil: 0,
     slowFactor: 1,
-    specialUses: [...equipment, ...(spell ? [spell] : [])].map(() => 0),
+    specialUses: abilities.map(() => 0),
     castUntil: 0,
     roll: null,
     swallowed: null,
