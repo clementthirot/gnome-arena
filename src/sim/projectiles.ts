@@ -20,16 +20,7 @@ export function updateProjectiles(b: Battle): void {
       landEffectProjectile(b, p);
       continue;
     }
-    let hit: Unit | undefined;
-    let best = Infinity;
-    b.grid.query(p.x, p.y, b.maxRadius + b.tuning.hitTolerance, (e) => {
-      if (e.team === p.team || e.state === 'dead') return;
-      const d = hypot(e.x - p.x, e.y - p.y);
-      if (d <= e.radius + b.tuning.hitTolerance && d < best) {
-        best = d;
-        hit = e;
-      }
-    });
+    const hit = impactTarget(b, p);
     if (hit) {
       const dx = p.toX - p.fromX;
       const dy = p.toY - p.fromY;
@@ -82,15 +73,21 @@ export function spawnEffectProjectile(b: Battle, effect: Extract<EffectDef, { ty
 
 export function landEffectProjectile(b: Battle, p: Projectile): void {
   const source = p.owner >= 0 ? b.units[p.owner] : null;
-  let target: Unit | undefined;
+  const target = impactTarget(b, p);
+  runEffects(b, p.effects!, { source, team: p.team, x: p.x, y: p.y, target, fromX: p.fromX, fromY: p.fromY });
+}
+
+/** Unité touchée au point d'impact : la plus proche, à la tolérance près, hors du camp épargné. */
+function impactTarget(b: Battle, p: Projectile): Unit | undefined {
+  let hit: Unit | undefined;
   let best = Infinity;
   b.grid.query(p.x, p.y, b.maxRadius + b.tuning.hitTolerance, (e) => {
     if (e.state === 'dead' || (p.team !== null && e.team === p.team)) return;
     const d = hypot(e.x - p.x, e.y - p.y);
     if (d <= e.radius + b.tuning.hitTolerance && d < best) {
       best = d;
-      target = e;
+      hit = e;
     }
   });
-  runEffects(b, p.effects!, { source, team: p.team, x: p.x, y: p.y, target, fromX: p.fromX, fromY: p.fromY });
+  return hit;
 }

@@ -12,8 +12,7 @@ export function trySpecial(b: Battle, u: Unit, target: Unit, gap: number): boole
   for (let i = 0; i < u.abilities.length; i++) {
     const ability = u.abilities[i];
     const sp = ability.special;
-    if (!sp || sp.trigger || u.specialCooldowns[i] > 0 || gap < sp.minRange || gap > sp.maxRange) continue;
-    if (sp.maxUses !== undefined && u.specialUses[i] >= sp.maxUses) continue;
+    if (!sp || sp.trigger || !ready(u, i, sp) || gap < sp.minRange || gap > sp.maxRange) continue;
     const ctx: EffectContext = { source: u, team: u.team, x: target.x, y: target.y, target, fromX: u.x, fromY: u.y };
     // Rien à transformer ou à avaler : on garde la capacité pour plus tard (sans tirage aléatoire).
     if (!canCast(b, sp.effects, ctx)) continue;
@@ -44,11 +43,15 @@ export function trySpecial(b: Battle, u: Unit, target: Unit, gap: number): boole
 export function tryTriggered(b: Battle, u: Unit): void {
   for (let i = 0; i < u.abilities.length; i++) {
     const sp = u.abilities[i].special;
-    if (!sp?.trigger || u.specialCooldowns[i] > 0 || u.hp > u.maxHp * sp.trigger.hpBelow) continue;
-    if (sp.maxUses !== undefined && u.specialUses[i] >= sp.maxUses) continue;
+    if (!sp?.trigger || !ready(u, i, sp) || u.hp > u.maxHp * sp.trigger.hpBelow) continue;
     u.specialCooldowns[i] = sp.cooldown;
     useAbility(b, u, i, sp, { source: u, team: u.team, x: u.x, y: u.y, target: u, fromX: u.x, fromY: u.y }, false);
   }
+}
+
+/** Recharge terminée et plafond d'utilisations (maxUses) pas encore atteint. */
+function ready(u: Unit, i: number, sp: SpecialDef): boolean {
+  return u.specialCooldowns[i] <= 0 && (sp.maxUses === undefined || u.specialUses[i] < sp.maxUses);
 }
 
 /** Lance une capacité : tout de suite, ou après son anticipation (windup) si rien ne l'interrompt. */
