@@ -3666,13 +3666,6 @@
       "accent": "#ff3040",
       "size": 1
     },
-    "slash": {
-      "kind": "ring",
-      "color": "#c8e8ff",
-      "accent": "#ffffff",
-      "size": 1,
-      "duration": 0.25
-    },
     "explosion": {
       "kind": "ring",
       "color": "#ffb347",
@@ -3876,23 +3869,6 @@
       "size": 6,
       "duration": 0.6
     },
-    "giant_chicken_body": {
-      "kind": "ball",
-      "color": "#ffffff",
-      "accent": "#ff8a00",
-      "size": 22
-    },
-    "anvil_shock": {
-      "kind": "ring",
-      "color": "#ffb347",
-      "accent": "#fff2b0",
-      "size": 3,
-      "duration": 0.45,
-      "sprite": {
-        "url": "sprites/fx/dust.png",
-        "size": 26
-      }
-    },
     "snow_burst": {
       "kind": "ring",
       "color": "#e8f4ff",
@@ -3947,12 +3923,6 @@
       "accent": "#9ab8e0",
       "size": 5,
       "duration": 0.45
-    },
-    "sack_swoosh": {
-      "kind": "ball",
-      "color": "#6a4a2a",
-      "accent": "#d8b080",
-      "size": 5
     },
     "sack_spit": {
       "kind": "spark",

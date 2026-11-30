@@ -36,7 +36,7 @@ Nouveaux emplacements (novembre 2026), tous avec un dessin de secours tant qu'au
 | `boss_aura` (`overlays`) | aura du mini-boss | dessin par code |
 | `gag_tophat`, `gag_helmet`, `gag_umbrella`, `gag_flower`, `gag_viking`, `gag_propeller`, `gag_duck` (`overlays`) | accessoires du spectateur récurrent (un par épisode) | dessin par code |
 | `fx_crowd_burst` (`overlays`) | éclats du public qui explose | dessin par code |
-| `giant_chicken` (`accessories`), `giant_chicken_body` (`effects`) | la poule géante (incident désactivé par défaut) | dessin par code |
+| `giant_chicken` (`accessories`) | la poule géante (incident désactivé par défaut) | dessin par code |
 | `ui_slot_frame` (`staging.reveal.slot.url`) | cadre de la machine à sous | dessin par code |
 
 Pour une image : `"type": "image", "url": "sprites/...png", "size": <hauteur en px monde>` en gardant `placeholder` en secours.
