@@ -11,6 +11,7 @@
 //   ?speed=2            accélère l'affichage (touches 1, 2, 3, 4, 8 en cours de combat)
 //   (barre du bas)      tête de lecture, au toucher ou à la souris, cachée après 3 s : lecture/pause, vitesse ×1 à ×4, aller à un moment (flèches : ±5 s) ; ?scrub=0 la masque
 //   ?mode=bench         mode accéléré sans rendu (Web Worker) : durée moyenne, victoires, retournements
+//   ?mode=sound         page d'écoute : chaque son du manifeste audio (fichiers et synthé), note, source, liste « à remplacer »
 //   ?intro=0            passe l'intro (face-à-face, titre, révélation du vote)
 //   ?intro=slow         intro au ralenti (×0,4) pour l'inspecter ; le combat repart à vitesse normale
 //   ?draft=<json>       réglages d'arc en brouillon, pour un épisode pas encore figé (aperçu de la régie)
@@ -33,6 +34,7 @@ import { bestMoment } from './tools/metrics';
 import { BootScene } from './render/scenes/BootScene';
 import { ResultScene } from './render/scenes/ResultScene';
 import { startBenchPage } from './tools/benchPage';
+import { startSoundPage } from './tools/soundPage';
 import { applyThemeLabels, theme, themeId } from './render/themes';
 import { findArc } from './regie/store';
 import { installCrispText } from './render/text';
@@ -44,6 +46,10 @@ async function main() {
   installCrispText(Phaser.GameObjects.Text);
   if (params.get('mode') === 'bench') {
     startBenchPage(document.getElementById('game')!, params);
+    return;
+  }
+  if (params.get('mode') === 'sound') {
+    startSoundPage(document.getElementById('game')!);
     return;
   }
   // Noms du thème (upgrades, unités, incidents) : du texte seulement, la simulation ne change pas.

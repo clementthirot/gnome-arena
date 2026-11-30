@@ -179,6 +179,8 @@ export class ArenaScene extends Phaser.Scene {
   /** Tête de lecture : moment visé (s de combat) pendant le rattrapage, vitesse et son à rendre ensuite. */
   private seekTo?: number;
   private seekRestore = { speed: 1, muted: false };
+  /** Projectiles tombés du ciel déjà entendus (météore, cadeaux de la pluie finale). */
+  private fallHeard = new Set<number>();
 
   constructor() {
     super('arena');
@@ -187,6 +189,7 @@ export class ArenaScene extends Phaser.Scene {
   init(params: ArenaParams): void {
     this.params = params;
     this.lostWeapons = new Map();
+    this.fallHeard = new Set();
     this.lastVictim = -1;
     this.friendlyHits = new Map();
     this.views = [];
@@ -230,6 +233,8 @@ export class ArenaScene extends Phaser.Scene {
     this.battle = new Battle(data, battleSetup(this.params));
     seedRender(hashSeed(`${seed}:rendu`));
     seedTick(0);
+    // Hasard du son (variantes, hauteur) : à part de celui des images, tiré lui aussi de la seed.
+    sound.reseed(hashSeed(`${seed}:son`));
     const { width, height } = data.battle.arena;
     const field = this.battle.field;
     const query = typeof location !== 'undefined' ? new URLSearchParams(location.search) : undefined;
@@ -337,6 +342,7 @@ export class ArenaScene extends Phaser.Scene {
     const pub = this.params.publish;
     if (pub) {
       const badge = drawBadge(this, pub.kind, pub.day, 9995);
+      sound.play('badge_in');
       this.atSim((this.params.seek ?? 0) + 3, () => this.tweens.add({ targets: badge, alpha: 0, duration: 400, onComplete: () => badge.forEach((o) => o.destroy()) }));
     }
     (this.params.episode?.gm ?? []).forEach((text, i) => this.atSim(1.2 + i * 3, () => this.banner(text, '#ff8080', 2800, PRIORITY.heroDown)));
@@ -559,6 +565,7 @@ export class ArenaScene extends Phaser.Scene {
     seedNoise(this.battle.tick);
     this.trample?.map.step(this.battle.units, this.prev);
     this.handleEvents(this.battle.events);
+    this.hearFalls();
     this.tickVisuals(this.battle.dt);
     this.runSimTimers();
     if (this.clipEnd !== undefined && this.seekTo === undefined && this.battle.time >= this.clipEnd) this.finishClip();
@@ -709,6 +716,15 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
+  /** Sifflement de chute pour chaque nouvel objet qui tombe du ciel (météore, cadeaux, grenade du ciel). */
+  private hearFalls(): void {
+    for (const p of this.battle.projectiles) {
+      if (!p.fall || this.fallHeard.has(p.id)) continue;
+      this.fallHeard.add(p.id);
+      sound.play('meteor_fall');
+    }
+  }
+
   /** Chute d'un héros : ralenti (ou plan serré), HUD retiré, jauge qui flashe, K.O. annoncé dans le bandeau. */
   heroDown(u: Unit, killerIndex: number): void {
     const victim = this.views[u.index].sprite;
@@ -761,7 +777,8 @@ export class ArenaScene extends Phaser.Scene {
     const cin = manifest.staging.cinema;
     // Dernier K.O. : silence, ralenti, zoom et bandes cinéma, écrit à l'écran (lecture sans le son)… puis la foule explose.
     sound.stopMusic();
-    this.time.delayedCall(350, () => sound.play('cheer'));
+    // La foule explose… ou hue si les vilains (gobelins) l'emportent.
+    this.time.delayedCall(350, () => sound.play(r.winner === 'goblins' ? 'boo' : 'cheer'));
     const last = this.views[this.lastVictim]?.sprite;
     const center = { x: this.scale.width / 2, y: SAFE.centerY };
     if (cin.lastKO.enabled) {

@@ -28,12 +28,18 @@ Ce qui dure (et non un instant) se lit dans l'état des unités, à chaque image
    ```ts
    freeze: 'hail',                                        // toujours le même son
    shield: (e) => (e.broken ? 'heavy' : 'ding'),          // selon l'événement
-   death: (e, battle) => (battle.units[e.unit].hero ? ['ooh', 'cheer'] : undefined), // plusieurs, ou aucun
+   death: (e, battle) => (battle.units[e.unit].hero ? ['ko_hero', 'cheer'] : undefined), // plusieurs, ou aucun
    ```
 
-2. Nouveau son : l'ajouter à `SoundKind`, lui donner un synthé de secours dans `Sound.play` (`audio.ts`), et
-   un emplacement `sfx` dans `src/render/audio.manifest.json` (le fichier viendra plus tard, voir `docs/audio.md`).
-   `npm test` vérifie que chaque son a son emplacement.
+2. Nouveau son : l'ajouter à `SoundKind`, lui donner un synthé de secours dans `Sound.fallback` (`audio.ts`), et
+   un emplacement `sfx` dans `src/render/audio.manifest.json` avec sa `category` (`sfx`, `voice`, `ui`) et sa note
+   (le fichier viendra plus tard, voir `docs/audio.md`). `npm test` vérifie que chaque son a son emplacement et
+   qu'il est joué quelque part.
+
+Le son ne tire jamais `rand()` : variantes et hauteurs viennent du hasard du son (`audioMix.ts`), réamorcé avec la
+seed. Ajouter un son ne décale donc aucun tirage visuel. Sons joués hors de `EVENT_SOUNDS` : bandeau d'annonce
+(`announcer.ts`), chute d'objets du ciel (`ArenaScene.hearFalls`), badge, huées de victoire des vilains
+(`ArenaScene`), cadeaux et cartes de vote (`slotMachine.ts`, `ResultScene.ts`).
 
 ## Ajouter la réaction visuelle d'un nouvel événement
 

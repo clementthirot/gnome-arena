@@ -1,9 +1,9 @@
 # Audit des assets
 
-Généré par `npm run audit -- --write` (scripts/assets-audit.ts) le 2026-11-29.
+Généré par `npm run audit -- --write` (scripts/assets-audit.ts) le 2026-11-30.
 Rien n'est supprimé automatiquement : chaque ligne attend la validation de Clément (règle « économie d'assets », docs/charte.md).
 
-156 fichiers dans public/, 0 sans référence, 10 groupes de doublons exacts.
+233 fichiers dans public/, 0 sans référence, 10 groupes de doublons exacts.
 
 ## Sans référence (candidats à la suppression ou à l'archivage)
 

@@ -3,6 +3,7 @@
 import type { Battle } from '../../sim/battle';
 import type { BattleEvent } from '../../sim/types';
 import { sound, type SoundKind } from '../audio';
+import type { Unit } from '../../sim/types';
 import { manifest } from '../manifest';
 
 export type EventType = BattleEvent['type'];
@@ -23,9 +24,11 @@ type SoundRule<K extends EventType> = SoundKind | ((e: EventOf<K>, battle: Battl
  * Les sons eux-mêmes (fichier ou synthé, écart minimal entre deux sons identiques) sont dans audio.ts / audio.manifest.json.
  */
 export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
-  hit: (e) => (e.knockback > 100 || e.damage > 8 ? 'heavy' : 'hit'),
+  hit: (e, battle) => (e.knockback > 100 || e.damage > 8 ? 'heavy' : rangedHit(battle.units[e.source], battle.units[e.unit]) ? 'arrow_hit' : 'hit'),
   attack: (e) => (e.kind === 'ranged' ? 'arrow' : undefined),
   effect: (e) => {
+    // Coup de batte (signature de Triple T) : l'élan, puis le gros coup.
+    if (e.visual === 'bat_bonk') return ['bat_swing', 'heavy'];
     if (e.radius >= manifest.staging.camera.bigImpactRadius) return 'explosion';
     if (e.radius >= 12) return 'heavy';
     return e.visual === 'tomato_splat' ? 'splat' : undefined;
@@ -42,8 +45,27 @@ export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
   buff: 'giga',
   transform: 'transform',
   incident: 'ooh',
-  death: (e, battle) => (battle.units[e.unit].hero ? ['ooh', 'cheer'] : undefined),
+  // Préparation d'un talent caché (aura et zoom, voir talents.ts).
+  special: (e) => (e.talent ? 'talent_charge' : undefined),
+  // Héros K.O. : le son du K.O. et la foule ; une troupe : le cri de son camp (lutins aigus, vilains graves),
+  // au plus un toutes les 0,5 s (groupe « cry » de audio.ts).
+  death: (e, battle) => {
+    const u = battle.units[e.unit];
+    if (u.hero) return ['ko_hero', 'cheer'];
+    return u.team === 'gnomes' ? 'cry_elf' : 'cry_villain';
+  },
 };
+
+/**
+ * Coup reçu d'un tireur, de loin : la flèche (ou le caillou) qui touche. Les événements hit ne disent pas d'où vient
+ * le coup ; un tireur dont la cible est hors de portée de ses attaques au contact l'a forcément touchée à distance.
+ */
+export function rangedHit(source: Unit | undefined, target: Unit | undefined): boolean {
+  if (!source || !target || !source.attacks.some((a) => a.kind === 'ranged')) return false;
+  const reach = Math.max(0, ...source.attacks.filter((a) => a.kind === 'melee').map((a) => a.maxRange));
+  const gap = Math.hypot(source.x - target.x, source.y - target.y) - source.radius - target.radius;
+  return gap > reach + 4;
+}
 
 /** Joue le bruitage d'un événement du combat (table EVENT_SOUNDS). */
 export function playEventSound(e: BattleEvent, battle: Battle): void {

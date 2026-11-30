@@ -243,6 +243,8 @@ export function playOpening(ctx: OpeningContext): void {
   const fo = manifest.staging.faceoff;
   const span = ctx.faceoff?.(vote ? fo.maxLinesWithVote : fo.maxLines, fo.titleMs) ?? 0;
   if (span > 0) title.faceoff = true;
+  // La musique baisse pendant les répliques du face-à-face.
+  if (span > 0) sound.duck(fo.titleMs + span);
   scene.registry.set(REGISTRY_TITLE, title);
   const titleItems = drawOpeningTitle(scene, title, ctx.uiDepth + 50);
   photographFirstFrame(scene);
@@ -285,6 +287,8 @@ function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof res
   const { scene } = ctx;
   const cfg = manifest.staging.reveal;
   const d = ctx.uiDepth + 60;
+  // La musique baisse pendant toute la révélation, jusqu'au coup d'envoi.
+  sound.duck(T.go);
   const hint = scene.add.text(CX, 600, cfg.talentChose, textStyle(46, '#ffe14a')).setOrigin(0.5).setDepth(d).setAlpha(0);
   scene.tweens.add({ targets: hint, alpha: 1, duration: 200, delay: T.chose });
 

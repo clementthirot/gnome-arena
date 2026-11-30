@@ -300,8 +300,8 @@ const StagingSchema = z.object({
       /** Après la dernière réplique, le projectile touche au bout de ce délai (ms). */
       impactMs: z.number().min(0).default(250),
       flightMs: z.number().positive().default(320),
-      /** Silence total après l'impact (ms), avant le dézoom. */
-      silenceMs: z.number().min(0).default(1400),
+      /** Silence total après l'impact (ms), avant le dézoom et la musique de combat (~2 s : le choc doit « sonner »). */
+      silenceMs: z.number().min(0).default(2000),
       returnMs: z.number().positive().default(650),
     })
     .default({}),

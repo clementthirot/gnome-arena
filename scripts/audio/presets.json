@@ -1,0 +1,502 @@
+{
+  "$comment": "Bruitages jsfxr de Gnome Arena. Chaque clé : pile de couches jsfxr mixées (paramètres p_* explicites, 'preset' = générateur jsfxr de base, 'mutate' = mutations, 'delay' en s, 'gain'), puis 0 à 4 variantes ('set'/'jitter' : 'p_x' = couche 0 pour set et toutes pour jitter, '2:p_x' = couche 2, '*:p_x' = toutes ; 'semitones' = transposition ; 'mutate'). wave_type : 0 carré, 1 dent de scie (p_duty 0 = triangle), 2 sinus, 3 bruit. Repères : fréquence ≈ 3528 × (p_base_freq² + 0,001) Hz ; durée d'enveloppe ≈ 2,27 × v² s. Seed fixe : relancer donne des fichiers identiques.",
+  "seed": 1225,
+  "defaults": { "maxDuration": 0.95, "filter": "highpass=f=70" },
+  "sounds": {
+    "hit": {
+      "desc": "Coup léger feutré : petit « pof » de neige tassée, bruit sombre + pouce grave + clic cartoon.",
+      "maxDuration": 0.4,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.22, "p_env_sustain": 0.05, "p_env_punch": 0.6, "p_env_decay": 0.26, "p_freq_ramp": -0.3, "p_lpf_freq": 0.3 },
+        { "wave_type": 2, "p_base_freq": 0.2, "p_freq_ramp": -0.2, "p_env_sustain": 0.04, "p_env_punch": 0.5, "p_env_decay": 0.22, "gain": 0.9 },
+        { "wave_type": 0, "p_base_freq": 0.38, "p_freq_ramp": -0.5, "p_env_sustain": 0.01, "p_env_decay": 0.09, "p_lpf_freq": 0.35, "gain": 0.3 }
+      ],
+      "variants": [
+        { "jitter": {"p_env_decay": 0.02, "0:p_lpf_freq": 0.02} },
+        { "semitones": 2, "jitter": {"p_env_decay": 0.02} },
+        { "semitones": -2, "jitter": {"p_env_decay": 0.02} },
+        { "semitones": 4, "jitter": {"p_env_decay": 0.02, "0:p_lpf_freq": 0.02} }
+      ]
+    },
+    "heavy": {
+      "desc": "Gros coup : impact grave et rond, bruit étouffé, sans craquement agressif.",
+      "maxDuration": 0.6,
+      "gainDb": 1,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.16, "p_env_sustain": 0.08, "p_env_punch": 0.7, "p_env_decay": 0.3, "p_freq_ramp": -0.2, "p_lpf_freq": 0.28 },
+        { "wave_type": 2, "p_base_freq": 0.19, "p_freq_ramp": -0.18, "p_env_sustain": 0.08, "p_env_punch": 0.6, "p_env_decay": 0.3 },
+        { "wave_type": 0, "p_base_freq": 0.25, "p_duty": 0.4, "p_freq_ramp": -0.45, "p_env_sustain": 0.03, "p_env_decay": 0.12, "p_lpf_freq": 0.3, "gain": 0.35 }
+      ],
+      "variants": [
+        { "jitter": {"p_env_decay": 0.03} },
+        { "semitones": -2, "jitter": {"p_env_decay": 0.03} },
+        { "semitones": 2, "jitter": {"p_env_decay": 0.03} },
+        { "semitones": -4, "jitter": {"p_env_decay": 0.03} }
+      ]
+    },
+    "explosion": {
+      "desc": "Explosion 8 bits ronde : souffle de bruit qui se referme, boum grave, crépitement léger.",
+      "gainDb": 1,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.12, "p_freq_ramp": -0.1, "p_env_sustain": 0.25, "p_env_punch": 0.7, "p_env_decay": 0.5, "p_lpf_freq": 0.38, "p_lpf_ramp": -0.2 },
+        { "wave_type": 2, "p_base_freq": 0.17, "p_freq_ramp": -0.12, "p_env_sustain": 0.15, "p_env_punch": 0.5, "p_env_decay": 0.45 },
+        { "preset": "explosion", "mutate": 2, "wave_type": 3, "p_env_attack": 0, "p_env_sustain": 0.2, "p_env_decay": 0.3, "p_lpf_freq": 0.45, "p_hpf_freq": 0, "p_repeat_speed": 0.6, "delay": 0.03, "gain": 0.4 }
+      ],
+      "variants": [
+        {},
+        { "semitones": -2, "set": {"2:p_repeat_speed": 0.5} }
+      ]
+    },
+    "laserCharge": {
+      "desc": "Charge magique qui monte : triangle + carré doux en glissando ascendant, vibrato, scintillement aigu.",
+      "layers": [
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.26, "p_env_attack": 0.25, "p_env_sustain": 0.5, "p_env_decay": 0.15, "p_freq_ramp": 0.16, "p_vib_strength": 0.12, "p_vib_speed": 0.5, "p_lpf_freq": 0.45 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.33, "p_env_attack": 0.3, "p_env_sustain": 0.45, "p_env_decay": 0.15, "p_freq_ramp": 0.16, "p_vib_strength": 0.12, "p_vib_speed": 0.5, "p_lpf_freq": 0.35, "gain": 0.3 },
+        { "wave_type": 2, "p_base_freq": 0.6, "p_env_attack": 0.4, "p_env_sustain": 0.3, "p_env_decay": 0.1, "p_freq_ramp": 0.1, "p_vib_strength": 0.3, "p_vib_speed": 0.7, "gain": 0.15 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "laser": {
+      "desc": "Rayon magique : « piou » descendant en triangle filtré, souffle léger, pas strident.",
+      "maxDuration": 0.6,
+      "layers": [
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.62, "p_freq_limit": 0.2, "p_freq_ramp": -0.32, "p_env_sustain": 0.1, "p_env_punch": 0.3, "p_env_decay": 0.25, "p_lpf_freq": 0.5 },
+        { "wave_type": 0, "p_duty": 0.4, "p_base_freq": 0.45, "p_freq_ramp": -0.3, "p_env_sustain": 0.08, "p_env_decay": 0.2, "p_lpf_freq": 0.35, "gain": 0.4 },
+        { "wave_type": 3, "p_base_freq": 0.5, "p_env_sustain": 0.03, "p_env_decay": 0.12, "p_lpf_freq": 0.4, "p_hpf_freq": 0.3, "gain": 0.25 }
+      ],
+      "variants": [
+        {},
+        { "semitones": 3 }
+      ]
+    },
+    "whoosh": {
+      "desc": "Envolée : souffle de bruit à filtre résonant qui s'ouvre (« fffouu »).",
+      "maxDuration": 0.7,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.35, "p_env_attack": 0.25, "p_env_sustain": 0.1, "p_env_decay": 0.35, "p_lpf_freq": 0.25, "p_lpf_ramp": 0.08, "p_lpf_resonance": 0.4, "p_hpf_freq": 0.15, "p_freq_ramp": 0.05 },
+        { "wave_type": 3, "p_base_freq": 0.5, "p_env_attack": 0.2, "p_env_sustain": 0.05, "p_env_decay": 0.25, "p_lpf_freq": 0.3, "p_lpf_ramp": 0.06, "p_hpf_freq": 0.3, "gain": 0.4 }
+      ],
+      "variants": [
+        {},
+        { "set": {"p_lpf_ramp": 0.12}, "jitter": {"p_env_decay": 0.04} }
+      ]
+    },
+    "land": {
+      "desc": "Atterrissage dans la neige : bruit mat très filtré, pouce grave, petit crissement.",
+      "maxDuration": 0.45,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.14, "p_env_sustain": 0.04, "p_env_punch": 0.5, "p_env_decay": 0.27, "p_freq_ramp": -0.2, "p_lpf_freq": 0.25 },
+        { "wave_type": 2, "p_base_freq": 0.22, "p_freq_ramp": -0.2, "p_env_sustain": 0.04, "p_env_punch": 0.5, "p_env_decay": 0.25 },
+        { "wave_type": 3, "p_base_freq": 0.3, "p_env_sustain": 0.02, "p_env_decay": 0.14, "p_lpf_freq": 0.4, "p_hpf_freq": 0.25, "delay": 0.005, "gain": 0.25 }
+      ],
+      "variants": [
+        { "jitter": {"p_env_decay": 0.02} },
+        { "semitones": -2, "jitter": {"p_env_decay": 0.02} },
+        { "semitones": 2, "jitter": {"p_env_decay": 0.02} },
+        { "semitones": -3, "jitter": {"p_env_decay": 0.02, "0:p_lpf_freq": 0.02} }
+      ]
+    },
+    "bonk": {
+      "desc": "Choc de têtes gag : « bonk » de bloc de bois qui chute en hauteur ; variante « boing » vibrée.",
+      "maxDuration": 0.7,
+      "layers": [
+        { "wave_type": 2, "p_base_freq": 0.42, "p_freq_ramp": -0.18, "p_env_sustain": 0.03, "p_env_punch": 0.6, "p_env_decay": 0.28 },
+        { "wave_type": 2, "p_base_freq": 0.6, "p_freq_ramp": -0.18, "p_env_sustain": 0.01, "p_env_decay": 0.1, "gain": 0.5 },
+        { "wave_type": 3, "p_base_freq": 0.5, "p_env_sustain": 0.02, "p_env_decay": 0.06, "p_lpf_freq": 0.5, "gain": 0.4 }
+      ],
+      "variants": [
+        {},
+        { "set": {"p_vib_strength": 0.3, "p_vib_speed": 0.55, "p_env_decay": 0.4, "p_freq_ramp": -0.15} }
+      ]
+    },
+    "cheer": {
+      "desc": "Foule 8 bits qui acclame : rumeur de bruit modulé + « ouais » montants en dent de scie filtrée + sifflets. Synthétique, à remplacer dès que possible.",
+      "maxDuration": 2.0,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.25, "p_env_attack": 0.35, "p_env_sustain": 0.6, "p_env_decay": 0.55, "p_lpf_freq": 0.32, "p_hpf_freq": 0.25, "p_vib_strength": 0.3, "p_vib_speed": 0.35 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.4, "p_freq_ramp": 0.05, "p_vib_strength": 0.15, "p_vib_speed": 0.35, "p_env_attack": 0.15, "p_env_sustain": 0.35, "p_env_decay": 0.45, "p_lpf_freq": 0.35, "p_lpf_resonance": 0.5, "gain": 0.22 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.44, "p_freq_ramp": 0.06, "p_vib_strength": 0.15, "p_vib_speed": 0.42, "p_env_attack": 0.15, "p_env_sustain": 0.3, "p_env_decay": 0.45, "p_lpf_freq": 0.35, "p_lpf_resonance": 0.5, "delay": 0.08, "gain": 0.22 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.36, "p_freq_ramp": 0.04, "p_vib_strength": 0.15, "p_vib_speed": 0.3, "p_env_attack": 0.15, "p_env_sustain": 0.35, "p_env_decay": 0.45, "p_lpf_freq": 0.35, "p_lpf_resonance": 0.5, "delay": 0.15, "gain": 0.22 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.47, "p_freq_ramp": 0.05, "p_vib_strength": 0.15, "p_vib_speed": 0.45, "p_env_attack": 0.15, "p_env_sustain": 0.3, "p_env_decay": 0.4, "p_lpf_freq": 0.35, "p_lpf_resonance": 0.5, "delay": 0.22, "gain": 0.2 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.33, "p_freq_ramp": 0.05, "p_vib_strength": 0.15, "p_vib_speed": 0.38, "p_env_attack": 0.15, "p_env_sustain": 0.35, "p_env_decay": 0.45, "p_lpf_freq": 0.35, "p_lpf_resonance": 0.5, "delay": 0.05, "gain": 0.22 },
+        { "wave_type": 2, "p_base_freq": 0.75, "p_freq_ramp": 0.1, "p_env_attack": 0.1, "p_env_sustain": 0.25, "p_env_decay": 0.2, "p_vib_strength": 0.05, "p_vib_speed": 0.5, "delay": 0.3, "gain": 0.13 },
+        { "wave_type": 2, "p_base_freq": 0.7, "p_freq_ramp": 0.18, "p_env_sustain": 0.15, "p_env_decay": 0.15, "delay": 0.6, "gain": 0.1 }
+      ],
+      "variants": [
+        { "jitter": {"p_vib_speed": 0.05} },
+        { "semitones": -1, "jitter": {"p_vib_speed": 0.05, "delay": 0.04} }
+      ]
+    },
+    "ooh": {
+      "desc": "Foule étonnée « ooooh » : voix en triangle filtré qui montent puis retombent, souffle doux. Synthétique, à remplacer.",
+      "maxDuration": 2.0,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.2, "p_env_attack": 0.3, "p_env_sustain": 0.5, "p_env_decay": 0.5, "p_lpf_freq": 0.24, "p_hpf_freq": 0.2, "p_vib_strength": 0.2, "p_vib_speed": 0.3, "gain": 0.5 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.27, "p_freq_ramp": 0.1, "p_freq_dramp": -0.1, "p_vib_strength": 0.1, "p_vib_speed": 0.3, "p_env_attack": 0.3, "p_env_sustain": 0.5, "p_env_decay": 0.5, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.3, "gain": 0.25 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.3, "p_freq_ramp": 0.1, "p_freq_dramp": -0.1, "p_vib_strength": 0.1, "p_vib_speed": 0.34, "p_env_attack": 0.3, "p_env_sustain": 0.5, "p_env_decay": 0.5, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.3, "delay": 0.04, "gain": 0.25 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.25, "p_freq_ramp": 0.1, "p_freq_dramp": -0.1, "p_vib_strength": 0.1, "p_vib_speed": 0.27, "p_env_attack": 0.3, "p_env_sustain": 0.5, "p_env_decay": 0.5, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.3, "delay": 0.08, "gain": 0.25 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.33, "p_freq_ramp": 0.1, "p_freq_dramp": -0.1, "p_vib_strength": 0.1, "p_vib_speed": 0.31, "p_env_attack": 0.3, "p_env_sustain": 0.45, "p_env_decay": 0.5, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.3, "delay": 0.03, "gain": 0.22 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.29, "p_freq_ramp": 0.1, "p_freq_dramp": -0.1, "p_vib_strength": 0.1, "p_vib_speed": 0.36, "p_env_attack": 0.3, "p_env_sustain": 0.5, "p_env_decay": 0.45, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.3, "delay": 0.1, "gain": 0.22 }
+      ],
+      "variants": [
+        { "jitter": {"p_vib_speed": 0.04} },
+        { "semitones": -2, "jitter": {"p_vib_speed": 0.04, "delay": 0.03} }
+      ]
+    },
+    "boo": {
+      "desc": "Foule qui hue « bouuuh » : voix graves en dent de scie étouffée qui descendent, rumeur sourde. Synthétique, à remplacer.",
+      "maxDuration": 2.0,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.15, "p_env_attack": 0.25, "p_env_sustain": 0.55, "p_env_decay": 0.45, "p_lpf_freq": 0.22, "p_hpf_freq": 0.15, "p_vib_strength": 0.25, "p_vib_speed": 0.35, "gain": 0.5 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.27, "p_freq_ramp": -0.06, "p_vib_strength": 0.2, "p_vib_speed": 0.4, "p_env_attack": 0.25, "p_env_sustain": 0.55, "p_env_decay": 0.45, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.4, "gain": 0.25 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.25, "p_freq_ramp": -0.07, "p_vib_strength": 0.2, "p_vib_speed": 0.36, "p_env_attack": 0.25, "p_env_sustain": 0.5, "p_env_decay": 0.45, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.4, "delay": 0.05, "gain": 0.25 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.3, "p_freq_ramp": -0.05, "p_vib_strength": 0.2, "p_vib_speed": 0.44, "p_env_attack": 0.25, "p_env_sustain": 0.5, "p_env_decay": 0.45, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.4, "delay": 0.1, "gain": 0.22 },
+        { "wave_type": 1, "p_duty": 0.2, "p_base_freq": 0.23, "p_freq_ramp": -0.06, "p_vib_strength": 0.2, "p_vib_speed": 0.33, "p_env_attack": 0.25, "p_env_sustain": 0.55, "p_env_decay": 0.4, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.4, "delay": 0.03, "gain": 0.25 }
+      ],
+      "variants": [
+        { "jitter": {"p_vib_speed": 0.04} },
+        { "semitones": -2, "jitter": {"p_vib_speed": 0.04, "delay": 0.03} }
+      ]
+    },
+    "beep": {
+      "desc": "Bip de compte à rebours : la 880 Hz court, triangle + carré adouci.",
+      "maxDuration": 0.3,
+      "gainDb": 1,
+      "layers": [
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.4984, "p_env_sustain": 0.17, "p_env_punch": 0.2, "p_env_decay": 0.25 },
+        { "wave_type": 0, "p_duty": 0, "p_base_freq": 0.4984, "p_env_sustain": 0.17, "p_env_decay": 0.25, "p_lpf_freq": 0.35, "gain": 0.3 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "gong": {
+      "desc": "Gong de début/fin : partiels sinus inharmoniques sur 110 Hz, frappe feutrée, longue résonance.",
+      "layers": [
+        { "wave_type": 2, "p_base_freq": 0.2477, "p_env_sustain": 0.05, "p_env_punch": 0.5, "p_env_decay": 0.62, "p_vib_strength": 0.03, "p_vib_speed": 0.2 },
+        { "wave_type": 2, "p_base_freq": 0.3014, "p_env_sustain": 0.03, "p_env_punch": 0.5, "p_env_decay": 0.5, "gain": 0.6 },
+        { "wave_type": 2, "p_base_freq": 0.3597, "p_env_sustain": 0.03, "p_env_punch": 0.5, "p_env_decay": 0.45, "gain": 0.5 },
+        { "wave_type": 2, "p_base_freq": 0.3982, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.38, "gain": 0.35 },
+        { "wave_type": 2, "p_base_freq": 0.4456, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.3, "p_vib_strength": 0.05, "p_vib_speed": 0.3, "gain": 0.3 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.1737, "p_env_sustain": 0.05, "p_env_decay": 0.6, "gain": 0.5 },
+        { "wave_type": 3, "p_base_freq": 0.18, "p_env_sustain": 0.01, "p_env_decay": 0.2, "p_lpf_freq": 0.3, "gain": 0.5 },
+        { "wave_type": 2, "p_base_freq": 0.563, "p_env_sustain": 0.01, "p_env_punch": 0.5, "p_env_decay": 0.2, "gain": 0.15 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "tick": {
+      "desc": "Cran de machine à sous : clic carré court et sec ; deux hauteurs « tic-tac » en alternance.",
+      "maxDuration": 0.12,
+      "gainDb": -2,
+      "layers": [
+        { "wave_type": 0, "p_base_freq": 0.66, "p_env_sustain": 0.05, "p_env_decay": 0.14, "p_lpf_freq": 0.55, "p_hpf_freq": 0.2 },
+        { "wave_type": 3, "p_base_freq": 0.6, "p_env_sustain": 0.02, "p_env_decay": 0.07, "p_hpf_freq": 0.4, "gain": 0.4 }
+      ],
+      "variants": [
+        {},
+        { "semitones": -3 }
+      ]
+    },
+    "ding": {
+      "desc": "Clochette « di-ding » : sinus do→sol aigus avec octave et étincelle, façon clochette de Noël.",
+      "maxDuration": 0.9,
+      "gainDb": 1,
+      "layers": [
+        { "wave_type": 2, "p_base_freq": 0.5439, "p_arp_mod": 0.609, "p_arp_speed": 0.58, "p_env_sustain": 0.02, "p_env_punch": 0.4, "p_env_decay": 0.55 },
+        { "wave_type": 2, "p_base_freq": 0.7696, "p_arp_mod": 0.609, "p_arp_speed": 0.58, "p_env_sustain": 0.02, "p_env_punch": 0.4, "p_env_decay": 0.3, "gain": 0.3 },
+        { "wave_type": 2, "p_base_freq": 0.9983, "p_env_sustain": 0.01, "p_env_decay": 0.15, "p_vib_strength": 0.1, "p_vib_speed": 0.6, "delay": 0.08, "gain": 0.15 }
+      ],
+      "variants": [
+        {},
+        { "semitones": 2 }
+      ]
+    },
+    "arrow": {
+      "desc": "Lancer (boule de neige, flèche) : « fwip » de souffle filtré qui s'ouvre + petite glissade sinus montante.",
+      "maxDuration": 0.35,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.4, "p_env_attack": 0.12, "p_env_sustain": 0.03, "p_env_decay": 0.2, "p_lpf_freq": 0.3, "p_lpf_ramp": 0.25, "p_lpf_resonance": 0.3, "p_hpf_freq": 0.25 },
+        { "wave_type": 2, "p_base_freq": 0.35, "p_freq_ramp": 0.3, "p_env_sustain": 0.02, "p_env_decay": 0.14, "gain": 0.35 }
+      ],
+      "variants": [
+        { "jitter": {"0:p_lpf_freq": 0.03} },
+        { "semitones": 2, "jitter": {"0:p_lpf_freq": 0.03} },
+        { "semitones": -2, "jitter": {"0:p_lpf_freq": 0.03} },
+        { "semitones": 4, "jitter": {"0:p_lpf_freq": 0.03} }
+      ]
+    },
+    "arrow_hit": {
+      "desc": "Projectile qui touche : « pfchh » de neige poudreuse, bruit granuleux + poudre aiguë + petit pouce.",
+      "maxDuration": 0.4,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.16, "p_env_sustain": 0.03, "p_env_punch": 0.6, "p_env_decay": 0.25, "p_lpf_freq": 0.4, "p_freq_ramp": -0.15 },
+        { "wave_type": 3, "p_base_freq": 0.45, "p_env_sustain": 0.01, "p_env_decay": 0.18, "p_lpf_freq": 0.5, "p_hpf_freq": 0.35, "gain": 0.35 },
+        { "wave_type": 2, "p_base_freq": 0.24, "p_freq_ramp": -0.4, "p_env_sustain": 0.02, "p_env_decay": 0.15, "gain": 0.6 }
+      ],
+      "variants": [
+        { "jitter": {"p_env_decay": 0.02} },
+        { "semitones": 2, "jitter": {"p_env_decay": 0.02} },
+        { "semitones": -2, "jitter": {"p_env_decay": 0.02} },
+        { "semitones": 3, "jitter": {"p_env_decay": 0.02, "0:p_lpf_freq": 0.03} }
+      ]
+    },
+    "splat": {
+      "desc": "Tomate qui s'écrase : « sploutch » de bruit gras qui se referme, chute molle, glouglou et goutte.",
+      "maxDuration": 0.6,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.1, "p_freq_ramp": -0.05, "p_env_sustain": 0.06, "p_env_punch": 0.8, "p_env_decay": 0.3, "p_lpf_freq": 0.35, "p_lpf_ramp": -0.3 },
+        { "wave_type": 2, "p_base_freq": 0.32, "p_freq_ramp": -0.45, "p_env_sustain": 0.03, "p_env_decay": 0.12, "gain": 0.6 },
+        { "wave_type": 0, "p_base_freq": 0.2, "p_vib_strength": 0.5, "p_vib_speed": 0.7, "p_env_sustain": 0.05, "p_env_decay": 0.15, "p_lpf_freq": 0.25, "delay": 0.03, "gain": 0.3 },
+        { "wave_type": 2, "p_base_freq": 0.45, "p_freq_ramp": 0.45, "p_env_sustain": 0.01, "p_env_decay": 0.06, "delay": 0.12, "gain": 0.3 }
+      ],
+      "variants": [
+        {},
+        { "semitones": -2, "jitter": {"p_env_decay": 0.03} }
+      ]
+    },
+    "wind": {
+      "desc": "Rafale de tempête : souffle résonant qui enfle et ondule, grondement sourd, sifflement discret.",
+      "maxDuration": 2.0,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.3, "p_env_attack": 0.5, "p_env_sustain": 0.35, "p_env_decay": 0.6, "p_lpf_freq": 0.26, "p_lpf_resonance": 0.6, "p_lpf_ramp": 0.0, "p_vib_strength": 0.3, "p_vib_speed": 0.2, "p_hpf_freq": 0.1 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.5, "p_freq_ramp": 0.03, "p_vib_strength": 0.08, "p_vib_speed": 0.25, "p_env_attack": 0.5, "p_env_sustain": 0.3, "p_env_decay": 0.5, "p_lpf_freq": 0.4, "gain": 0.07 },
+        { "wave_type": 3, "p_base_freq": 0.15, "p_env_attack": 0.4, "p_env_sustain": 0.4, "p_env_decay": 0.5, "p_lpf_freq": 0.22, "gain": 0.6 }
+      ],
+      "variants": [
+        {},
+        { "semitones": 2, "set": {"p_lpf_ramp": -0.03} }
+      ]
+    },
+    "hail": {
+      "desc": "Grêlon sur la glace : « tink » cristallin très court, sinus aigu + grain de bruit.",
+      "maxDuration": 0.2,
+      "layers": [
+        { "wave_type": 2, "p_base_freq": 0.72, "p_freq_ramp": -0.15, "p_env_sustain": 0.03, "p_env_punch": 0.5, "p_env_decay": 0.15 },
+        { "wave_type": 0, "p_base_freq": 0.85, "p_env_sustain": 0.02, "p_env_decay": 0.08, "p_lpf_freq": 0.6, "gain": 0.3 },
+        { "wave_type": 3, "p_base_freq": 0.5, "p_env_sustain": 0.02, "p_env_decay": 0.06, "p_hpf_freq": 0.4, "gain": 0.35 }
+      ],
+      "variants": [
+        { "jitter": {"p_env_decay": 0.02} },
+        { "semitones": 3, "jitter": {"p_env_decay": 0.02} },
+        { "semitones": -2, "jitter": {"p_env_decay": 0.02} },
+        { "semitones": 5, "jitter": {"p_env_decay": 0.02} }
+      ]
+    },
+    "swallow": {
+      "desc": "Le Mimique avale : double « glouf » sinus qui plonge, avec un fond mouillé.",
+      "maxDuration": 0.6,
+      "layers": [
+        { "wave_type": 2, "p_base_freq": 0.4, "p_freq_ramp": -0.25, "p_env_sustain": 0.06, "p_env_punch": 0.4, "p_env_decay": 0.18, "p_vib_strength": 0.3, "p_vib_speed": 0.55 },
+        { "wave_type": 2, "p_base_freq": 0.32, "p_freq_ramp": -0.25, "p_env_sustain": 0.05, "p_env_punch": 0.4, "p_env_decay": 0.2, "delay": 0.13 },
+        { "wave_type": 3, "p_base_freq": 0.12, "p_env_sustain": 0.05, "p_env_decay": 0.15, "p_lpf_freq": 0.22, "delay": 0.1, "gain": 0.3 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "spit": {
+      "desc": "Le Mimique recrache : rot grave et rocailleux (dent de scie à vibrato rapide) puis « ptou ».",
+      "maxDuration": 0.8,
+      "layers": [
+        { "wave_type": 1, "p_duty": 0.9, "p_base_freq": 0.18, "p_freq_ramp": -0.02, "p_vib_strength": 0.45, "p_vib_speed": 0.65, "p_env_attack": 0.05, "p_env_sustain": 0.28, "p_env_punch": 0.3, "p_env_decay": 0.25, "p_lpf_freq": 0.35, "p_lpf_resonance": 0.5 },
+        { "wave_type": 3, "p_base_freq": 0.12, "p_vib_strength": 0.5, "p_vib_speed": 0.7, "p_env_sustain": 0.2, "p_env_decay": 0.2, "p_lpf_freq": 0.25, "gain": 0.3 },
+        { "wave_type": 2, "p_base_freq": 0.45, "p_freq_ramp": -0.35, "p_env_sustain": 0.01, "p_env_decay": 0.08, "delay": 0.35, "gain": 0.5 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "roll": {
+      "desc": "Départ de roulade/luge : glissade de bruit + « hop » montant + trois grelots de traîneau.",
+      "maxDuration": 0.8,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.25, "p_freq_ramp": 0.03, "p_env_attack": 0.1, "p_env_sustain": 0.3, "p_env_decay": 0.3, "p_lpf_freq": 0.3, "p_lpf_resonance": 0.3, "p_hpf_freq": 0.15 },
+        { "wave_type": 2, "p_base_freq": 0.25, "p_freq_ramp": 0.3, "p_env_sustain": 0.03, "p_env_decay": 0.12, "gain": 0.5 },
+        { "wave_type": 2, "p_base_freq": 0.9423, "p_env_sustain": 0.01, "p_env_punch": 0.5, "p_env_decay": 0.15, "delay": 0.05, "gain": 0.2 },
+        { "wave_type": 2, "p_base_freq": 0.864, "p_env_sustain": 0.01, "p_env_punch": 0.5, "p_env_decay": 0.15, "delay": 0.13, "gain": 0.2 },
+        { "wave_type": 2, "p_base_freq": 0.9983, "p_env_sustain": 0.01, "p_env_punch": 0.5, "p_env_decay": 0.15, "delay": 0.21, "gain": 0.2 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "giga": {
+      "desc": "Passage en mode Giga : arpège carré do-mi-sol-do qui grimpe sur une nappe triangle montante, finale en clochettes.",
+      "layers": [
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.27, "p_freq_ramp": 0.12, "p_env_attack": 0.05, "p_env_sustain": 0.45, "p_env_decay": 0.3, "p_lpf_freq": 0.5, "p_vib_strength": 0.1, "p_vib_speed": 0.6, "gain": 0.6 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.3838, "p_freq_ramp": 0.15, "p_env_sustain": 0.06, "p_env_punch": 0.3, "p_env_decay": 0.1, "p_lpf_freq": 0.45, "gain": 0.35 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.431, "p_freq_ramp": 0.15, "p_env_sustain": 0.06, "p_env_punch": 0.3, "p_env_decay": 0.1, "p_lpf_freq": 0.45, "delay": 0.08, "gain": 0.35 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.4703, "p_freq_ramp": 0.15, "p_env_sustain": 0.06, "p_env_punch": 0.3, "p_env_decay": 0.1, "p_lpf_freq": 0.45, "delay": 0.16, "gain": 0.35 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.5439, "p_freq_ramp": 0.15, "p_env_sustain": 0.06, "p_env_punch": 0.3, "p_env_decay": 0.12, "p_lpf_freq": 0.45, "delay": 0.24, "gain": 0.35 },
+        { "wave_type": 2, "p_base_freq": 0.7696, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.4, "delay": 0.32, "gain": 0.3 },
+        { "wave_type": 2, "p_base_freq": 0.9423, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.3, "delay": 0.36, "gain": 0.2 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "transform": {
+      "desc": "Nuage qui transforme : « pouf » de bruit qui se referme + pof grave + étincelle magique.",
+      "maxDuration": 0.7,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.35, "p_env_attack": 0.03, "p_env_sustain": 0.06, "p_env_punch": 0.5, "p_env_decay": 0.35, "p_lpf_freq": 0.32, "p_lpf_ramp": -0.25, "p_lpf_resonance": 0.2 },
+        { "wave_type": 2, "p_base_freq": 0.2, "p_freq_ramp": -0.3, "p_env_sustain": 0.02, "p_env_decay": 0.15, "gain": 0.5 },
+        { "wave_type": 2, "p_base_freq": 0.8, "p_arp_mod": 0.609, "p_arp_speed": 0.6, "p_env_sustain": 0.02, "p_env_decay": 0.25, "p_vib_strength": 0.15, "p_vib_speed": 0.65, "delay": 0.06, "gain": 0.2 }
+      ],
+      "variants": [
+        {},
+        { "semitones": -3 }
+      ]
+    },
+    "angry": {
+      "desc": "Spectateur furieux : grognement « grrr-uh » en dent de scie à vibrato rapide, qui retombe.",
+      "maxDuration": 0.75,
+      "layers": [
+        { "wave_type": 1, "p_duty": 0.8, "p_base_freq": 0.24, "p_freq_ramp": 0.05, "p_vib_strength": 0.35, "p_vib_speed": 0.6, "p_env_attack": 0.03, "p_env_sustain": 0.3, "p_env_punch": 0.3, "p_env_decay": 0.2, "p_lpf_freq": 0.38, "p_lpf_resonance": 0.5 },
+        { "wave_type": 0, "p_duty": 0.3, "p_base_freq": 0.29, "p_vib_strength": 0.3, "p_vib_speed": 0.58, "p_arp_mod": -0.15, "p_arp_speed": 0.55, "p_env_sustain": 0.25, "p_env_decay": 0.2, "p_lpf_freq": 0.34, "gain": 0.4 }
+      ],
+      "variants": [
+        {},
+        { "semitones": -2, "jitter": {"p_vib_speed": 0.04} }
+      ]
+    },
+    "cry_elf": {
+      "desc": "Cri de lutin (provisoire) : « hé ! » aigu en carré/triangle filtré qui monte puis retombe.",
+      "maxDuration": 0.4,
+      "layers": [
+        { "wave_type": 0, "p_duty": 0.35, "p_base_freq": 0.5, "p_freq_ramp": 0.2, "p_freq_dramp": -0.25, "p_vib_strength": 0.1, "p_vib_speed": 0.55, "p_env_attack": 0.03, "p_env_sustain": 0.25, "p_env_punch": 0.3, "p_env_decay": 0.3, "p_lpf_freq": 0.38, "p_lpf_resonance": 0.3 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.5, "p_freq_ramp": 0.2, "p_freq_dramp": -0.25, "p_vib_strength": 0.1, "p_vib_speed": 0.55, "p_env_attack": 0.03, "p_env_sustain": 0.25, "p_env_decay": 0.3, "gain": 0.6 }
+      ],
+      "variants": [
+        {},
+        { "semitones": 3, "set": {"*:p_freq_ramp": 0.1} },
+        { "semitones": -2, "set": {"*:p_arp_mod": 0.3, "*:p_arp_speed": 0.6} },
+        { "semitones": 5, "set": {"*:p_vib_strength": 0.25} }
+      ]
+    },
+    "cry_villain": {
+      "desc": "Cri de vilain (provisoire) : « ouargh » grave, dent de scie résonante + grain + sous-grave.",
+      "maxDuration": 0.6,
+      "layers": [
+        { "wave_type": 1, "p_duty": 0.9, "p_base_freq": 0.22, "p_freq_ramp": -0.06, "p_vib_strength": 0.25, "p_vib_speed": 0.55, "p_env_attack": 0.05, "p_env_sustain": 0.25, "p_env_punch": 0.4, "p_env_decay": 0.3, "p_lpf_freq": 0.36, "p_lpf_resonance": 0.55 },
+        { "wave_type": 3, "p_base_freq": 0.1, "p_vib_strength": 0.4, "p_vib_speed": 0.6, "p_env_sustain": 0.2, "p_env_decay": 0.25, "p_lpf_freq": 0.22, "gain": 0.35 },
+        { "wave_type": 0, "p_base_freq": 0.16, "p_freq_ramp": -0.05, "p_env_sustain": 0.25, "p_env_decay": 0.3, "p_lpf_freq": 0.26, "gain": 0.4 }
+      ],
+      "variants": [
+        { "jitter": {"0:p_vib_speed": 0.05} },
+        { "semitones": -2, "jitter": {"0:p_vib_speed": 0.05} },
+        { "semitones": 2, "jitter": {"0:p_vib_speed": 0.05} },
+        { "semitones": -4, "jitter": {"0:p_vib_speed": 0.05} }
+      ]
+    },
+    "ko_hero": {
+      "desc": "K.O. d'un héros : « wouin-wouin » triste qui descend (carré filtré vibré) après un choc mat.",
+      "layers": [
+        { "wave_type": 0, "p_duty": 0.4, "p_base_freq": 0.3838, "p_freq_ramp": -0.08, "p_arp_mod": -0.25, "p_arp_speed": 0.3, "p_vib_strength": 0.2, "p_vib_speed": 0.35, "p_env_sustain": 0.45, "p_env_punch": 0.2, "p_env_decay": 0.35, "p_lpf_freq": 0.35, "p_lpf_resonance": 0.5, "delay": 0.06 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.3838, "p_freq_ramp": -0.08, "p_arp_mod": -0.25, "p_arp_speed": 0.3, "p_vib_strength": 0.2, "p_vib_speed": 0.35, "p_env_sustain": 0.45, "p_env_decay": 0.35, "delay": 0.06, "gain": 0.5 },
+        { "wave_type": 3, "p_base_freq": 0.14, "p_env_sustain": 0.03, "p_env_punch": 0.5, "p_env_decay": 0.2, "p_lpf_freq": 0.25, "gain": 0.8 },
+        { "wave_type": 2, "p_base_freq": 0.2, "p_freq_ramp": -0.2, "p_env_sustain": 0.03, "p_env_decay": 0.18, "gain": 0.7 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "bat_swing": {
+      "desc": "Swing de batte : « vwip » de souffle résonant très rapide avec un « voum » grave.",
+      "maxDuration": 0.35,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.45, "p_env_attack": 0.14, "p_env_sustain": 0.02, "p_env_decay": 0.2, "p_lpf_freq": 0.24, "p_lpf_ramp": 0.35, "p_lpf_resonance": 0.5, "p_hpf_freq": 0.2 },
+        { "wave_type": 2, "p_base_freq": 0.3, "p_freq_ramp": -0.2, "p_env_attack": 0.1, "p_env_sustain": 0.02, "p_env_decay": 0.16, "gain": 0.3 }
+      ],
+      "variants": [
+        {},
+        { "semitones": -2, "set": {"p_lpf_ramp": 0.28} }
+      ]
+    },
+    "talent_charge": {
+      "desc": "Charge d'un talent caché : nappe triangle montante + trille carré scintillant, conclue par deux clochettes.",
+      "layers": [
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.3, "p_freq_ramp": 0.11, "p_env_attack": 0.45, "p_env_sustain": 0.3, "p_env_decay": 0.12, "p_vib_strength": 0.15, "p_vib_speed": 0.6, "p_lpf_freq": 0.45 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.45, "p_freq_ramp": 0.25, "p_repeat_speed": 0.72, "p_env_attack": 0.45, "p_env_sustain": 0.3, "p_env_decay": 0.1, "p_lpf_freq": 0.5, "gain": 0.25 },
+        { "wave_type": 2, "p_base_freq": 0.7696, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.3, "delay": 0.55, "gain": 0.3 },
+        { "wave_type": 2, "p_base_freq": 0.9423, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.25, "delay": 0.62, "gain": 0.2 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "meteor_fall": {
+      "desc": "Chute d'un objet du ciel : sifflement qui descend lentement sur un grondement qui enfle (l'impact reste à heavy/explosion).",
+      "layers": [
+        { "wave_type": 2, "p_base_freq": 0.66, "p_freq_ramp": -0.12, "p_vib_strength": 0.04, "p_vib_speed": 0.5, "p_env_attack": 0.2, "p_env_sustain": 0.55, "p_env_decay": 0.25, "gain": 0.7 },
+        { "wave_type": 3, "p_base_freq": 0.3, "p_env_attack": 0.5, "p_env_sustain": 0.3, "p_env_decay": 0.2, "p_lpf_freq": 0.25, "p_lpf_ramp": 0.1, "p_hpf_freq": 0.1, "gain": 0.6 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.5, "p_freq_ramp": -0.12, "p_env_attack": 0.2, "p_env_sustain": 0.55, "p_env_decay": 0.25, "p_lpf_freq": 0.4, "gain": 0.3 }
+      ],
+      "variants": [
+        {},
+        { "semitones": -3 }
+      ]
+    },
+    "gift_open": {
+      "desc": "Ouverture de cadeau : froissé de papier, pop de ruban, arpège de clochettes do-mi-sol-do.",
+      "gainDb": 1,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.4, "p_freq_ramp": -0.3, "p_repeat_speed": 0.6, "p_env_sustain": 0.12, "p_env_decay": 0.15, "p_lpf_freq": 0.45, "p_hpf_freq": 0.3, "gain": 0.6 },
+        { "wave_type": 2, "p_base_freq": 0.5439, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.3, "delay": 0.12, "gain": 0.5 },
+        { "wave_type": 2, "p_base_freq": 0.6106, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.3, "delay": 0.2, "gain": 0.5 },
+        { "wave_type": 2, "p_base_freq": 0.6659, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.45, "delay": 0.28, "gain": 0.5 },
+        { "wave_type": 2, "p_base_freq": 0.7696, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.35, "p_vib_strength": 0.08, "p_vib_speed": 0.6, "delay": 0.36, "gain": 0.3 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.35, "p_freq_ramp": 0.35, "p_env_sustain": 0.01, "p_env_decay": 0.06, "delay": 0.1, "gain": 0.4 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "vote_pop": {
+      "desc": "Pop de carte de vote : « bloup » sinus qui monte très vite, avec un petit clic.",
+      "maxDuration": 0.2,
+      "layers": [
+        { "wave_type": 2, "p_base_freq": 0.38, "p_freq_ramp": 0.3, "p_env_sustain": 0.06, "p_env_punch": 0.5, "p_env_decay": 0.16 },
+        { "wave_type": 3, "p_base_freq": 0.5, "p_env_sustain": 0.02, "p_env_decay": 0.05, "p_lpf_freq": 0.5, "gain": 0.3 }
+      ],
+      "variants": [
+        {},
+        { "semitones": 3 }
+      ]
+    },
+    "badge_in": {
+      "desc": "Badge qui apparaît : petit choc mat puis saut de quarte sol→do en triangle et clochette aiguë.",
+      "maxDuration": 0.7,
+      "gainDb": 1,
+      "layers": [
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.4703, "p_arp_mod": 0.528, "p_arp_speed": 0.6, "p_env_sustain": 0.1, "p_env_punch": 0.4, "p_env_decay": 0.25, "p_lpf_freq": 0.5 },
+        { "wave_type": 2, "p_base_freq": 0.7696, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.35, "delay": 0.07, "gain": 0.4 },
+        { "wave_type": 2, "p_base_freq": 0.9983, "p_env_sustain": 0.01, "p_env_decay": 0.2, "delay": 0.1, "gain": 0.2 },
+        { "wave_type": 3, "p_base_freq": 0.2, "p_env_sustain": 0.01, "p_env_decay": 0.08, "p_lpf_freq": 0.3, "gain": 0.4 }
+      ],
+      "variants": [
+        {}
+      ]
+    },
+    "announce": {
+      "desc": "Bandeau d'annonce : souffle qui s'ouvre puis « ta-daa » (sol grave puis accord do majeur carré/triangle) et clochette.",
+      "maxDuration": 0.9,
+      "layers": [
+        { "wave_type": 3, "p_base_freq": 0.4, "p_env_attack": 0.15, "p_env_sustain": 0.03, "p_env_decay": 0.12, "p_lpf_freq": 0.25, "p_lpf_ramp": 0.4, "p_lpf_resonance": 0.4, "p_hpf_freq": 0.2, "gain": 0.6 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.3318, "p_env_sustain": 0.06, "p_env_punch": 0.3, "p_env_decay": 0.06, "delay": 0.08, "gain": 0.4 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.3838, "p_vib_strength": 0.05, "p_vib_speed": 0.5, "p_env_sustain": 0.2, "p_env_punch": 0.3, "p_env_decay": 0.3, "p_lpf_freq": 0.45, "delay": 0.17, "gain": 0.3 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.431, "p_vib_strength": 0.05, "p_vib_speed": 0.5, "p_env_sustain": 0.2, "p_env_punch": 0.3, "p_env_decay": 0.3, "p_lpf_freq": 0.45, "delay": 0.17, "gain": 0.3 },
+        { "wave_type": 0, "p_duty": 0.5, "p_base_freq": 0.4703, "p_vib_strength": 0.05, "p_vib_speed": 0.5, "p_env_sustain": 0.2, "p_env_punch": 0.3, "p_env_decay": 0.3, "p_lpf_freq": 0.45, "delay": 0.17, "gain": 0.3 },
+        { "wave_type": 1, "p_duty": 0, "p_base_freq": 0.5439, "p_env_sustain": 0.2, "p_env_punch": 0.3, "p_env_decay": 0.3, "delay": 0.17, "gain": 0.3 },
+        { "wave_type": 2, "p_base_freq": 0.7696, "p_env_sustain": 0.02, "p_env_punch": 0.5, "p_env_decay": 0.35, "delay": 0.19, "gain": 0.2 }
+      ],
+      "variants": [
+        {}
+      ]
+    }
+  }
+}

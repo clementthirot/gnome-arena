@@ -14,7 +14,10 @@
     "episode": "tsx scripts/episode.ts",
     "sprites": "tsx scripts/sprites.ts",
     "audit": "tsx scripts/assets-audit.ts",
-    "signatures": "tsx scripts/signatures.ts"
+    "signatures": "tsx scripts/signatures.ts",
+    "audio:sfxr": "tsx scripts/audio/sfxr.ts",
+    "audio:fetch": "tsx scripts/audio/fetch.ts",
+    "audio:build": "tsx scripts/audio/build.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.0",
@@ -23,6 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
+    "jsfxr": "^1.4.1",
     "tsx": "^4.20.3",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",

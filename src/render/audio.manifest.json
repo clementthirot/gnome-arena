@@ -1,38 +1,492 @@
 {
-  "$comment": "Pistes audio et bruitages. Chaque emplacement a un son synthétisé de secours : déposer un fichier dans public/audio/ et l'ajouter à files suffit à le remplacer (plusieurs fichiers = variantes jouées à tour de rôle). Un thème peut surcharger ce fichier avec sa clé audio. Voir docs/audio.md.",
+  "$comment": "Pistes audio et bruitages. Chaque emplacement a un son synthétisé de secours : déposer un fichier dans public/audio/ et l'ajouter à files suffit à le remplacer (plusieurs fichiers = variantes tirées au hasard du son). category = bus de mixage (music, sfx, voice, ui) ; pitch = variation de hauteur à chaque lecture ; max = lectures simultanées de ce son (défaut 3, plafond global de 8 bruitages) ; source = origine et licence des fichiers. Un thème peut surcharger ce fichier avec sa clé audio. Page d'écoute : ?mode=sound. Voir docs/audio.md.",
   "base": "audio/",
-  "mix": { "master": 0.5, "music": 0.18, "sfx": 1 },
+  "mix": {
+    "master": 0.5,
+    "music": 0.18,
+    "sfx": 1,
+    "voice": 1,
+    "ui": 1,
+    "duck": -6
+  },
   "music": {
-    "combat_chip": { "files": [], "volume": 1, "loop": true, "note": "Boucle de combat du thème de base (chiptune, 128 bpm)." },
-    "combat_metal": { "files": [], "volume": 1, "loop": true, "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël)." },
-    "music_box": { "files": [], "volume": 1, "loop": true, "note": "Boîte à musique de la scénette d'ouverture, coupée net à l'impact." },
-    "fanfare": { "files": [], "volume": 1, "loop": false, "note": "Fanfare d'intro et de dévoilement des options." },
-    "drumroll": { "files": [], "volume": 1, "loop": false, "note": "Roulement de tambour de la roulette (étiré à la durée demandée si le fichier est plus long)." }
+    "combat_chip": {
+      "files": [],
+      "volume": 1,
+      "loop": true,
+      "note": "Boucle de combat du thème de base (chiptune, 128 bpm).",
+      "category": "music",
+      "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+    },
+    "combat_metal": {
+      "files": [],
+      "volume": 1,
+      "loop": true,
+      "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël).",
+      "category": "music",
+      "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+    },
+    "music_box": {
+      "files": [],
+      "volume": 1,
+      "loop": true,
+      "note": "Boîte à musique de la scénette d'ouverture, coupée net à l'impact.",
+      "category": "music",
+      "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+    },
+    "fanfare": {
+      "files": [],
+      "volume": 1,
+      "loop": false,
+      "note": "Fanfare d'intro et de dévoilement des options.",
+      "category": "ui",
+      "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+    },
+    "drumroll": {
+      "files": [],
+      "volume": 1,
+      "loop": false,
+      "note": "Roulement de tambour de la roulette (étiré à la durée demandée si le fichier est plus long).",
+      "category": "ui",
+      "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+    }
   },
   "sfx": {
-    "hit": { "files": [], "volume": 1, "note": "Coup de mêlée léger." },
-    "heavy": { "files": [], "volume": 1, "note": "Gros coup, petit impact de zone." },
-    "explosion": { "files": [], "volume": 1, "note": "Grosse explosion (grenade, impact large)." },
-    "laserCharge": { "files": [], "volume": 1, "note": "Charge du laser." },
-    "laser": { "files": [], "volume": 1, "note": "Tir du laser." },
-    "whoosh": { "files": [], "volume": 1, "note": "Unité projetée en l'air, transitions." },
-    "land": { "files": [], "volume": 1, "note": "Atterrissage, rebond au sol." },
-    "bonk": { "files": [], "volume": 1, "note": "Choc de têtes (gag)." },
-    "cheer": { "files": [], "volume": 1, "note": "Foule qui acclame." },
-    "ooh": { "files": [], "volume": 1, "note": "Foule qui s'étonne (incident, mort d'un héros)." },
-    "beep": { "files": [], "volume": 1, "note": "Compte à rebours." },
-    "gong": { "files": [], "volume": 1, "note": "Début et fin de combat." },
-    "tick": { "files": [], "volume": 1, "note": "Cran de la machine à sous." },
-    "ding": { "files": [], "volume": 1, "note": "Résultat de la roulette, carte révélée." },
-    "arrow": { "files": [], "volume": 1, "note": "Tir à distance (flèche, boule de neige)." },
-    "splat": { "files": [], "volume": 1, "note": "Tomate qui s'écrase." },
-    "wind": { "files": [], "volume": 1, "note": "Rafale de la tempête." },
-    "hail": { "files": [], "volume": 1, "note": "Grêlon qui tombe." },
-    "swallow": { "files": [], "volume": 1, "note": "Le Mimique avale un lutin (glouf)." },
-    "spit": { "files": [], "volume": 1, "note": "Le Mimique recrache (rot)." },
-    "roll": { "files": [], "volume": 1, "note": "Départ d'une roulade (Gros Glaçon, luge)." },
-    "giga": { "files": [], "volume": 1, "note": "Karl passe en mode Giga." },
-    "transform": { "files": [], "volume": 1, "note": "Nuage qui transforme (pain d'épices, charbon) : pouf." },
-    "angry": { "files": [], "volume": 1, "note": "Spectateur furieux qui descend dans l'arène." }
+    "hit": {
+      "files": [
+        "sfx/hit_1.mp3",
+        "sfx/hit_2.mp3",
+        "sfx/hit_3.mp3",
+        "sfx/hit_4.mp3"
+      ],
+      "volume": 1,
+      "note": "Coup de mêlée léger.",
+      "category": "sfx",
+      "pitch": 0.08,
+      "max": 4,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#hit)"
+    },
+    "heavy": {
+      "files": [
+        "sfx/heavy_1.mp3",
+        "sfx/heavy_2.mp3",
+        "sfx/heavy_3.mp3",
+        "sfx/heavy_4.mp3"
+      ],
+      "volume": 1,
+      "note": "Gros coup, petit impact de zone.",
+      "category": "sfx",
+      "pitch": 0.06,
+      "max": 3,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#heavy)"
+    },
+    "explosion": {
+      "files": [
+        "sfx/explosion_1.mp3",
+        "sfx/explosion_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Grosse explosion (grenade, impact large).",
+      "category": "sfx",
+      "pitch": 0.04,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#explosion)"
+    },
+    "laserCharge": {
+      "files": [
+        "sfx/laserCharge_1.mp3"
+      ],
+      "volume": 1,
+      "note": "Charge du laser.",
+      "category": "sfx",
+      "pitch": 0.02,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#laserCharge)"
+    },
+    "laser": {
+      "files": [
+        "sfx/laser_1.mp3",
+        "sfx/laser_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Tir du laser.",
+      "category": "sfx",
+      "pitch": 0.04,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#laser)"
+    },
+    "whoosh": {
+      "files": [
+        "sfx/whoosh_1.mp3",
+        "sfx/whoosh_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Unité projetée en l'air, transitions.",
+      "category": "sfx",
+      "pitch": 0.08,
+      "max": 3,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#whoosh)"
+    },
+    "land": {
+      "files": [
+        "sfx/land_1.mp3",
+        "sfx/land_2.mp3",
+        "sfx/land_3.mp3",
+        "sfx/land_4.mp3"
+      ],
+      "volume": 1,
+      "note": "Atterrissage, rebond au sol.",
+      "category": "sfx",
+      "pitch": 0.08,
+      "max": 3,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#land)"
+    },
+    "bonk": {
+      "files": [
+        "sfx/bonk_1.mp3",
+        "sfx/bonk_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Choc de têtes (gag).",
+      "category": "sfx",
+      "pitch": 0.05,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#bonk)"
+    },
+    "cheer": {
+      "files": [
+        "sfx/cheer_1.mp3",
+        "sfx/cheer_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Foule qui acclame.",
+      "category": "sfx",
+      "pitch": 0.03,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cheer)"
+    },
+    "ooh": {
+      "files": [
+        "sfx/ooh_1.mp3",
+        "sfx/ooh_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Foule qui s'étonne (incident).",
+      "category": "sfx",
+      "pitch": 0.03,
+      "max": 1,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ooh)"
+    },
+    "beep": {
+      "files": [
+        "sfx/beep_1.mp3"
+      ],
+      "volume": 1,
+      "note": "Compte à rebours.",
+      "category": "ui",
+      "pitch": 0,
+      "max": 1,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#beep)"
+    },
+    "gong": {
+      "files": [
+        "sfx/gong_1.mp3"
+      ],
+      "volume": 1,
+      "note": "Début et fin de combat.",
+      "category": "ui",
+      "pitch": 0,
+      "max": 1,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gong)"
+    },
+    "tick": {
+      "files": [
+        "sfx/tick_1.mp3",
+        "sfx/tick_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Cran de la machine à sous.",
+      "category": "ui",
+      "pitch": 0,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#tick)"
+    },
+    "ding": {
+      "files": [
+        "sfx/ding_1.mp3",
+        "sfx/ding_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Résultat de la roulette, carte révélée.",
+      "category": "ui",
+      "pitch": 0.02,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ding)"
+    },
+    "arrow": {
+      "files": [
+        "sfx/arrow_1.mp3",
+        "sfx/arrow_2.mp3",
+        "sfx/arrow_3.mp3",
+        "sfx/arrow_4.mp3"
+      ],
+      "volume": 1,
+      "note": "Tir à distance (flèche, boule de neige).",
+      "category": "sfx",
+      "pitch": 0.1,
+      "max": 4,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#arrow)"
+    },
+    "splat": {
+      "files": [
+        "sfx/splat_1.mp3",
+        "sfx/splat_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Tomate qui s'écrase.",
+      "category": "sfx",
+      "pitch": 0.08,
+      "max": 3,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#splat)"
+    },
+    "wind": {
+      "files": [
+        "sfx/wind_1.mp3",
+        "sfx/wind_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Rafale de la tempête.",
+      "category": "sfx",
+      "pitch": 0.05,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#wind)"
+    },
+    "hail": {
+      "files": [
+        "sfx/hail_1.mp3",
+        "sfx/hail_2.mp3",
+        "sfx/hail_3.mp3",
+        "sfx/hail_4.mp3"
+      ],
+      "volume": 1,
+      "note": "Grêlon qui tombe.",
+      "category": "sfx",
+      "pitch": 0.12,
+      "max": 4,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#hail)"
+    },
+    "swallow": {
+      "files": [
+        "sfx/swallow_1.mp3"
+      ],
+      "volume": 1,
+      "note": "Le Mimique avale un lutin (glouf).",
+      "category": "sfx",
+      "pitch": 0.04,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#swallow)"
+    },
+    "spit": {
+      "files": [
+        "sfx/spit_1.mp3"
+      ],
+      "volume": 1,
+      "note": "Le Mimique recrache (rot).",
+      "category": "sfx",
+      "pitch": 0.04,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#spit)"
+    },
+    "roll": {
+      "files": [
+        "sfx/roll_1.mp3"
+      ],
+      "volume": 1,
+      "note": "Départ d'une roulade (Gros Glaçon, luge).",
+      "category": "sfx",
+      "pitch": 0.05,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#roll)"
+    },
+    "giga": {
+      "files": [
+        "sfx/giga_1.mp3"
+      ],
+      "volume": 1,
+      "note": "Karl passe en mode Giga.",
+      "category": "sfx",
+      "pitch": 0.02,
+      "max": 1,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#giga)"
+    },
+    "transform": {
+      "files": [
+        "sfx/transform_1.mp3",
+        "sfx/transform_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Nuage qui transforme (pain d'épices, charbon) : pouf.",
+      "category": "sfx",
+      "pitch": 0.06,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#transform)"
+    },
+    "angry": {
+      "files": [
+        "sfx/angry_1.mp3",
+        "sfx/angry_2.mp3"
+      ],
+      "volume": 1,
+      "note": "Spectateur furieux qui descend dans l'arène.",
+      "category": "sfx",
+      "pitch": 0.06,
+      "max": 2,
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#angry)"
+    },
+    "cry_elf": {
+      "files": [
+        "sfx/cry_elf_1.mp3",
+        "sfx/cry_elf_2.mp3",
+        "sfx/cry_elf_3.mp3",
+        "sfx/cry_elf_4.mp3"
+      ],
+      "volume": 1,
+      "category": "voice",
+      "pitch": 0.08,
+      "max": 1,
+      "note": "Cri de lutin (aigu) à la mort d'une troupe du camp gnomes (lutins) ; au plus un cri toutes les 0,5 s, tous camps confondus. Provisoire.",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cry_elf)"
+    },
+    "cry_villain": {
+      "files": [
+        "sfx/cry_villain_1.mp3",
+        "sfx/cry_villain_2.mp3",
+        "sfx/cry_villain_3.mp3",
+        "sfx/cry_villain_4.mp3"
+      ],
+      "volume": 1,
+      "category": "voice",
+      "pitch": 0.08,
+      "max": 1,
+      "note": "Cri de vilain (grave) à la mort d'une troupe du camp gobelins (vilains) ; au plus un cri toutes les 0,5 s, tous camps confondus.",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cry_villain)"
+    },
+    "ko_hero": {
+      "files": [
+        "sfx/ko_hero_1.mp3"
+      ],
+      "volume": 1,
+      "category": "voice",
+      "pitch": 0.02,
+      "max": 1,
+      "note": "K.O. d'un héros (avec l'acclamation de la foule), en même temps que le bandeau « … est K.O. ! ».",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ko_hero)"
+    },
+    "arrow_hit": {
+      "files": [
+        "sfx/arrow_hit_1.mp3",
+        "sfx/arrow_hit_2.mp3",
+        "sfx/arrow_hit_3.mp3",
+        "sfx/arrow_hit_4.mp3"
+      ],
+      "volume": 1,
+      "category": "sfx",
+      "pitch": 0.1,
+      "max": 3,
+      "note": "Flèche ou caillou qui touche une unité (le tir lui-même est arrow).",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#arrow_hit)"
+    },
+    "bat_swing": {
+      "files": [
+        "sfx/bat_swing_1.mp3",
+        "sfx/bat_swing_2.mp3"
+      ],
+      "volume": 1,
+      "category": "sfx",
+      "pitch": 0.05,
+      "max": 2,
+      "note": "Swing du Coup de batte (signature de Triple T), sur le gros coup.",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#bat_swing)"
+    },
+    "talent_charge": {
+      "files": [
+        "sfx/talent_charge_1.mp3"
+      ],
+      "volume": 1,
+      "category": "sfx",
+      "pitch": 0.02,
+      "max": 2,
+      "note": "Préparation d'un talent caché (aura et zoom sur le héros, au moins 1 s).",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#talent_charge)"
+    },
+    "meteor_fall": {
+      "files": [
+        "sfx/meteor_fall_1.mp3",
+        "sfx/meteor_fall_2.mp3"
+      ],
+      "volume": 1,
+      "category": "sfx",
+      "pitch": 0.05,
+      "max": 2,
+      "note": "Objet qui tombe du ciel : météore (boule piégée en Noël), cadeaux de la pluie finale, grenade du ciel.",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#meteor_fall)"
+    },
+    "gift_open": {
+      "files": [
+        "sfx/gift_open_1.mp3"
+      ],
+      "volume": 1,
+      "category": "ui",
+      "pitch": 0.04,
+      "max": 3,
+      "note": "Cadeau qui s'ouvre sur un héros (carte de vote de l'écran de fin, révélation du vote précédent).",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gift_open)"
+    },
+    "vote_pop": {
+      "files": [
+        "sfx/vote_pop_1.mp3",
+        "sfx/vote_pop_2.mp3"
+      ],
+      "volume": 1,
+      "category": "ui",
+      "pitch": 0.06,
+      "max": 3,
+      "note": "Carte de vote qui apparaît (une par héros proposé, écran de fin).",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#vote_pop)"
+    },
+    "badge_in": {
+      "files": [
+        "sfx/badge_in_1.mp3"
+      ],
+      "volume": 1,
+      "category": "ui",
+      "pitch": 0,
+      "max": 1,
+      "note": "Badge du type de vidéo (épisode officiel, entraînement…) à la première image.",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#badge_in)"
+    },
+    "announce": {
+      "files": [
+        "sfx/announce_1.mp3"
+      ],
+      "volume": 1,
+      "category": "ui",
+      "pitch": 0,
+      "max": 1,
+      "note": "Bandeau d'annonce qui s'affiche (incidents, héros en feu, K.O., victoire) ; la musique baisse pendant l'annonce.",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#announce)"
+    },
+    "boo": {
+      "files": [
+        "sfx/boo_1.mp3",
+        "sfx/boo_2.mp3"
+      ],
+      "volume": 1,
+      "category": "sfx",
+      "pitch": 0.03,
+      "max": 1,
+      "note": "Foule qui hue : victoire des vilains (gobelins), à la place de l'acclamation.",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#boo)"
+    }
   }
 }

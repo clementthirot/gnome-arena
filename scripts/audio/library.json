@@ -1,0 +1,258 @@
+{
+  "angry": {
+    "files": [
+      "sfx/angry_1.mp3",
+      "sfx/angry_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#angry)"
+  },
+  "announce": {
+    "files": [
+      "sfx/announce_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#announce)"
+  },
+  "arrow": {
+    "files": [
+      "sfx/arrow_1.mp3",
+      "sfx/arrow_2.mp3",
+      "sfx/arrow_3.mp3",
+      "sfx/arrow_4.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#arrow)"
+  },
+  "arrow_hit": {
+    "files": [
+      "sfx/arrow_hit_1.mp3",
+      "sfx/arrow_hit_2.mp3",
+      "sfx/arrow_hit_3.mp3",
+      "sfx/arrow_hit_4.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#arrow_hit)"
+  },
+  "badge_in": {
+    "files": [
+      "sfx/badge_in_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#badge_in)"
+  },
+  "bat_swing": {
+    "files": [
+      "sfx/bat_swing_1.mp3",
+      "sfx/bat_swing_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#bat_swing)"
+  },
+  "beep": {
+    "files": [
+      "sfx/beep_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#beep)"
+  },
+  "bonk": {
+    "files": [
+      "sfx/bonk_1.mp3",
+      "sfx/bonk_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#bonk)"
+  },
+  "boo": {
+    "files": [
+      "sfx/boo_1.mp3",
+      "sfx/boo_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#boo)"
+  },
+  "cheer": {
+    "files": [
+      "sfx/cheer_1.mp3",
+      "sfx/cheer_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cheer)"
+  },
+  "cry_elf": {
+    "files": [
+      "sfx/cry_elf_1.mp3",
+      "sfx/cry_elf_2.mp3",
+      "sfx/cry_elf_3.mp3",
+      "sfx/cry_elf_4.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cry_elf)"
+  },
+  "cry_villain": {
+    "files": [
+      "sfx/cry_villain_1.mp3",
+      "sfx/cry_villain_2.mp3",
+      "sfx/cry_villain_3.mp3",
+      "sfx/cry_villain_4.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cry_villain)"
+  },
+  "ding": {
+    "files": [
+      "sfx/ding_1.mp3",
+      "sfx/ding_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ding)"
+  },
+  "explosion": {
+    "files": [
+      "sfx/explosion_1.mp3",
+      "sfx/explosion_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#explosion)"
+  },
+  "gift_open": {
+    "files": [
+      "sfx/gift_open_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gift_open)"
+  },
+  "giga": {
+    "files": [
+      "sfx/giga_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#giga)"
+  },
+  "gong": {
+    "files": [
+      "sfx/gong_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gong)"
+  },
+  "hail": {
+    "files": [
+      "sfx/hail_1.mp3",
+      "sfx/hail_2.mp3",
+      "sfx/hail_3.mp3",
+      "sfx/hail_4.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#hail)"
+  },
+  "heavy": {
+    "files": [
+      "sfx/heavy_1.mp3",
+      "sfx/heavy_2.mp3",
+      "sfx/heavy_3.mp3",
+      "sfx/heavy_4.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#heavy)"
+  },
+  "hit": {
+    "files": [
+      "sfx/hit_1.mp3",
+      "sfx/hit_2.mp3",
+      "sfx/hit_3.mp3",
+      "sfx/hit_4.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#hit)"
+  },
+  "ko_hero": {
+    "files": [
+      "sfx/ko_hero_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ko_hero)"
+  },
+  "land": {
+    "files": [
+      "sfx/land_1.mp3",
+      "sfx/land_2.mp3",
+      "sfx/land_3.mp3",
+      "sfx/land_4.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#land)"
+  },
+  "laser": {
+    "files": [
+      "sfx/laser_1.mp3",
+      "sfx/laser_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#laser)"
+  },
+  "laserCharge": {
+    "files": [
+      "sfx/laserCharge_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#laserCharge)"
+  },
+  "meteor_fall": {
+    "files": [
+      "sfx/meteor_fall_1.mp3",
+      "sfx/meteor_fall_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#meteor_fall)"
+  },
+  "ooh": {
+    "files": [
+      "sfx/ooh_1.mp3",
+      "sfx/ooh_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ooh)"
+  },
+  "roll": {
+    "files": [
+      "sfx/roll_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#roll)"
+  },
+  "spit": {
+    "files": [
+      "sfx/spit_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#spit)"
+  },
+  "splat": {
+    "files": [
+      "sfx/splat_1.mp3",
+      "sfx/splat_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#splat)"
+  },
+  "swallow": {
+    "files": [
+      "sfx/swallow_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#swallow)"
+  },
+  "talent_charge": {
+    "files": [
+      "sfx/talent_charge_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#talent_charge)"
+  },
+  "tick": {
+    "files": [
+      "sfx/tick_1.mp3",
+      "sfx/tick_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#tick)"
+  },
+  "transform": {
+    "files": [
+      "sfx/transform_1.mp3",
+      "sfx/transform_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#transform)"
+  },
+  "vote_pop": {
+    "files": [
+      "sfx/vote_pop_1.mp3",
+      "sfx/vote_pop_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#vote_pop)"
+  },
+  "whoosh": {
+    "files": [
+      "sfx/whoosh_1.mp3",
+      "sfx/whoosh_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#whoosh)"
+  },
+  "wind": {
+    "files": [
+      "sfx/wind_1.mp3",
+      "sfx/wind_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#wind)"
+  }
+}

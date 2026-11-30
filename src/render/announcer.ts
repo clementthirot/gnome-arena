@@ -5,6 +5,7 @@
 // Un seul gros texte à la fois : file d'attente par priorité, temps d'affichage minimum pour être lu ; une annonce
 // plus importante remplace la courante dès que celle-ci a été lue, une annonce trop vieille est oubliée.
 import type Phaser from 'phaser';
+import { sound } from './audio';
 import { CHARTE } from './charte';
 import { goldFrame } from './frame';
 import { textStyle } from './text';
@@ -120,6 +121,9 @@ export class Announcer {
     t.setScale(base * 0.6);
     scene.tweens.add({ targets: t, scale: base, duration: 200, ease: 'Back.easeOut' });
     this.current = { item, shownAt: scene.time.now, objects, leaving: false };
+    // Son du bandeau, et la musique baisse le temps de l'annonce.
+    sound.play('announce');
+    sound.duck(item.holdMs);
     this.lastShown.set(item.text, scene.time.now);
   }
 

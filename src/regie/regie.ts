@@ -29,6 +29,8 @@ import type { TeamId } from '../data/schema';
 import { END_LABEL, pickSatellites, WINNER_LABEL } from '../tools/metrics';
 import { freezeEpisode } from './freeze';
 import { mechanicsSection } from './mechanics';
+import { audioManifest } from '../render/audioManifest';
+import { CATEGORY_LABEL, loadMixOverride, saveMixOverride, SOUND_CATEGORIES, type MixLevels } from '../render/audioMix';
 import { scenettesFor } from '../render/hook';
 import { localArcs, offlineArcs, relayArcs, resetLocalArcs, saveLocalArc } from './store';
 import type { ScoutMessage, ScoutRequest, ScoutRow } from './scout.worker';
@@ -763,6 +765,42 @@ function runScout(a: Arc, n: number, from: number, runs: number, progress: HTMLE
   worker.postMessage({ arc: a, episode: n, from, runs } satisfies ScoutRequest);
 }
 
+/**
+ * Volumes du son par bus (général, musiques, bruitages, voix, interface), gardés dans ce navigateur : l'aperçu les
+ * prend aussitôt, et les enregistrements faits ici aussi. Valeurs par défaut : mix de src/render/audio.manifest.json.
+ */
+function soundSection(): HTMLElement {
+  const s = el('section', {}, el('h2', {}, 'SON'));
+  const listen = el('a', { href: `./?mode=sound&theme=${themeId ?? BASE_THEME}`, target: '_blank' }, "page d'écoute");
+  s.append(el('p', { class: 'muted' }, 'Volumes de ce navigateur (aperçu et enregistrements faits ici). Écouter chaque son, noter ceux à remplacer : ', listen, '.'));
+  const base = audioManifest.mix;
+  const levels: MixLevels = loadMixOverride();
+  const rows: [keyof MixLevels, string, number][] = [['master', 'Général', 1], ...SOUND_CATEGORIES.map((c) => [c, CATEGORY_LABEL[c], c === 'music' ? 1 : 2] as [keyof MixLevels, string, number])];
+  const inputs: [keyof MixLevels, HTMLInputElement, number][] = [];
+  for (const [key, label, max] of rows) {
+    const { node, input } = slider(label, levels[key] ?? base[key], 0.01, 0, max, percent);
+    input.addEventListener('input', () => {
+      const v = Number(input.value);
+      if (Math.abs(v - base[key]) < 1e-6) delete levels[key];
+      else levels[key] = v;
+      saveMixOverride(levels);
+    });
+    inputs.push([key, input, base[key]]);
+    s.append(node);
+  }
+  const reset = el('button', { class: 'small' }, 'Volumes du manifeste');
+  reset.onclick = () => {
+    for (const k of Object.keys(levels) as (keyof MixLevels)[]) delete levels[k];
+    saveMixOverride(levels);
+    for (const [, input, v] of inputs) {
+      input.value = String(v);
+      input.dispatchEvent(new Event('input'));
+    }
+  };
+  s.append(el('div', { class: 'row' }, reset));
+  return s;
+}
+
 function endSection(a: Arc): HTMLElement {
   const s = el('section', {}, el('h2', {}, "FIN D'ARC"));
   if (a.status === 'open') {
@@ -921,11 +959,11 @@ function render(): void {
   themeSelect.title = arc?.theme ? `Thème imposé par l'arc ${arc.id}` : 'Thème de la régie et de l’aperçu';
   if (offline) app.append(offlineSection());
   if (!arc) {
-    app.append(endSection({ id: 'arc', title: '', heroes: [], status: 'closed', settings: {}, publishing: { voteClose: '18:00', satellites: 2 }, gmEvents: [], episodes: [] }), mechanicsSection(data, el));
+    app.append(endSection({ id: 'arc', title: '', heroes: [], status: 'closed', settings: {}, publishing: { voteClose: '18:00', satellites: 2 }, gmEvents: [], episodes: [] }), soundSection(), mechanicsSection(data, el));
     return;
   }
   arcInfo.textContent = `${arc.episodes.length} épisode(s) · ${arc.status === 'open' ? 'ouvert' : 'clos'}`;
-  app.append(daySection(arc), nextSection(arc), arcSection(arc), gmSection(arc), settingsSection(arc), endSection(arc), mechanicsSection(data, el));
+  app.append(daySection(arc), nextSection(arc), arcSection(arc), gmSection(arc), settingsSection(arc), endSection(arc), soundSection(), mechanicsSection(data, el));
 }
 
 arcSelect.onchange = () => {

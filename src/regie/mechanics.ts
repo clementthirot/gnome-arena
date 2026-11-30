@@ -6,6 +6,7 @@ import catalog from '../data/mechanics.json';
 import type { GameData } from '../data/schema';
 import { manifest } from '../render/manifest';
 import { audioManifest, audioSlots } from '../render/audioManifest';
+import { CATEGORY_LABEL } from '../render/audioMix';
 
 export interface Mechanic {
   id: string;
@@ -111,7 +112,7 @@ export function allMechanics(data: GameData): Mechanic[] {
   for (const a of audioSlots()) {
     out.push({
       id: `audio_${a.key.replace(':', '_')}`,
-      category: a.key.startsWith('music:') ? 'Son : musiques' : 'Son : bruitages',
+      category: `Son : ${CATEGORY_LABEL[a.category].toLowerCase()}`,
       name: a.key.split(':')[1],
       what: a.note,
       data: `audio.manifest.json${a.files.length ? ` · ${a.files.join(', ')}` : ''}`,
@@ -145,7 +146,7 @@ export function mechanicsSection(data: GameData, el: El): HTMLElement {
       el('span', { style: STATE_STYLE.dessin }, 'dessin de secours'),
       ', ',
       el('span', { style: STATE_STYLE.absent }, 'absent'),
-      ` (${missing} mécaniques sans image complète). Pour le son, vert = fichier, jaune = synthé ; déposer les fichiers dans public/audio/ et les déclarer dans src/render/audio.manifest.json. Le tri reste dans ce navigateur.`,
+      ` (${missing} mécaniques sans image complète). Pour le son, vert = fichier, jaune = synthé ; déposer les fichiers dans public/audio/ et les déclarer dans src/render/audio.manifest.json (page d'écoute : section SON). Le tri reste dans ce navigateur.`,
     ),
   );
   const filter = el('select', { 'aria-label': 'Filtre' });

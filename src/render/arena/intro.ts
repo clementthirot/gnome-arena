@@ -234,6 +234,8 @@ export class ArenaIntro {
       s.time.delayedCall(l.at, () => {
         const u = actors[l.by];
         speechBubble(s, l.text, bubbleAt(u.index), UI_DEPTH + 40, l.ms, 40);
+        // La boîte à musique baisse le temps de la réplique.
+        sound.duck(l.ms);
         s.tweens.add({ targets: s.views[u.index], squash: 0.85, duration: 90, yoyo: true, repeat: 1 });
       });
     }

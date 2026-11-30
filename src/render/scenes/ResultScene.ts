@@ -8,6 +8,7 @@
 // Pas de boutons : rejouer ou changer de seed se fait depuis la régie. En enregistrement, la fin du fondu clôt la vidéo.
 import Phaser from 'phaser';
 import type { TeamId } from '../../data/schema';
+import { sound } from '../audio';
 import { closeCurtain, type CurtainPortrait, heroPortrait, openCurtain } from '../curtain';
 import { badgeText } from '../badge';
 import { FRAME_INSET, FRAME_SCALE, goldFrame, hasGoldFrame } from '../frame';
@@ -197,6 +198,7 @@ export class ResultScene extends Phaser.Scene {
       card.add([name, line]);
       const delay = 150 + i * 150;
       this.tweens.add({ targets: card, scale: 1, duration: 320, delay, ease: 'Back.easeOut' });
+      this.time.delayedCall(delay, () => sound.play('vote_pop'));
       if (!this.textures.exists(c.portrait)) return;
       // Cadeau (thème) qui s'ouvre sur le héros, l'un après l'autre ; sinon rouleau qui s'arrête sur lui.
       const reveal = revealOption(this, {

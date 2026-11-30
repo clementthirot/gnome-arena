@@ -22,6 +22,10 @@ const sources = [...walk(join(root, 'src')), join(root, 'index.html'), join(root
 /** Référencé tel quel, ou par son nom sans extension (feuilles de sprites nommées par clé, .directions.json). */
 function used(file: string): boolean {
   if (sources.includes(file)) return true;
+  // Manifeste audio : chemins relatifs à public/audio/ (« sfx/hit_1.mp3 »).
+  if (file.startsWith('audio/') && sources.includes(`"${file.slice('audio/'.length)}"`)) return true;
+  // Mode d'emploi du dossier (LISEZMOI.md) : documentation, pas un asset.
+  if (file.endsWith('LISEZMOI.md')) return true;
   const base = file.replace(/\.(png|json)$/, '').replace(/\.directions$/, '');
   if (file.endsWith('.directions.json')) return sources.includes(`${base}.png`);
   return false;

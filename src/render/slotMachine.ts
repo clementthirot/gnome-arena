@@ -297,7 +297,10 @@ export function openGift(scene: Phaser.Scene, o: ReelOptions): Reel {
         scene.tweens.add({ targets: flash, alpha: 0, scale: 1.6, duration: 380, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
       }
     }
-    if (o.sound !== false) sound.play(rank >= 2 ? 'cheer' : 'ding');
+    if (o.sound !== false) {
+      sound.play('gift_open');
+      sound.play(rank >= 2 ? 'cheer' : 'ding');
+    }
     o.onStop?.();
   });
   return { container, icon, stopsAt };

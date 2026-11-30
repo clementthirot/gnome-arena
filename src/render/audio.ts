@@ -1,7 +1,13 @@
 // Son du jeu (WebAudio). Chaque son et chaque musique a un emplacement dans audio.manifest.json : un fichier
 // déposé dans public/audio/ y remplace le son synthétisé, sinon le synthé joue. Un flux est exposé pour que
 // l'enregistrement vidéo embarque le son.
+//
+// Mixage : un bus par catégorie (music, sfx, voice, ui) vers le volume général ; la musique passe en plus par un
+// étage de ducking (baisse pendant les grosses annonces). Bruitages : écart minimal entre deux sons identiques (GAP),
+// au plus `max` lectures simultanées par clé et 8 en tout (VoiceLimiter), variante et hauteur tirées d'un hasard à
+// seed fixe (soundRng) : un épisode réenregistré sonne pareil. Rien ici ne touche à la simulation.
 import { audioManifest, type AudioManifest } from './audioManifest';
+import { dbToGain, loadMixOverride, MIX_KEY, pickVariant, pitchRate, SOUND_CATEGORIES, soundRng, VoiceLimiter, type SoundCategory } from './audioMix';
 
 export type SoundKind =
   | 'hit'
@@ -27,25 +33,73 @@ export type SoundKind =
   | 'roll'
   | 'giga'
   | 'transform'
-  | 'angry';
+  | 'angry'
+  | 'cry_elf'
+  | 'cry_villain'
+  | 'ko_hero'
+  | 'arrow_hit'
+  | 'bat_swing'
+  | 'talent_charge'
+  | 'meteor_fall'
+  | 'gift_open'
+  | 'vote_pop'
+  | 'badge_in'
+  | 'announce'
+  | 'boo';
 
 /** Écart minimal entre deux sons identiques (ms), pour ne pas saturer pendant la mêlée. */
-const GAP: Partial<Record<SoundKind, number>> = { hit: 45, heavy: 80, arrow: 60, whoosh: 90, land: 70, tick: 30, cheer: 600, ooh: 900, wind: 900, hail: 55, angry: 400, transform: 120 };
+const GAP: Partial<Record<SoundKind, number>> = {
+  hit: 45,
+  heavy: 80,
+  arrow: 60,
+  arrow_hit: 60,
+  whoosh: 90,
+  land: 70,
+  tick: 30,
+  cheer: 600,
+  ooh: 900,
+  boo: 1500,
+  wind: 900,
+  hail: 55,
+  angry: 400,
+  transform: 120,
+  ko_hero: 600,
+  bat_swing: 150,
+  talent_charge: 300,
+  meteor_fall: 300,
+  gift_open: 150,
+  vote_pop: 80,
+  announce: 500,
+};
+
+/** Clés qui partagent un écart minimal (ms) : au plus un cri toutes les 0,5 s, lutins et vilains confondus. */
+const GROUPS: Partial<Record<SoundKind, { name: string; gap: number }>> = {
+  cry_elf: { name: 'cry', gap: 500 },
+  cry_villain: { name: 'cry', gap: 500 },
+};
 
 type MusicSlot = 'combat_chip' | 'combat_metal' | 'music_box' | 'fanfare' | 'drumroll';
+
+/** Forçage de la page d'écoute : le synthé seul, ou un fichier précis. */
+type Force = { synth: true } | { file: string } | null;
 
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
-  private musicGain!: GainNode;
-  private sfxGain!: GainNode;
-  /** Fichiers décodés par emplacement (« sfx:hit », « music:fanfare ») et variante à jouer ensuite. */
-  private samples = new Map<string, AudioBuffer[]>();
-  private turn = new Map<string, number>();
+  /** Un bus par catégorie ; la musique passe en plus par `duckGain`. */
+  private bus = {} as Record<SoundCategory, GainNode>;
+  private duckGain!: GainNode;
+  private duckUntil = 0;
+  private duckTimer: number | null = null;
+  /** Fichiers décodés par emplacement (« sfx:hit », « music:fanfare »), et par chemin (page d'écoute). */
+  private samples = new Map<string, { file: string; buffer: AudioBuffer }[]>();
+  private byFile = new Map<string, AudioBuffer>();
+  private failed = new Set<string>();
+  /** Dernière variante jouée par emplacement (jamais deux fois la même de suite). */
+  private lastVariant = new Map<string, number>();
   private musicSource: AudioBufferSourceNode | null = null;
   private boxSource: AudioBufferSourceNode | null = null;
   private noise!: AudioBuffer;
-  private last = new Map<SoundKind, number>();
   private musicTimer: number | null = null;
   /** Boîte à musique de la scénette d'ouverture : sa propre sortie, coupée net à l'impact. */
   private boxGain: GainNode | null = null;
@@ -54,12 +108,34 @@ export class Sound {
   private dest: MediaStreamAudioDestinationNode | null = null;
   /** Décalage de lecture dans le buffer de bruit, pour varier sans hasard. */
   private noiseOffset = 0;
+  /** Sortie, hauteur et fin (s) du synthé en cours d'écriture (une voix de bruitage, ou un jingle). */
+  private out!: AudioNode;
+  private rate = 1;
+  private synthEnd = 0;
+  private limiter = new VoiceLimiter();
+  private voices = new Map<number, GainNode>();
+  private voiceId = 0;
+  private rng = soundRng(0x50f7);
+  private force: Force = null;
+  /** Fin du chargement des fichiers du manifeste. */
+  loading: Promise<void> = Promise.resolve();
   muted = false;
 
-  private readonly volume: number;
+  constructor(private readonly config: AudioManifest = audioManifest) {}
 
-  constructor(private readonly config: AudioManifest = audioManifest) {
-    this.volume = config.mix.master;
+  /** Volumes des bus : mix du manifeste, remplacé par les réglages de la régie gardés dans ce navigateur. */
+  private levels(): Record<SoundCategory | 'master', number> {
+    const m = this.config.mix;
+    return { master: m.master, music: m.music, sfx: m.sfx, voice: m.voice, ui: m.ui, ...loadMixOverride() };
+  }
+
+  /** Applique les volumes (au démarrage, et quand la régie les change dans un autre onglet). */
+  private applyLevels(): void {
+    if (!this.ctx) return;
+    const l = this.levels();
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : l.master, t, 0.02);
+    for (const c of SOUND_CATEGORIES) this.bus[c].gain.setTargetAtTime(l[c], t, 0.02);
   }
 
   /** Crée le contexte (à appeler après un geste de l'utilisateur, sinon il reste suspendu). */
@@ -71,15 +147,19 @@ export class Sound {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
     this.ctx = new Ctx();
+    const l = this.levels();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.volume;
+    this.master.gain.value = this.muted ? 0 : l.master;
     this.master.connect(this.ctx.destination);
-    this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = this.config.mix.music;
-    this.musicGain.connect(this.master);
-    this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = this.config.mix.sfx;
-    this.sfxGain.connect(this.master);
+    this.duckGain = this.ctx.createGain();
+    this.duckGain.connect(this.master);
+    for (const c of SOUND_CATEGORIES) {
+      const g = this.ctx.createGain();
+      g.gain.value = l[c];
+      g.connect(c === 'music' ? this.duckGain : this.master);
+      this.bus[c] = g;
+    }
+    this.out = this.bus.sfx;
     this.dest = this.ctx.createMediaStreamDestination();
     this.master.connect(this.dest);
     const len = this.ctx.sampleRate;
@@ -91,7 +171,20 @@ export class Sound {
       s = (s * 1103515245 + 12345) >>> 0;
       d[i] = (s / 4294967296) * 2 - 1;
     }
-    void this.load();
+    window.addEventListener('storage', (e) => {
+      if (e.key === MIX_KEY || e.key === null) this.applyLevels();
+    });
+    this.loading = this.load();
+  }
+
+  /**
+   * Réamorce le hasard du son (variante, hauteur) et vide le limiteur : appelé au début de chaque combat avec une
+   * valeur tirée de la seed, pour que le même épisode sonne pareil d'un enregistrement à l'autre.
+   */
+  reseed(seed: number): void {
+    this.rng = soundRng(seed);
+    this.lastVariant.clear();
+    this.limiter.reset();
   }
 
   /** Charge les fichiers du manifeste ; un fichier absent ou illisible laisse le synthé jouer. */
@@ -103,19 +196,22 @@ export class Sound {
       groups
         .filter(([, files]) => files.length)
         .map(async ([key, files]) => {
-          const buffers = await Promise.all(
-            files.map(async (f) => {
+          const loaded = await Promise.all(
+            files.map(async (file) => {
               try {
-                const res = await fetch(root + f);
+                const res = await fetch(root + file);
                 if (!res.ok) throw new Error(`${res.status}`);
-                return await c.decodeAudioData(await res.arrayBuffer());
+                const buffer = await c.decodeAudioData(await res.arrayBuffer());
+                this.byFile.set(file, buffer);
+                return { file, buffer };
               } catch (err) {
-                console.warn(`[son] ${f} non chargé, synthé conservé`, err);
+                console.warn(`[son] ${file} non chargé, synthé conservé`, err);
+                this.failed.add(file);
                 return null;
               }
             }),
           );
-          const ok = buffers.filter((b): b is AudioBuffer => !!b);
+          const ok = loaded.filter((b): b is { file: string; buffer: AudioBuffer } => !!b);
           if (ok.length) this.samples.set(key, ok);
         }),
     );
@@ -126,15 +222,32 @@ export class Sound {
     return [...this.samples.keys()];
   }
 
-  /** Joue le fichier d'un emplacement s'il y en a un ; renvoie la source, ou null pour laisser le synthé. */
-  private sample(key: string, out: AudioNode, opts: { loop?: boolean; at?: number; volume?: number } = {}): AudioBufferSourceNode | null {
-    const list = this.samples.get(key);
-    if (!list || !this.ctx) return null;
-    const i = this.turn.get(key) ?? 0;
-    this.turn.set(key, i + 1);
+  /** État d'un fichier du manifeste : chargé, en échec, ou pas encore connu (chargement en cours, contexte absent). */
+  fileState(file: string): 'ok' | 'failed' | 'pending' {
+    return this.byFile.has(file) ? 'ok' : this.failed.has(file) ? 'failed' : 'pending';
+  }
+
+  /**
+   * Joue le fichier d'un emplacement s'il y en a un ; renvoie la source, ou null pour laisser le synthé.
+   * pick : tirage du hasard du son pour la variante (sinon la suivante à tour de rôle).
+   */
+  private sample(key: string, out: AudioNode, opts: { loop?: boolean; at?: number; volume?: number; rate?: number; pick?: number } = {}): AudioBufferSourceNode | null {
+    if (!this.ctx || (this.force && 'synth' in this.force)) return null;
+    let buffer: AudioBuffer | undefined;
+    if (this.force && 'file' in this.force) buffer = this.byFile.get(this.force.file);
+    else {
+      const list = this.samples.get(key);
+      if (!list) return null;
+      const last = this.lastVariant.get(key);
+      const i = opts.pick === undefined ? ((last ?? -1) + 1) % list.length : pickVariant(list.length, last, opts.pick);
+      this.lastVariant.set(key, i);
+      buffer = list[i].buffer;
+    }
+    if (!buffer) return null;
     const src = this.ctx.createBufferSource();
-    src.buffer = list[i % list.length];
+    src.buffer = buffer;
     src.loop = !!opts.loop;
+    src.playbackRate.value = opts.rate ?? 1;
     const g = this.ctx.createGain();
     g.gain.value = opts.volume ?? 1;
     src.connect(g).connect(out);
@@ -142,9 +255,14 @@ export class Sound {
     return src;
   }
 
-  private musicSample(slot: MusicSlot, out: AudioNode, at = 0): AudioBufferSourceNode | null {
+  private musicSample(slot: MusicSlot, out?: AudioNode, at = 0): AudioBufferSourceNode | null {
     const m = this.config.music[slot];
-    return m ? this.sample(`music:${slot}`, out, { loop: m.loop, volume: m.volume, at }) : null;
+    return m ? this.sample(`music:${slot}`, out ?? this.bus[m.category], { loop: m.loop, volume: m.volume, at }) : null;
+  }
+
+  /** Bus d'un emplacement de musique (fanfare et roulement de tambour sont des jingles de la catégorie ui). */
+  private musicBus(slot: MusicSlot): GainNode {
+    return this.bus[this.config.music[slot]?.category ?? 'music'];
   }
 
   get ready(): boolean {
@@ -158,7 +276,35 @@ export class Sound {
 
   toggleMute(): void {
     this.muted = !this.muted;
-    if (this.ctx) this.master.gain.value = this.muted ? 0 : this.volume;
+    if (this.ctx) this.master.gain.value = this.muted ? 0 : this.levels().master;
+  }
+
+  /**
+   * Baisse la musique (mix.duck, -6 dB par défaut) pendant `ms` : bandeau d'annonce, répliques, révélation du vote.
+   * Rampes douces ; une nouvelle demande prolonge la baisse en cours.
+   */
+  duck(ms: number): void {
+    if (!this.ctx || ms <= 0) return;
+    const t = this.ctx.currentTime;
+    const until = t + ms / 1000;
+    if (until <= this.duckUntil) return;
+    const g = this.duckGain.gain;
+    if (this.duckUntil <= t) {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(dbToGain(this.config.mix.duck), t + 0.25);
+    }
+    this.duckUntil = until;
+    if (this.duckTimer !== null) window.clearTimeout(this.duckTimer);
+    this.duckTimer = window.setTimeout(() => {
+      this.duckTimer = null;
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(1, now + 0.6);
+      this.duckUntil = 0;
+    }, ms);
   }
 
   private tone(type: OscillatorType, from: number, to: number, duration: number, gain: number, at = 0): void {
@@ -167,13 +313,14 @@ export class Sound {
     const o = c.createOscillator();
     const g = c.createGain();
     o.type = type;
-    o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + duration);
+    o.frequency.setValueAtTime(from * this.rate, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, to * this.rate), t + duration);
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    o.connect(g).connect(this.sfxGain);
+    o.connect(g).connect(this.out);
     o.start(t);
     o.stop(t + duration + 0.02);
+    this.synthEnd = Math.max(this.synthEnd, t + duration + 0.02);
   }
 
   private burst(duration: number, gain: number, filter: BiquadFilterType, from: number, to: number, at = 0): void {
@@ -183,24 +330,81 @@ export class Sound {
     src.buffer = this.noise;
     const f = c.createBiquadFilter();
     f.type = filter;
-    f.frequency.setValueAtTime(from, t);
-    f.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + duration);
+    f.frequency.setValueAtTime(from * this.rate, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(20, to * this.rate), t + duration);
     const g = c.createGain();
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    src.connect(f).connect(g).connect(this.sfxGain);
+    src.connect(f).connect(g).connect(this.out);
     this.noiseOffset = (this.noiseOffset + 0.137) % 0.5;
     src.start(t, this.noiseOffset);
     src.stop(t + duration + 0.02);
+    this.synthEnd = Math.max(this.synthEnd, t + duration + 0.02);
   }
 
+  /** Écrit un synthé vers `out` (hauteur `rate`) ; rend l'heure de sa fin (s). */
+  private synth(out: AudioNode, rate: number, write: () => void): number {
+    const prev = [this.out, this.rate] as const;
+    this.out = out;
+    this.rate = rate;
+    this.synthEnd = this.ctx!.currentTime;
+    try {
+      write();
+    } finally {
+      [this.out, this.rate] = prev;
+    }
+    return this.synthEnd;
+  }
+
+  /**
+   * Joue un bruitage : fichier (variante tirée au hasard du son) ou synthé, à une hauteur légèrement variable, sur le
+   * bus de sa catégorie. Refusé s'il arrive trop tôt après le même (GAP, groupes) ou si les plafonds sont atteints.
+   */
   play(kind: SoundKind): void {
     if (!this.ready || this.muted) return;
-    const now = performance.now();
-    const gap = GAP[kind] ?? 0;
-    if (now - (this.last.get(kind) ?? -1e9) < gap) return;
-    this.last.set(kind, now);
-    if (this.sample(`sfx:${kind}`, this.sfxGain, { volume: this.config.sfx[kind]?.volume })) return;
+    this.voice(kind, false);
+  }
+
+  private voice(kind: SoundKind, free: boolean): void {
+    const c = this.ctx!;
+    const slot = this.config.sfx[kind];
+    const category = slot?.category ?? 'sfx';
+    const priority = category === 'voice' || category === 'ui';
+    const now = c.currentTime;
+    const group = GROUPS[kind];
+    const evict = free ? [] : this.limiter.admit(kind, now, { gap: (GAP[kind] ?? 0) / 1000, max: slot?.max, group: group?.name, groupGap: (group?.gap ?? 0) / 1000, priority });
+    if (!evict) return;
+    for (const id of evict) this.release(id);
+    // Toujours deux tirages par son joué : la suite du hasard ne dépend pas de la présence des fichiers.
+    const rate = pitchRate(slot?.pitch ?? 0, this.rng());
+    const pick = this.rng();
+    const out = c.createGain();
+    out.gain.value = slot?.volume ?? 1;
+    out.connect(this.bus[category]);
+    const src = this.sample(`sfx:${kind}`, out, { rate, pick });
+    const until = src ? now + src.buffer!.duration / rate : this.synth(out, rate, () => this.fallback(kind));
+    const id = ++this.voiceId;
+    this.voices.set(id, out);
+    if (!free) this.limiter.add(id, kind, until, priority);
+    window.setTimeout(() => {
+      if (this.voices.get(id) === out) this.voices.delete(id);
+      out.disconnect();
+    }, (until - now) * 1000 + 250);
+  }
+
+  /** Coupe une voix (fondu très court) pour faire place à un son prioritaire. */
+  private release(id: number): void {
+    const g = this.voices.get(id);
+    if (!g || !this.ctx) return;
+    this.voices.delete(id);
+    const t = this.ctx.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.03);
+  }
+
+  /** Repli synthétisé de chaque bruitage. */
+  private fallback(kind: SoundKind): void {
     switch (kind) {
       case 'hit':
         this.burst(0.06, 0.25, 'bandpass', 1800, 600);
@@ -239,6 +443,12 @@ export class Sound {
         this.tone('triangle', 330, 220, 0.6, 0.08);
         this.burst(0.6, 0.06, 'bandpass', 700, 500);
         break;
+      case 'boo':
+        // Huées : deux grognements graves qui traînent, foule étouffée.
+        this.tone('sawtooth', 175, 120, 1.1, 0.05);
+        this.tone('sawtooth', 160, 105, 1.1, 0.04, 0.08);
+        this.burst(1.1, 0.08, 'bandpass', 420, 260);
+        break;
       case 'beep':
         this.tone('square', 660, 660, 0.15, 0.15);
         break;
@@ -255,6 +465,11 @@ export class Sound {
         break;
       case 'arrow':
         this.burst(0.08, 0.08, 'highpass', 3000, 1500);
+        break;
+      case 'arrow_hit':
+        // Toc sourd de la flèche qui se plante.
+        this.burst(0.05, 0.18, 'bandpass', 1500, 500);
+        this.tone('sine', 320, 120, 0.06, 0.14);
         break;
       case 'splat':
         this.burst(0.15, 0.25, 'lowpass', 1500, 300);
@@ -297,48 +512,129 @@ export class Sound {
         this.tone('sawtooth', 140, 95, 0.45, 0.07);
         this.burst(0.45, 0.08, 'bandpass', 500, 350);
         break;
+      case 'cry_elf':
+        // « Iiik ! » : petit cri aigu qui monte puis retombe.
+        this.tone('square', 1100, 1700, 0.09, 0.07);
+        this.tone('square', 1700, 900, 0.16, 0.07, 0.08);
+        break;
+      case 'cry_villain':
+        // « Ouargh ! » : grognement grave qui retombe.
+        this.tone('sawtooth', 210, 95, 0.32, 0.11);
+        this.burst(0.3, 0.07, 'lowpass', 700, 200);
+        break;
+      case 'ko_hero':
+        // Chute de héros : grand « paf » qui dégringole, basse qui s'éteint.
+        this.burst(0.15, 0.3, 'lowpass', 2000, 300);
+        this.tone('square', 880, 220, 0.45, 0.12);
+        this.tone('sine', 110, 45, 0.6, 0.35);
+        break;
+      case 'bat_swing':
+        // Fouet de l'élan, puis le « tok » de la batte.
+        this.burst(0.14, 0.2, 'bandpass', 500, 3200);
+        this.tone('square', 900, 280, 0.06, 0.16, 0.12);
+        this.burst(0.06, 0.2, 'highpass', 2500, 1200, 0.12);
+        break;
+      case 'talent_charge':
+        // Scintillement qui monte pendant la préparation.
+        this.tone('triangle', 600, 2400, 0.9, 0.06);
+        this.tone('sine', 1200, 4800, 0.9, 0.03, 0.05);
+        break;
+      case 'meteor_fall':
+        // Sifflement qui descend (chute).
+        this.tone('sine', 2400, 500, 1.0, 0.08);
+        this.burst(1.0, 0.04, 'bandpass', 3000, 900);
+        break;
+      case 'gift_open':
+        // Pop du couvercle et deux clochettes.
+        this.tone('sine', 300, 900, 0.08, 0.2);
+        this.tone('triangle', 1568, 1568, 0.2, 0.1, 0.06);
+        this.tone('triangle', 2093, 2093, 0.25, 0.08, 0.12);
+        break;
+      case 'vote_pop':
+        this.tone('sine', 400, 1100, 0.07, 0.18);
+        break;
+      case 'badge_in':
+        this.tone('square', 784, 784, 0.08, 0.1);
+        this.tone('square', 1175, 1175, 0.15, 0.1, 0.08);
+        break;
+      case 'announce':
+        // Petit coup de cuivres : accord majeur bref.
+        this.tone('square', 523, 523, 0.18, 0.07);
+        this.tone('square', 659, 659, 0.18, 0.05);
+        this.tone('triangle', 784, 784, 0.22, 0.08);
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------ page d'écoute (?mode=sound)
+
+  /**
+   * Fait entendre un emplacement : « synth » force le repli synthétisé, sinon le chemin d'un fichier du manifeste.
+   * Hors limiteur ; les musiques remplacent celle qui joue.
+   */
+  preview(key: string, variant: 'synth' | string): void {
+    if (!this.ctx) return;
+    void this.ctx.resume();
+    const [kind, name] = key.split(':');
+    this.force = variant === 'synth' ? { synth: true } : { file: variant };
+    try {
+      if (kind === 'sfx') this.voice(name as SoundKind, true);
+      else if (name === 'fanfare') this.fanfare(true);
+      else if (name === 'drumroll') this.drumroll(2.5, true);
+      else {
+        this.stopMusic();
+        if (name === 'music_box') this.musicBox(true);
+        else this.startMusic(name === 'combat_metal' ? 'metal' : 'chip', true);
+      }
+    } finally {
+      this.force = null;
     }
   }
 
   /** Roulement de tambour (attente de la roulette) : coups de caisse claire de plus en plus serrés. */
-  drumroll(duration: number): void {
-    if (!this.ready || this.muted) return;
-    const file = this.musicSample('drumroll', this.sfxGain);
+  drumroll(duration: number, always = false): void {
+    if (!always && (!this.ready || this.muted)) return;
+    const file = this.musicSample('drumroll');
     if (file) {
       file.stop(this.ctx!.currentTime + duration + 0.4);
       return;
     }
-    let at = 0;
-    let gap = 0.09;
-    while (at < duration) {
-      this.burst(0.05, 0.16 + (at / duration) * 0.12, 'bandpass', 2200, 1200, at);
-      at += gap;
-      gap = Math.max(0.035, gap * 0.96);
-    }
-    this.tone('triangle', 180, 120, 0.4, 0.25, duration);
+    this.synth(this.musicBus('drumroll'), 1, () => {
+      let at = 0;
+      let gap = 0.09;
+      while (at < duration) {
+        this.burst(0.05, 0.16 + (at / duration) * 0.12, 'bandpass', 2200, 1200, at);
+        at += gap;
+        gap = Math.max(0.035, gap * 0.96);
+      }
+      this.tone('triangle', 180, 120, 0.4, 0.25, duration);
+    });
   }
 
   /** Fanfare d'intro : quelques notes carrées, façon 16 bits. */
-  fanfare(): void {
-    if (!this.ready || this.muted) return;
-    if (this.musicSample('fanfare', this.sfxGain)) return;
+  fanfare(always = false): void {
+    if (!always && (!this.ready || this.muted)) return;
+    if (this.musicSample('fanfare')) return;
     const notes = [523, 659, 784, 1047, 784, 1047];
     const lengths = [0.12, 0.12, 0.12, 0.3, 0.12, 0.5];
-    let at = 0;
-    notes.forEach((f, i) => {
-      this.tone('square', f, f, lengths[i], 0.14, at);
-      this.tone('triangle', f / 2, f / 2, lengths[i], 0.1, at);
-      at += lengths[i] + 0.02;
+    this.synth(this.musicBus('fanfare'), 1, () => {
+      let at = 0;
+      notes.forEach((f, i) => {
+        this.tone('square', f, f, lengths[i], 0.14, at);
+        this.tone('triangle', f / 2, f / 2, lengths[i], 0.1, at);
+        at += lengths[i] + 0.02;
+      });
     });
   }
+
 
   /**
    * Musique du combat. « chip » : petite boucle basse et arpège, 128 bpm. « metal » : riff de guitare saturée
    * façon Doom (accords de quinte en mi grave étouffés, batterie), lancé pile au dézoom de la scénette d'ouverture.
    */
-  startMusic(style: 'chip' | 'metal' = 'chip'): void {
-    if (!this.ready || this.musicTimer !== null || this.musicSource) return;
-    this.musicSource = this.musicSample(style === 'metal' ? 'combat_metal' : 'combat_chip', this.musicGain);
+  startMusic(style: 'chip' | 'metal' = 'chip', always = false): void {
+    if ((!always && !this.ready) || !this.ctx || this.musicTimer !== null || this.musicSource) return;
+    this.musicSource = this.musicSample(style === 'metal' ? 'combat_metal' : 'combat_chip', this.bus.music);
     if (this.musicSource) return;
     if (style === 'metal') {
       this.startRiff();
@@ -359,7 +655,7 @@ export class Sound {
         o.frequency.setValueAtTime(f, next);
         g.gain.setValueAtTime(step % 2 ? 0.12 : 0.3, next);
         g.gain.exponentialRampToValueAtTime(0.0001, next + beat * 0.9);
-        o.connect(g).connect(this.musicGain);
+        o.connect(g).connect(this.bus.music);
         o.start(next);
         o.stop(next + beat);
         next += beat;
@@ -388,7 +684,7 @@ export class Sound {
     tone.frequency.value = 2600;
     const level = c.createGain();
     level.gain.value = 0.55;
-    ws.connect(tone).connect(level).connect(this.musicGain);
+    ws.connect(tone).connect(level).connect(this.bus.music);
     this.distortion = ws;
     return ws;
   }
@@ -426,7 +722,7 @@ export class Sound {
       o.frequency.exponentialRampToValueAtTime(40, at + 0.12);
       g.gain.setValueAtTime(0.9, at);
       g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
-      o.connect(g).connect(this.musicGain);
+      o.connect(g).connect(this.bus.music);
       o.start(at);
       o.stop(at + 0.18);
     };
@@ -439,7 +735,7 @@ export class Sound {
       const g = c.createGain();
       g.gain.setValueAtTime(0.7, at);
       g.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
-      src.connect(f).connect(g).connect(this.musicGain);
+      src.connect(f).connect(g).connect(this.bus.music);
       src.start(at, 0.2);
       src.stop(at + 0.16);
     };
@@ -459,12 +755,12 @@ export class Sound {
   }
 
   /** Boîte à musique de Noël (Vive le vent, domaine public), très mignonne ; jouée jusqu'à cutMusicBox(). */
-  musicBox(): void {
-    if (!this.ready || this.boxTimer !== null) return;
+  musicBox(always = false): void {
+    if ((!always && !this.ready) || !this.ctx || this.boxTimer !== null) return;
     const c = this.ctx!;
     this.boxGain = c.createGain();
     this.boxGain.gain.value = 1;
-    this.boxGain.connect(this.musicGain);
+    this.boxGain.connect(this.bus.music);
     const out = this.boxGain;
     this.boxSource = this.musicSample('music_box', out);
     if (this.boxSource) {

@@ -1,0 +1,3 @@
+{
+  "$comment": "Sons importés (packs téléchargés par npm run audio:fetch). Clé du manifeste → liste de fichiers relatifs à assets-src/audio/ (forme courte, catégorie sfx), ou objet { category: 'sfx' | 'music', files: [...], maxDuration?: s, gainDb?: dB, filter?: 'filtres ffmpeg' }. npm run audio:build convertit vers public/audio/<categorie>/<cle>_<n>.mp3 et remplace l'entrée de la clé dans library.json (les fichiers jsfxr de la clé sont alors supprimés). Exemple : \"hit\": [\"impact-sounds/Audio/impactPunch_medium_000.ogg\", \"impact-sounds/Audio/impactPunch_medium_001.ogg\"], \"fanfare\": { \"category\": \"music\", \"files\": [\"music-jingles/Audio (8-Bit jingles)/jingles_NES00.ogg\"] }"
+}
