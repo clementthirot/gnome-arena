@@ -308,21 +308,26 @@ const BuffEffect = z.object({
   visual: visualKey.optional(),
 });
 
-export type EffectDef =
-  | z.infer<typeof DamageEffect>
-  | z.infer<typeof KnockbackEffect>
-  | z.infer<typeof SlowEffect>
-  | z.infer<typeof RicochetEffect>
-  | z.infer<typeof LaunchEffect>
-  | z.infer<typeof BeamEffect>
-  | z.infer<typeof SpawnEffect>
-  | z.infer<typeof StunEffect>
-  | z.infer<typeof TransformEffect>
-  | z.infer<typeof RollEffect>
-  | z.infer<typeof SwallowEffect>
-  | z.infer<typeof BuffEffect>
-  | ProjectileEffectDef
-  | FuseEffectDef;
+/**
+ * Briques « feuilles » (sans effets imbriqués). Ajouter un type d'effet : son schéma ci-dessus, une entrée ici,
+ * et son gestionnaire dans src/sim/effects/ (voir docs/extending.md). L'ordre est sans effet sur la lecture.
+ */
+const EFFECT_SCHEMAS = [
+  DamageEffect,
+  KnockbackEffect,
+  SlowEffect,
+  RicochetEffect,
+  LaunchEffect,
+  BeamEffect,
+  SpawnEffect,
+  StunEffect,
+  TransformEffect,
+  RollEffect,
+  SwallowEffect,
+  BuffEffect,
+] as const;
+
+export type EffectDef = z.infer<(typeof EFFECT_SCHEMAS)[number]> | ProjectileEffectDef | FuseEffectDef;
 
 /** Mèche : l'objet reste posé au sol `delay` secondes, puis ses effets se déclenchent (cadeau explosif). */
 export interface FuseEffectDef {
@@ -350,18 +355,7 @@ export interface ProjectileEffectDef {
 
 export const EffectSchema: z.ZodType<EffectDef, z.ZodTypeDef, unknown> = z.lazy(() =>
   z.discriminatedUnion('type', [
-    DamageEffect,
-    KnockbackEffect,
-    SlowEffect,
-    RicochetEffect,
-    LaunchEffect,
-    BeamEffect,
-    SpawnEffect,
-    StunEffect,
-    TransformEffect,
-    RollEffect,
-    SwallowEffect,
-    BuffEffect,
+    ...EFFECT_SCHEMAS,
     z.object({
       type: z.literal('projectile'),
       speed: positive,
@@ -933,18 +927,14 @@ export const GameDataSchema = z
       if (r.charge && r.charge.minDistance >= r.charge.maxDistance) issue(['roles', i, 'charge'], 'attendu : minDistance < maxDistance');
     });
     // Les renforts doivent désigner des unités du bon camp, où qu'ils soient dans l'arbre des effets.
-    const walk = (effects: readonly EffectDef[], path: (string | number)[]) =>
-      effects.forEach((e, i) => {
-        if (e.type === 'projectile') walk(e.effects, [...path, i, 'effects']);
-        if (e.type !== 'spawn') return;
-        for (const [team, unitId] of Object.entries(e.units)) {
-          const unit = data.units.find((u) => u.id === unitId);
-          if (!unit) issue([...path, i, 'units', team], `unité inconnue : ${unitId}`);
-          else if (unit.team !== team) issue([...path, i, 'units', team], `${unitId} appartient au camp ${unit.team}`);
-        }
-      });
-    data.events.forEach((ev, i) => walk(ev.effects, ['events', i, 'effects']));
-    data.equipment.forEach((eq, i) => eq.special && walk(eq.special.effects, ['equipment', i, 'special', 'effects']));
+    forEachEffect(data, (e, path) => {
+      if (e.type !== 'spawn') return;
+      for (const [team, unitId] of Object.entries(e.units)) {
+        const unit = data.units.find((u) => u.id === unitId);
+        if (!unit) issue([...path, 'units', team], `unité inconnue : ${unitId}`);
+        else if (unit.team !== team) issue([...path, 'units', team], `${unitId} appartient au camp ${unit.team}`);
+      }
+    });
     for (const [team, army] of Object.entries(data.battle.armies)) {
       for (const unitId of Object.keys(army)) {
         const unit = data.units.find((u) => u.id === unitId);
@@ -954,3 +944,25 @@ export const GameDataSchema = z
     }
   });
 export type GameData = z.infer<typeof GameDataSchema>;
+
+type EffectSources = Pick<GameData, 'events' | 'equipment' | 'roles'>;
+
+/**
+ * Visite tous les effets des données, où qu'ils soient : incidents, équipements (special, onHit, passive),
+ * sorts de rôle, et effets imbriqués (projectile, fuse, ou tout futur effet porteur d'une liste `effects`).
+ * Sert aux vérifications croisées ; un nouvel emplacement d'effets s'ajoute ici une seule fois.
+ */
+export function forEachEffect(data: EffectSources, visit: (effect: EffectDef, path: (string | number)[]) => void): void {
+  const walk = (effects: readonly EffectDef[], path: (string | number)[]) =>
+    effects.forEach((e, i) => {
+      visit(e, [...path, i]);
+      if ('effects' in e) walk(e.effects, [...path, i, 'effects']);
+    });
+  data.events.forEach((ev, i) => walk(ev.effects, ['events', i, 'effects']));
+  data.equipment.forEach((eq, i) => {
+    if (eq.special) walk(eq.special.effects, ['equipment', i, 'special', 'effects']);
+    if (eq.onHit) walk(eq.onHit.effects, ['equipment', i, 'onHit', 'effects']);
+    if (eq.passive) walk(eq.passive.effects, ['equipment', i, 'passive', 'effects']);
+  });
+  data.roles.forEach((r, i) => r.spell && walk(r.spell.effects, ['roles', i, 'spell', 'effects']));
+}
