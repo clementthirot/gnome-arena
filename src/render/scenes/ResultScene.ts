@@ -261,8 +261,9 @@ export class ResultScene extends Phaser.Scene {
         if (!best) portrait.setTint(0x9aa0b8);
         card.add(portrait);
       }
-      // Un mot par ligne (« MARCEL / L'ENCLUME »), jamais coupé au milieu ; réduit s'il déborde encore.
-      card.add(this.fitWidth(this.add.text(0, 170, hero.name.toUpperCase().replace(/ /g, '\n'), textStyle(36, TEAM_COLORS[hero.team].main, { align: 'center', lineSpacing: 10 })).setOrigin(0.5), inner));
+      // Retour à la ligne seulement quand le nom dépasse la carte (« TRIPLE T » tient sur une ligne), jamais au milieu
+      // d'un mot ; le texte pend sous le portrait (origine en haut) pour ne jamais monter dessus.
+      card.add(this.fitWidth(this.add.text(0, 150, hero.name.toUpperCase(), textStyle(36, TEAM_COLORS[hero.team].main, { align: 'center', lineSpacing: 10, wordWrap: { width: inner } })).setOrigin(0.5, 0), inner));
       card.add(this.add.text(0, 270, `${hero.kills} K.O.`, textStyle(36, best ? '#ffffff' : '#a8b0c8')).setOrigin(0.5));
       items.push(card);
       const delay = 250 + i * 350;

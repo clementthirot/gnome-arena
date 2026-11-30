@@ -72,7 +72,8 @@
       "mimic_gift": "Croque-cadeau"
     },
     "events": {
-      "meteor": "BOULE PIÉGÉE !"
+      "meteor": "BOULE PIÉGÉE !",
+      "rock_fall": "ÇA DÉGRINGOLE !"
     },
     "heroes": {
       "kevin": {

@@ -3482,7 +3482,7 @@
       "accent": "#ffffff",
       "anchor": [
         0,
-        -0.62
+        -0.48
       ]
     },
     "acc_mittens": {
@@ -3531,8 +3531,8 @@
       "color": "#c83030",
       "accent": "#ffe14a",
       "anchor": [
-        -0.32,
-        0.22
+        0,
+        0.48
       ]
     },
     "acc_holly": {
@@ -3552,7 +3552,7 @@
       "accent": "#ffffff",
       "anchor": [
         0,
-        -0.6
+        -0.45
       ]
     }
   },

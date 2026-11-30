@@ -1406,6 +1406,11 @@ export class ArenaScene extends Phaser.Scene {
           if (this.gas instanceof BlizzardLayer && this.gas.intensity >= 0.3 && this.stormFade(u.x, u.y) > 0) this.diedInStorm.add(u.index);
           view.sprite.setDepth(-400 + u.y * 0.01);
           view.sprite.anims.stop();
+          // Supporter furieux tombé : plus de halo ni de teinte, le cadavre redevient une silhouette grise.
+          if (this.angry.delete(u.index)) {
+            view.sprite.preFX?.clear();
+            view.sprite.clearTint();
+          }
           this.playOnce(view, 'death');
           Bricks.death(ctx, view, u.x, u.y, !!u.hero, u.z > 0);
           if (u.z <= 0) this.bloodPuddle(u, u.x, u.y);
@@ -1500,10 +1505,12 @@ export class ArenaScene extends Phaser.Scene {
         case 'finale': {
           // L'événement final s'annonce : tempête, pluie de cadeaux ou public qui descend dans l'arène.
           const fin = manifest.staging.finale;
-          if (e.finale === 'blizzard') this.banner(manifest.staging.gas.banner, manifest.staging.gas.accent, 2200);
-          else if (e.finale === 'gifts') this.banner(fin.gifts.banner, fin.gifts.color, 2200);
+          // Priorité d'un K.O. de héros : ni un héros en feu ni un incident ne la chassent avant la fin de son temps.
+          const P = PRIORITY.heroDown;
+          if (e.finale === 'blizzard') this.banner(manifest.staging.gas.banner, manifest.staging.gas.accent, 2500, P);
+          else if (e.finale === 'gifts') this.banner(fin.gifts.banner, fin.gifts.color, 2500, P);
           else {
-            this.banner(fin.invasion.banner, fin.invasion.color, 2400);
+            this.banner(fin.invasion.banner, fin.invasion.color, 2500, P);
             this.startInvasion();
           }
           this.cheer('gnomes', 0.6);
@@ -1911,7 +1918,7 @@ export class ArenaScene extends Phaser.Scene {
       this.tweens.add({ targets: v, offX: 0, offY: 0, duration: 520, ease: 'Quad.easeOut' });
       this.angry.add(u.index);
       const fx = manifest.staging.finale.invasion;
-      if (fx.glow) v.sprite.preFX?.addGlow(parseInt(fx.angerColor.slice(1), 16), 3, 0, false, 0.1, 8);
+      if (fx.glow) v.sprite.preFX?.addGlow(parseInt(fx.angerColor.slice(1), 16), 2, 0, false, 0.1, 3);
     }
     this.cheer(u.team, 0.3);
   }
@@ -1924,7 +1931,8 @@ export class ArenaScene extends Phaser.Scene {
     const fx = manifest.staging.finale.invasion;
     const t = this.battle.time;
     const red = parseInt(fx.angerColor.slice(1), 16);
-    const pulse = 0.55 + 0.45 * Math.abs(Math.sin(t * 6 + u.index));
+    // Teinte légère qui pulse : la colère se lit (halo, fumée) sans effacer la couleur du camp.
+    const pulse = 0.12 + 0.3 * Math.abs(Math.sin(t * 6 + u.index));
     const mix = (c: number, k: number) => Math.round(255 - (255 - c) * k);
     const g = mix((red >> 8) & 0xff, pulse);
     const b = mix(red & 0xff, pulse);
@@ -2392,6 +2400,7 @@ export class ArenaScene extends Phaser.Scene {
       const hud = this.heroHud.get(i);
       if (hud) this.drawHeroHud(u, v, hud);
     }
+    this.separateHeroNames();
     for (const [i, list] of this.accessories) {
       const s = this.views[i].sprite;
       const dead = units[i].state === 'dead' || !!units[i].swallowed;
@@ -2462,6 +2471,21 @@ export class ArenaScene extends Phaser.Scene {
     return minX > maxX ? x : Math.min(maxX, Math.max(minX, x));
   }
 
+  /** Deux noms de héros qui se touchent (mêlée, signature) : le plus haut remonte au-dessus de l'autre. */
+  private separateHeroNames(): void {
+    const names = [...this.heroHud.values()].map((h) => h.name).filter((n) => n.visible && n.alpha > 0);
+    names.sort((a, b) => b.y - a.y);
+    const placed: Phaser.GameObjects.Text[] = [];
+    for (const n of names) {
+      for (let pass = 0; pass < placed.length; pass++) {
+        const hit = placed.find((p) => Math.abs(p.x - n.x) < (p.displayWidth + n.displayWidth) / 2 && n.y > p.y - p.displayHeight && n.y - n.displayHeight < p.y);
+        if (!hit) break;
+        n.setY(hit.y - hit.displayHeight - 2);
+      }
+      placed.push(n);
+    }
+  }
+
   private drawHeroHud(u: Unit, v: UnitView, hud: HeroHud): void {
     // Au-dessus du crâne visible, de la couronne du mini-boss et des accessoires portés sur la tête (casserole…).
     const crown = this.bossFx.get(u.index)?.crown;
@@ -2513,10 +2537,10 @@ export class ArenaScene extends Phaser.Scene {
     const red = parseInt(manifest.staging.finale.invasion.angerColor.slice(1), 16);
     for (const s of this.spectators) {
       if (!s.sprite.visible || s.prop || s === this.gagSpectator) continue;
-      // Rouge de colère, assombri comme la rangée (les rangs du fond restent plus sombres).
-      const shade = s.tint !== undefined ? (s.tint & 0xff) / 255 : 1;
-      const ch = (c: number) => Math.round(c * shade);
-      s.tint = (ch(0xff) << 16) | (ch((red >> 8) & 0xff) << 8) | ch(red & 0xff);
+      // Moitié couleur d'origine, moitié rouge de colère : le camp reste reconnaissable dans les gradins.
+      const from = s.tint ?? 0xffffff;
+      const half = (shift: number) => Math.round((((from >> shift) & 0xff) + ((red >> shift) & 0xff)) / 2) << shift;
+      s.tint = half(16) | half(8) | half(0);
       s.sprite.setTint(s.tint);
     }
     this.routeCameras();
@@ -2663,9 +2687,10 @@ export class ArenaScene extends Phaser.Scene {
   /** Mot d'un effet (« POUF ! » du nuage) : plus gros qu'une onomatopée, hors plafond, bref. */
   private effectWord(x: number, y: number, word: { text: string; color: string }): void {
     const t = this.add
-      .text(Math.min(Math.max(x * SCALE, 140), 940), y * SCALE - 30, word.text, textStyle(manifest.staging.comic.size * 1.6, word.color))
+      .text(Math.min(Math.max(x * SCALE + (x * SCALE < 540 ? 70 : -70), 140), 940), y * SCALE - 30, word.text, textStyle(manifest.staging.comic.size * 1.6, word.color))
       .setOrigin(0.5)
-      .setDepth(9850)
+      // Sous le nom et la barre des héros (9800), à côté du nuage plutôt que dessus.
+      .setDepth(9790)
       .setScale(0.3);
     this.tweens.add({ targets: t, scale: 1, duration: 120, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, alpha: 0, y: t.y - 16, delay: 650, duration: 250, onComplete: () => t.destroy() });
