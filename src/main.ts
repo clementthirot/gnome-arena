@@ -3,7 +3,6 @@
 //   ?arc=arc1&ep=3      épisode 3 de l'arc : seed, héros et upgrades de l'arc, carte de vote en fin
 //   ?record=1           enregistre la vidéo (1080 x 1920) et la télécharge à la fin de l'écran de vote
 //   ?up=bob:magic_sword+grenades,snik:laser_goggles   équipe des héros à la main (essais ; s'ajoute aux upgrades de l'arc)
-//   ?prev=kevin:laser_goggles:120,340,95   simule le vote de l'épisode précédent (révélation), avec ou sans arc
 //   ?speed=2            accélère l'affichage (touches 1, 2, 3, 4, 8 en cours de combat)
 //   (barre du bas)      tête de lecture, au toucher ou à la souris, cachée après 3 s : lecture/pause, vitesse ×1 à ×4, aller à un moment (flèches : ±5 s) ; ?scrub=0 la masque
 //   ?mode=bench         mode accéléré sans rendu (Web Worker) : durée moyenne, victoires, retournements
@@ -125,6 +124,13 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
   const arcId = params.get('arc');
   const manual = parseUpgrades(params.get('up'), data);
   const prev = parsePreviousVote(params.get('prev'), data);
+  // Réglages de lecture, avec ou sans arc (un enregistrement se joue toujours à vitesse 1, intro comprise).
+  const playback = {
+    speed: record ? 1 : speed,
+    record,
+    skipIntro: params.get('intro') === '0' && !record,
+    introSlow: params.get('intro') === 'slow' && !record,
+  };
   if (!arcId) {
     // Sans arc, un pack de thème joue avec son propre roster (?theme=noel : les héros de Noël).
     const heroes = theme.heroes?.map((id) => {
@@ -136,10 +142,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       data,
       heroes,
       seed: params.get('seed') ?? String(Math.floor(Math.random() * 100000)),
-      speed: record ? 1 : speed,
-      record,
-      skipIntro: params.get('intro') === '0' && !record,
-      introSlow: params.get('intro') === 'slow' && !record,
+      ...playback,
       // Vote précédent simulé : le héros porte déjà l'upgrade gagnée.
       upgrades: prev ? mergeUpgrades(manual, { [prev.recipient]: [prev.upgrade] }) : manual,
       biome: params.get('biome') ?? theme.biome,
@@ -174,10 +177,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
   return {
     data: episode.data,
     seed,
-    speed: record ? 1 : speed,
-    record,
-    skipIntro: params.get('intro') === '0' && !record,
-    introSlow: params.get('intro') === 'slow' && !record,
+    ...playback,
     heroes: episode.setup.heroes,
     biome: params.get('biome') ?? episode.setup.biome,
     finale: finaleParam(params),
@@ -204,7 +204,6 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
   };
 }
 
-/** Un épisode figé doit se rejouer à l'identique ; sinon, un JSON a changé depuis sa planification. */
 /**
  * ?finale=blizzard|gifts|invasion force l'événement final ; ?finale=hasard le tire au sort depuis la seed.
  * Sans paramètre : `fallback` (blizzard sur la page d'accueil, tirage au sort dans un épisode d'arc).
@@ -215,6 +214,7 @@ function finaleParam(params: URLSearchParams, fallback?: 'blizzard'): 'blizzard'
   return f === 'hasard' ? undefined : fallback;
 }
 
+/** Un épisode figé doit se rejouer à l'identique ; sinon, un JSON a changé depuis sa planification. */
 function warnIfEpisodeDiverged(arena: ArenaParams): void {
   const expected = arena.episode?.expected;
   if (!expected) return;
