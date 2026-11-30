@@ -4214,10 +4214,8 @@
         "headClash": "BONK ! Quels cerveaux !",
         "comeback": "QUEL RETOURNEMENT DES {team} !",
         "victory": "Gloire aux {team} !",
-        "draw": "Égalité ? Remboursez !",
-        "roulette": "Place à la roulette des upgrades !"
+        "draw": "Égalité ? Remboursez !"
       },
-      "announceGapMs": 2500,
       "streakWindow": 5,
       "onFireKills": 5,
       "prono": {
@@ -4229,7 +4227,6 @@
       "finale": 5.6,
       "slowmo": 0.35,
       "runningGag": true,
-      "rouletteCall": 1.9,
       "curtain": 0.7
     },
     "flight": {

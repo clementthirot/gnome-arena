@@ -3847,7 +3847,6 @@
         "lines": {
           "start": "Que la bagarre de Noël commence !",
           "meteor": "Qui a piégé le sapin ?!",
-          "roulette": "Place aux cadeaux !",
           "victory": "Joyeux Noël aux {team} !"
         }
       },

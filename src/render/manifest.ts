@@ -501,10 +501,7 @@ const StagingSchema = z.object({
       comeback: z.string(),
       victory: z.string(),
       draw: z.string(),
-      roulette: z.string(),
     }),
-    /** Écart minimal entre deux annonces (ms). */
-    announceGapMs: z.number().min(0).default(2500),
     /** Fenêtre (s de combat) pour compter un triple K.O. */
     streakWindow: z.number().positive().default(5),
     /** K.O. d'un héros pour « EN FEU ». */
@@ -513,8 +510,6 @@ const StagingSchema = z.object({
     countdown: z.boolean().default(true),
     /** Durée de la fin (ralenti, annonce, célébration) avant l'écran de vote (s). */
     finale: z.number().positive().default(5),
-    /** Délai entre l'annonce du vainqueur et « Place à la roulette » (s). */
-    rouletteCall: z.number().positive().default(1.9),
     /** Fermeture du rideau de la roulette (s). */
     curtain: z.number().positive().default(0.7),
     /** Facteur de ralenti sur le dernier K.O. */
