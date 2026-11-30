@@ -349,12 +349,16 @@ const StagingSchema = z.object({
     talentHook: z.string().default('{hero} A UN TALENT CACHÉ. ÇA SUFFIRA ?'),
     talentChose: z.string().default('LE PUBLIC A CHOISI…'),
     talentGets: z.string().default('{hero} DÉBLOQUE SON TALENT CACHÉ !'),
-    /** Titre de la carte de vote (rideau et en-tête). */
-    talentTitle: z.string().default('DÉBLOQUE LE TALENT\nCACHÉ DE…'),
+    /** Texte incrusté dans le pan haut du rideau qui ferme le combat (épisode officiel). */
+    curtainVote: z.string().default('VOTE EN\nCOMMENTAIRE'),
+    /** Titre de la carte de vote. */
+    talentTitle: z.string().default('QUI DOIT RECEVOIR\nSON TALENT CACHÉ ?'),
     /** Ligne sous chaque héros de la carte de vote ({hero}, {kills}). */
     talentLine: z.string().default('{kills} K.O.'),
-    talentCall: z.string().default('VOTE 1, 2 OU 3 EN COMMENTAIRE !'),
-    /** Heure de clôture sous l'appel au vote ({time}) ; vide : rien. */
+    talentCall: z.string().default('VOTE 1, 2 OU 3 EN COMMENTAIRE.'),
+    /** Phrase sous l'appel au vote ; vide : l'heure de clôture (voteCloses) à la place. */
+    talentPromise: z.string().default('CELUI QUI A LE PLUS DE VOTES\nAURA SON AMÉLIORATION DEMAIN !'),
+    /** Heure de clôture sous l'appel au vote ({time}), si talentPromise est vide ; vide : rien. */
     voteCloses: z.string().default('VOTE OUVERT JUSQU\'À {time}'),
     /** Fin des vidéos satellites : renvoi vers l'épisode du jour. */
     satelliteCall: z.string().default('VOTE DANS L\'ÉPISODE\nDU JOUR !'),

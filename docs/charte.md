@@ -49,9 +49,8 @@ Le bandeau d'annonce a une place et une taille fixes : `CHARTE.banner` (840 × 1
 ## Typographie
 
 - **Pixelify Sans** seule (licence SIL OFL 1.1, vérifiée : paquet `@fontsource/pixelify-sans`), toujours contourée.
-- Dessinée en basse résolution puis agrandie sans lissage : chaque texte est rendu à 11 px internes
-  (1 pixel de police = 1 texel) et agrandi d'un facteur entier ; tailles réelles multiples de 11 (`textStyle`,
-  `src/render/text.ts`). Bords nets : les texels à demi transparents sont tranchés (`installCrispText`).
+- Plus d'effet pixellisé (demande de Clément du 30/11/2026) : chaque texte est rendu en pleine résolution et lissé,
+  à des tailles multiples de 11 (`textStyle`, `src/render/text.ts`).
 - Pas de shader de pixelisation sur une police classique.
 
 ## Hiérarchie des textes en combat

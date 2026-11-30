@@ -1,6 +1,6 @@
-// Texte de la vidéo (charte visuelle, docs/charte.md) : Pixelify Sans seule, toujours contourée, dessinée en basse
-// résolution puis agrandie sans lissage. Chaque texte est rendu à 11 px internes (1 pixel de la police = 1 texel), puis
-// agrandi d'un facteur entier : bords nets, pas de shader de pixelisation sur une police classique.
+// Texte de la vidéo (charte visuelle, docs/charte.md) : Pixelify Sans seule, toujours contourée. Depuis le 30/11/2026
+// (demande de Clément), plus d'effet pixellisé : le texte est rendu en pleine résolution et lissé, à la taille de sa
+// grille (multiples de 11 px).
 import type Phaser from 'phaser';
 import { CHARTE } from './charte';
 import { theme, type TeamLook } from './themes';
@@ -40,8 +40,8 @@ export function textStyle(size: number, color = '#ffffff', extra: Phaser.Types.G
   return {
     fontFamily: FONT,
     fontSize: `${k * CHARTE.font.grid}px`,
-    // Rendu à 1/k : la police tombe sur 11 texels, agrandis sans lissage (pixelArt) d'un facteur k.
-    resolution: 1 / k,
+    // Pleine résolution : plus de rendu à 11 texels agrandi sans lissage (effet pixellisé retiré).
+    resolution: 1,
     color,
     stroke: CHARTE.outline.color,
     // Contour d'un pixel de police tout autour (le trait est centré : 2 texels de large).
@@ -65,6 +65,11 @@ export function installCrispText(TextClass: typeof Phaser.GameObjects.Text): voi
   const original = proto.updateText;
   proto.updateText = function (this: Phaser.GameObjects.Text) {
     const out = original.call(this);
+    // Texte en pleine résolution : filtrage lissé (le jeu est en pixelArt, sinon le texte réduit crénelle).
+    if (this.style.resolution >= 1) {
+      this.texture?.setFilter(0 /* Phaser.Textures.FilterMode.LINEAR */);
+      return out;
+    }
     if (this.style.resolution >= 1 || !String(this.style.fontFamily).includes(CHARTE.font.family)) return out;
     const { canvas, context } = this;
     if (!canvas.width || !canvas.height) return out;

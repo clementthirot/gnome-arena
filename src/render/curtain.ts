@@ -151,6 +151,22 @@ export interface CurtainOptions {
   portrait?: CurtainPortrait;
   /** false : pas de cadre de portrait (rideau de la carte de vote, titre seul au centre). */
   frame?: boolean;
+  /**
+   * Texte incrusté dans le pan haut (glaçage sur la pâte du pain d'épice) : il glisse avec le pan, sans plaque ni
+   * fenêtre (fin de combat : « VOTE EN COMMENTAIRE »).
+   */
+  engraved?: string;
+}
+
+/** Texte en glaçage posé dans le pan haut, au-dessus de son bord (dans la zone sûre une fois le rideau fermé). */
+function engravedText(scene: Phaser.Scene, panelY: number, w: number, h: number, text: string): Phaser.GameObjects.Text {
+  const ginger = manifest.art.menu.curtainStyle === 'gingerbread';
+  const t = scene.add
+    .text(w / 2, panelY + h - 230, text, textStyle(72, ginger ? '#fff4e0' : '#ffe14a', { align: 'center', lineSpacing: 14, ...(ginger ? { stroke: '#3a1c0c' } : {}) }))
+    .setOrigin(0.5)
+    .setDepth(DEPTH + 0.4);
+  if (t.width > w - 140) t.setScale((w - 140) / t.width);
+  return t;
 }
 
 function build(scene: Phaser.Scene, closed: boolean, opts: CurtainOptions = {}): Curtain {
@@ -158,6 +174,7 @@ function build(scene: Phaser.Scene, closed: boolean, opts: CurtainOptions = {}):
   const { width: w, height: h } = scene.scale;
   const framed = opts.frame !== false && scene.textures.exists('ui_curtainPortrait');
   const top = panel(scene, closed ? 0 : -h / 2, w, h / 2, 'top', framed ? opts.portrait : null);
+  if (opts.engraved) top.push(engravedText(scene, closed ? 0 : -h / 2, w, h / 2, opts.engraved));
   const bottom = panel(scene, closed ? h / 2 : h, w, h / 2, 'bottom');
   const title: Phaser.GameObjects.GameObject[] = [];
   // Le cadre du portrait occupe le milieu : la plaque du titre descend juste sous lui.

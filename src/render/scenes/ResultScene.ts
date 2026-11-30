@@ -1,8 +1,10 @@
 // Fin de vidéo (brief du 30/11/2026, plus d'écran MVP) : victoire et célébration courte dans l'arène (ArenaScene,
-// 2 s au plus), le rideau se ferme sur « DÉBLOQUE LE TALENT CACHÉ DE… » et se rouvre directement sur la carte de vote,
+// 2 s au plus), le rideau en pain d'épice se ferme sur « VOTE EN COMMENTAIRE » incrusté dans son pan haut (temps de
+// lecture), puis se rouvre directement sur la carte de vote « QUI DOIT RECEVOIR SON TALENT CACHÉ ? »,
 // toute dans la zone sûre des réseaux sociaux :
 //   0 - ≈ 3,5 s  trois cadeaux numérotés s'ouvrent l'un après l'autre sur les héros du camp perdant (nom, « 12 K.O. ») ;
-//   ensuite      l'appel au vote en commentaire et l'heure de clôture, temps de lecture ;
+//   ensuite      « VOTE 1, 2 OU 3 EN COMMENTAIRE. » et « CELUI QUI A LE PLUS DE VOTES AURA SON AMÉLIORATION DEMAIN ! »,
+//                avec un long temps de lecture ;
 //   fin          un rideau nu se ferme puis se rouvre sur la première image de la vidéo : elle boucle.
 // Vidéos satellites (entraînement, replay, gag) : pas de vote, renvoi vers l'épisode du jour.
 // Pas de boutons : rejouer ou changer de seed se fait depuis la régie. En enregistrement, la fin du fondu clôt la vidéo.
@@ -38,13 +40,15 @@ export interface ResultData {
 }
 
 /** Carte de vote : cadeaux qui s'ouvrent sur les héros (≈ 3,5 s), appel au vote, temps de lecture (ms). */
-const VOTE_MS = 7500;
+const VOTE_MS = 11500;
+/** Réouverture du rideau sur l'écran de fin (ms). */
+const OPEN_MS = 800;
 /** Satellite : renvoi vers l'épisode du jour (ms). */
-const SATELLITE_MS = 3500;
+const SATELLITE_MS = 4500;
 /** Rideau de boucle : fermeture, pause fermée, réouverture sur la première image (ms). */
-const LOOP_CLOSE_MS = 700;
-const LOOP_HOLD_MS = 350;
-const LOOP_OPEN_MS = 600;
+const LOOP_CLOSE_MS = 900;
+const LOOP_HOLD_MS = 500;
+const LOOP_OPEN_MS = 800;
 const LOOP_MS = LOOP_CLOSE_MS + LOOP_HOLD_MS + 120 + LOOP_OPEN_MS;
 /** Durée de l'écran de fin jusqu'à la dernière image (ms), avec carte de vote. */
 export const RESULT_HOLD_MS = VOTE_MS + LOOP_MS;
@@ -83,7 +87,9 @@ export class ResultScene extends Phaser.Scene {
     if (r.satellite) this.satelliteCard(r);
     else if (vote?.candidates.length) this.voteCard(vote, r);
     else this.noVote(r);
-    if (r.curtain) openCurtain(this, 150, 400, { title: null, frame: false });
+    // Même rideau que celui qui a fermé l'arène (« VOTE EN COMMENTAIRE » incrusté), qui se rouvre.
+    const engraved = !r.satellite && r.winner !== 'draw' ? manifest.staging.reveal.curtainVote : undefined;
+    if (r.curtain) openCurtain(this, 150, OPEN_MS, { title: null, frame: false, engraved });
     const hold = vote?.candidates.length ? RESULT_HOLD_MS : RESULT_HOLD_NO_VOTE_MS;
     // Rideau de boucle : le premier héros proposé au vote dans le cadre, en couleurs.
     const loopPortrait = heroPortrait(r.params, vote?.candidates[0]?.name);
@@ -162,11 +168,11 @@ export class ResultScene extends Phaser.Scene {
   }
 
   /**
-   * Carte de vote « Débloque le talent caché de… », toute dans la zone sûre :
+   * Carte de vote « Qui doit recevoir son talent caché ? », toute dans la zone sûre :
    *   y 250 - 450   le titre dans sa plaque ;
    *   y 480 - 1040  une carte par héros du camp perdant : numéro en haut à droite, cadeau qui s'ouvre sur son portrait,
    *                 son nom et une ligne pour le mettre en avant (« 12 K.O. ») ;
-   *   y 1080 - 1235 l'appel au vote en commentaire, avec sa bulle, et l'heure de clôture.
+   *   y 1070 - 1240 l'appel au vote en commentaire, avec sa bulle, et la promesse (« … aura son amélioration demain ! »).
    */
   private voteCard(vote: Vote, r: ResultData): void {
     const cfg = manifest.staging.reveal;
@@ -226,13 +232,18 @@ export class ResultScene extends Phaser.Scene {
     // Appel au vote, sous les cartes, dans le même cadre, avec sa bulle de commentaire à gauche et l'heure de clôture.
     const numbers = n === 1 ? '1' : `${vote.candidates.slice(0, -1).map((_, i) => i + 1).join(', ')} OU ${n}`;
     const callText = n === 1 ? fill(cfg.talentGets, { hero: vote.candidates[0].name.toUpperCase() }) : fill(cfg.talentCall, { numbers }).replace('1, 2 OU 3', numbers);
-    const close = r.params.publish?.voteClose && n > 1 && cfg.voteCloses ? fill(cfg.voteCloses, { time: r.params.publish.voteClose.replace(':', ' H ') }) : '';
+    const close =
+      n > 1 && cfg.talentPromise
+        ? cfg.talentPromise
+        : r.params.publish?.voteClose && n > 1 && cfg.voteCloses
+          ? fill(cfg.voteCloses, { time: r.params.publish.voteClose.replace(':', ' H ') })
+          : '';
     const callY = 1158;
     const bubbleSize = this.textures.exists('ui_bubble') ? 84 : 0;
     const callW = band.w - 2 * FRAME_INSET.x - 24 - bubbleSize - (bubbleSize ? 16 : 0);
-    const call = this.add.text(0, callY - (close ? 18 : 0), callText, textStyle(30, '#ffe14a', { wordWrap: { width: callW - 20 }, lineSpacing: 14, align: 'center' })).setOrigin(0.5);
+    const call = this.add.text(0, callY - (close ? 34 : 0), callText, textStyle(30, '#ffe14a', { wordWrap: { width: callW - 20 }, lineSpacing: 14, align: 'center' })).setOrigin(0.5);
     this.fitWidth(call, callW - 20);
-    const sub = close ? this.add.text(0, callY + 30, close, textStyle(22, '#ffffff')).setOrigin(0.5) : undefined;
+    const sub = close ? this.add.text(0, callY + 34, close, textStyle(26, '#ffffff', { align: 'center', lineSpacing: 8 })).setOrigin(0.5) : undefined;
     if (sub) this.fitWidth(sub, callW - 20);
     const textW = Math.max(call.displayWidth, sub?.displayWidth ?? 0);
     const groupW = bubbleSize + (bubbleSize ? 16 : 0) + textW;
@@ -246,7 +257,7 @@ export class ResultScene extends Phaser.Scene {
       callItems.push(bubble);
       this.tweens.add({ targets: bubble, y: callY - 8, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
-    const callH = Math.min(150, Math.max(call.displayHeight + (sub ? sub.displayHeight + 12 : 0), bubbleSize) + 2 * FRAME_INSET.y + 20);
+    const callH = Math.min(190, Math.max(call.displayHeight + (sub ? sub.displayHeight + 12 : 0), bubbleSize) + 2 * FRAME_INSET.y + 20);
     const callFrame = goldFrame(this, CX, callY, band.w, callH);
     if (callFrame) callItems.unshift(callFrame.setDepth(-1));
     else if (cfg.textBacking) callItems.unshift(this.backing(CX, callY, band.w, callH));

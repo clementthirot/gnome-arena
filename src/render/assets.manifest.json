@@ -4226,8 +4226,8 @@
       "countdown": true,
       "finale": 3.1,
       "slowmo": 0.35,
-      "runningGag": true,
-      "curtain": 0.5
+      "runningGag": false,
+      "curtain": 0.9
     },
     "flight": {
       "heightScale": 1.7,

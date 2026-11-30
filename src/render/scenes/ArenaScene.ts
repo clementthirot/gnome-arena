@@ -59,6 +59,9 @@ const durations = new Map<string, number>();
 /** Type de vidéo publiée (brief du 30/11/2026) : seul l'épisode officiel porte le vote et compte pour l'arc. */
 export type VideoKind = 'official' | 'training' | 'replay' | 'gag';
 
+/** Rideau fermé sur « VOTE EN COMMENTAIRE » : temps de lecture avant la carte de vote (ms). */
+const CURTAIN_READ_MS = 2200;
+
 /** Héros proposé sur la carte de vote (« Débloque le talent caché de… »). */
 export interface VoteCandidate {
   id: string;
@@ -343,7 +346,9 @@ export class ArenaScene extends Phaser.Scene {
     if (pub) {
       const badge = drawBadge(this, pub.kind, pub.day, 9995);
       sound.play('badge_in');
-      this.atSim((this.params.seek ?? 0) + 3, () => this.tweens.add({ targets: badge, alpha: 0, duration: 400, onComplete: () => badge.forEach((o) => o.destroy()) }));
+      // Avec une intro (scénette), le badge ne vit que pendant elle : il s'efface au coup d'envoi.
+      const intro = !this.params.skipIntro && this.params.seek === undefined;
+      this.atSim((this.params.seek ?? 0) + (intro ? 0.05 : 3), () => this.tweens.add({ targets: badge, alpha: 0, duration: 300, onComplete: () => badge.forEach((o) => o.destroy()) }));
     }
     (this.params.episode?.gm ?? []).forEach((text, i) => this.atSim(1.2 + i * 3, () => this.banner(text, '#ff8080', 2800, PRIORITY.heroDown)));
     const replay = this.params.replay;
@@ -800,13 +805,13 @@ export class ArenaScene extends Phaser.Scene {
       this.crowd.finalGag();
     });
     const result: ResultData = this.resultData();
-    // Satellite (entraînement) : jamais de vote, renvoi vers l'épisode du jour. Officiel : le rideau titre
-    // « DÉBLOQUE LE TALENT CACHÉ DE… » et se rouvre directement sur la carte de vote (plus d'écran MVP).
+    // Satellite (entraînement) : jamais de vote, renvoi vers l'épisode du jour. Officiel : « VOTE EN COMMENTAIRE »
+    // incrusté dans le pan haut du rideau en pain d'épice, le temps de le lire, puis la carte de vote.
     const satellite = !!this.params.publish && this.params.publish.kind !== 'official';
-    const title = satellite || r.winner === 'draw' ? null : manifest.staging.reveal.talentTitle;
+    const engraved = satellite || r.winner === 'draw' ? undefined : manifest.staging.reveal.curtainVote;
     this.time.delayedCall(cfg.finale * 1000, () => {
       sound.play('gong');
-      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true, satellite }), { title, frame: false }, 350);
+      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true, satellite }), { title: null, frame: false, engraved }, engraved ? CURTAIN_READ_MS : 600);
     });
   }
 

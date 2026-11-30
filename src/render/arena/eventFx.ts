@@ -224,7 +224,8 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
     telegraph: (e) => s.fxLayer.telegraph(e.visual, e.x, e.y, e.radius, e.duration),
 
     incident: (e) => {
-      s.toast(e.label, PRIORITY.incident);
+      // La tomate du public n'est plus annoncée (demande de Clément du 30/11/2026) : le jet suffit.
+      if (e.event !== 'tomato') s.toast(e.label, PRIORITY.incident);
       cheerBoth(0.3);
     },
 
