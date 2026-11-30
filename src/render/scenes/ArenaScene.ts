@@ -19,8 +19,7 @@ import { BlizzardLayer } from '../storm';
 import { Juice } from '../juice';
 import { sound } from '../audio';
 import { Show } from '../show';
-import { closeCurtain, heldCurtain } from '../curtain';
-import { drawBadge } from '../badge';
+import { closeCurtain } from '../curtain';
 import { TalentFx } from '../talents';
 import { talentList } from '../../data/arc';
 import { asPlaceholder, bricksFor, manifest, resolveAsset } from '../manifest';
@@ -45,29 +44,26 @@ import { HeroOverlays } from '../arena/heroOverlays';
 import { ArenaIntro } from '../arena/intro';
 import { TopHud } from '../arena/topHud';
 import { UnitAnimator } from '../arena/units';
+import { RoundBoard, type RoundInfo } from '../arena/roundBoard';
 import type { ResultData } from './ResultScene';
 
 export { SCALE };
 const MAX_STEPS_PER_FRAME = 12;
-/** Vidéo « gag » : la scénette d'ouverture, puis ces premières secondes de combat. */
-const GAG_SECONDS = 6;
 /** Tête de lecture : temps de calcul accordé au rattrapage à chaque image (ms). */
 const SEEK_BUDGET_MS = 40;
 /** Durée de chaque combat déjà calculée (seed + réglages), pour ne pas la recalculer à chaque saut. */
 const durations = new Map<string, number>();
 
-/** Type de vidéo publiée (brief du 30/11/2026) : seul l'épisode officiel porte le vote et compte pour l'arc. */
-export type VideoKind = 'official' | 'training' | 'replay' | 'gag';
-
 /** Rideau fermé sur « VOTE EN COMMENTAIRE » : temps de lecture avant la carte de vote (ms). */
 const CURTAIN_READ_MS = 2200;
 
-/** Héros proposé sur la carte de vote (« Débloque le talent caché de… »). */
+/** Héros de la carte de vote de la journée (« Quel héros mérite son talent caché ? Écris son nom ! »). */
 export interface VoteCandidate {
   id: string;
   name: string;
   /** Texture de sa planche (image 0 = vue de face). */
   portrait: string;
+  team: TeamId;
 }
 
 export interface ArenaParams {
@@ -78,10 +74,6 @@ export interface ArenaParams {
   upgrades?: Record<string, string[]>;
   /** Talents cachés débloqués, par héros (ids d'équipements marqués talent). */
   talents?: Record<string, string[]>;
-  /** Publication : type de vidéo (badge dès la première seconde), jour de l'Avent, heure de clôture du vote. */
-  publish?: { kind: VideoKind; day?: number; voteClose?: string };
-  /** Replay : ralenti du meilleur moment de l'épisode officiel (début en s de combat, durée en s, facteur de ralenti). */
-  replay?: { from: number; length: number; slow: number };
   /** Héros engagés (ceux de l'arc) ; par défaut tous les héros actifs. */
   heroes?: HeroDef[];
   /** Épisode en cours de tournage : numéro et vote à annoncer en fin de vidéo. */
@@ -89,13 +81,15 @@ export interface ArenaParams {
     number: number;
     /** Résultat figé à la planification, pour détecter un épisode qui ne se rejoue plus pareil. */
     expected?: { winner: TeamId | 'draw'; duration: number };
-    /** Carte de vote : héros du camp perdant proposés, numérotés dans cet ordre (exclusion déjà appliquée). */
-    vote?: { team: TeamId; candidates: VoteCandidate[] };
+    /** Manche de la journée : compteur de la série dans l'arène dès la première image. */
+    round?: RoundInfo;
+    /** Carte de vote de la journée : les héros de l'arc, par nom, et l'heure de clôture. */
+    vote?: { heroes: VoteCandidate[]; close?: string };
     /** Annonces des événements maître du jeu de cet épisode (bandeau, au début du combat). */
     gm?: string[];
     /** K.O. cumulés de chaque héros (par nom) avant cet épisode. */
     arcKills?: Record<string, number>;
-    /** Vote de l'épisode précédent (identifiants), à révéler en ouverture ; absent ou null pour l'épisode 1. */
+    /** Vote de la veille (identifiants), révélé dans la première manche de la journée ; null sinon. */
     previousVote?: PreviousVote | null;
   };
   /** Passe l'intro (?intro=0). */
@@ -132,10 +126,8 @@ export class ArenaScene extends Phaser.Scene {
   show!: Show;
   sigFx!: SignatureFx;
   talentFx!: TalentFx;
-  /** Satellite coupé (replay, gag) : fin de l'extrait, en s de combat. */
-  private clipEnd?: number;
-  /** Rideau qui cache le rattrapage du replay jusqu'au meilleur moment. */
-  private replayCurtain?: { open(delayMs: number, durationMs: number): void };
+  /** Compteur de la série (absent hors journée). */
+  board?: RoundBoard;
   director!: Director;
   eggs!: Eggs;
   // Modules de l'arène (src/render/arena/), recréés à chaque combat.
@@ -213,8 +205,7 @@ export class ArenaScene extends Phaser.Scene {
     this.confettiDebt = 0;
     this.seekTo = undefined;
     this.seekRestore = { speed: params.speed, muted: sound.muted };
-    this.clipEnd = undefined;
-    this.replayCurtain = undefined;
+    this.board = undefined;
   }
 
   /** Exécute fn après `delay` secondes de combat, dans un tick (le hasard du rendu y est déterministe). */
@@ -265,6 +256,9 @@ export class ArenaScene extends Phaser.Scene {
           wallStripes: manifest.art.wallStripes,
         }));
     this.add.image(0, 0, bgKey).setOrigin(0).setScale(SCALE).setDepth(-1000);
+    // Marge de tremblement : une copie du décor un peu plus grande, derrière, comble les bords que la secousse de la
+    // caméra découvre (plus de liseré blanc), sans changer le cadrage de l'arène.
+    this.add.image(this.scale.width / 2, this.scale.height / 2, bgKey).setScale(SCALE * 1.08).setDepth(-1001);
     this.createTrample(field, groundTile);
     this.crowd.create();
 
@@ -322,6 +316,7 @@ export class ArenaScene extends Phaser.Scene {
     const h = height * SCALE;
     this.uiCam = this.cameras.add(0, 0, w, h);
     this.director = new Director(this.cameras.main, manifest.staging.camera, w, h, manifest.staging.cinema.maxShot);
+    this.director.drift = () => this.calmFocus();
     this.cinema.createLetterbox();
     if (query?.get('safe')) this.drawSafeOverlay(query.get('safe')!);
     this.bindInput();
@@ -332,41 +327,29 @@ export class ArenaScene extends Phaser.Scene {
       this.running = true;
       this.show.start();
       sound.startMusic(manifest.staging.combatMusic);
+      if (this.params.seek === undefined) this.kickoff();
     } else this.intro.play();
     this.routeCameras();
+    // Première image de la vidéo : l'enregistrement peut commencer (main.ts).
+    this.game.events.emit('arena-ready');
+  }
+
+  /** Coup d'envoi : « Qui va gagner ? Commente ! » dans le bandeau, et le carton du match décisif. */
+  kickoff(): void {
+    const round = this.params.episode?.round;
+    const cfg = manifest.staging.series;
+    if (round?.decisive) this.intro.decisiveCard(cfg.decisiveCard);
+    this.banner(cfg.prono, CHARTE.palette.accent, 2400, PRIORITY.incident);
   }
 
   /**
-   * Publication (brief du 30/11/2026) : badge du type de vidéo dès la première image (effacé quelques secondes après
-   * le coup d'envoi, avant que le bandeau ne serve), annonces des événements maître du jeu au début du combat, et pour
-   * le replay un rideau « REPLAY » qui cache le rattrapage jusqu'au meilleur moment.
+   * Journée en 5 manches : le compteur de la série est en place dès la première image (avant la scénette), les
+   * annonces des événements maître du jeu passent au début du combat.
    */
   private publishing(): void {
-    const pub = this.params.publish;
-    if (pub) {
-      const badge = drawBadge(this, pub.kind, pub.day, 9995);
-      sound.play('badge_in');
-      // Avec une intro (scénette), le badge ne vit que pendant elle : il s'efface au coup d'envoi.
-      const intro = !this.params.skipIntro && this.params.seek === undefined;
-      this.atSim((this.params.seek ?? 0) + (intro ? 0.05 : 3), () => this.tweens.add({ targets: badge, alpha: 0, duration: 300, onComplete: () => badge.forEach((o) => o.destroy()) }));
-    }
-    (this.params.episode?.gm ?? []).forEach((text, i) => this.atSim(1.2 + i * 3, () => this.banner(text, '#ff8080', 2800, PRIORITY.heroDown)));
-    const replay = this.params.replay;
-    if (replay) {
-      this.replayCurtain = heldCurtain(this, { title: manifest.staging.reveal.badges.replay, frame: false });
-      this.clipEnd = replay.from + replay.length;
-    } else if (pub?.kind === 'gag') this.clipEnd = GAG_SECONDS;
-  }
-
-  /** Fin d'un satellite coupé (replay, gag) : le rideau se ferme sur le renvoi vers l'épisode du jour. */
-  private finishClip(): void {
-    if (this.ending) return;
-    this.ending = true;
-    this.director.release(this.battle.time);
-    sound.stopMusic();
-    sound.play('gong');
-    const result = { ...this.resultData(), satellite: true, curtain: true };
-    closeCurtain(this, manifest.staging.show.curtain * 1000, () => this.scene.start('result', result), { title: null, frame: false }, 250);
+    const round = this.params.episode?.round;
+    if (round) this.board = new RoundBoard(this, round, 9985);
+    (this.params.episode?.gm ?? []).forEach((text, i) => this.atSim(3.2 + i * 3, () => this.banner(text, '#ff8080', 2800, PRIORITY.heroDown)));
   }
 
   /** Ce que l'écran de fin a besoin de savoir du combat (vainqueur provisoire si le combat n'est pas fini). */
@@ -378,6 +361,14 @@ export class ArenaScene extends Phaser.Scene {
       reason: r?.reason ?? 'timeout',
       duration: r?.duration ?? this.battle.time,
       survivors: r?.survivors ?? { gnomes: this.battle.aliveCount('gnomes'), goblins: this.battle.aliveCount('goblins') },
+      // Score de la série une fois le point de cette manche compté (carte de vote).
+      series: (() => {
+        const round = this.params.episode?.round;
+        if (!round) return undefined;
+        const score = { ...round.score };
+        if (r && r.winner !== 'draw') score[r.winner]++;
+        return score;
+      })(),
       heroes: this.battle.units
         .filter((u) => u.hero)
         .map((u) => ({ name: u.hero!.name, label: u.hero!.label, team: u.team, kills: u.kills, alive: u.state !== 'dead', hp: u.hp / u.maxHp })),
@@ -535,6 +526,23 @@ export class ArenaScene extends Phaser.Scene {
     this.routeCameras();
   }
 
+  /** Centre des unités debout pendant une phase calme du combat (recadrage léger du réalisateur), null sinon. */
+  private calmFocus(): { x: number; y: number } | null {
+    const b = this.battle;
+    if (!this.running || this.paused || b.result || this.intro.faceoffOn) return null;
+    if (b.time - b.lastHighlightAt < manifest.staging.camera.drift.calm) return null;
+    let x = 0;
+    let y = 0;
+    let n = 0;
+    for (const u of b.units) {
+      if (u.state === 'dead') continue;
+      x += u.x;
+      y += u.y;
+      n++;
+    }
+    return n ? { x: (x / n) * SCALE, y: (y / n) * SCALE } : null;
+  }
+
   /**
    * Neige piétinée (manifeste art.trample) : propre au départ, tassée par toutes les unités qui passent, posée sur le
    * décor. Purement visuel : la carte suit les pas des unités (voir trample.ts), la simulation l'ignore.
@@ -573,7 +581,6 @@ export class ArenaScene extends Phaser.Scene {
     this.hearFalls();
     this.tickVisuals(this.battle.dt);
     this.runSimTimers();
-    if (this.clipEnd !== undefined && this.seekTo === undefined && this.battle.time >= this.clipEnd) this.finishClip();
   }
 
   // ---------------------------------------------------------------- tête de lecture
@@ -662,8 +669,6 @@ export class ArenaScene extends Phaser.Scene {
     this.time.timeScale = 1;
     this.accumulator = 0;
     sound.muted = this.seekRestore.muted;
-    this.replayCurtain?.open(150, 450);
-    this.replayCurtain = undefined;
   }
 
   /**
@@ -800,18 +805,18 @@ export class ArenaScene extends Phaser.Scene {
       if (r.winner !== 'draw') this.winnerShot(r.winner);
       const label = r.winner === 'draw' ? 'MATCH NUL !' : `VICTOIRE DES ${TEAM_COLORS[r.winner].label} !`;
       this.banner(label, r.winner === 'draw' ? '#ffffff' : TEAM_COLORS[r.winner].main, 2200, PRIORITY.end);
+      // Le point de la manche s'ajoute au compteur de la série.
+      if (r.winner !== 'draw') this.board?.addPoint(r.winner);
       this.show.victory(r.winner);
       if (r.winner !== 'draw') this.celebrate(r.winner);
       this.crowd.finalGag();
     });
     const result: ResultData = this.resultData();
-    // Satellite (entraînement) : jamais de vote, renvoi vers l'épisode du jour. Officiel : « VOTE EN COMMENTAIRE »
-    // incrusté dans le pan haut du rideau en pain d'épice, le temps de le lire, puis la carte de vote.
-    const satellite = !!this.params.publish && this.params.publish.kind !== 'official';
-    const engraved = satellite || r.winner === 'draw' ? undefined : manifest.staging.reveal.curtainVote;
+    // « VOTE EN COMMENTAIRE » incrusté dans le pan haut du rideau en pain d'épice, le temps de le lire, puis la carte de vote.
+    const engraved = r.winner === 'draw' ? undefined : manifest.staging.reveal.curtainVote;
     this.time.delayedCall(cfg.finale * 1000, () => {
       sound.play('gong');
-      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true, satellite }), { title: null, frame: false, engraved }, engraved ? CURTAIN_READ_MS : 600);
+      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true }), { title: null, frame: false, engraved }, engraved ? CURTAIN_READ_MS : 600);
     });
   }
 

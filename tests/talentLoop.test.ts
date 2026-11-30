@@ -4,30 +4,26 @@ import { loadGameData } from '../src/data';
 import {
   cancelVote,
   canCancelVote,
-  defaultCandidates,
+  dayAttribution,
   nextTalent,
   normalizeUpgrades,
   parseArc,
   previousVote,
-  recordVote,
+  recordDayVote,
   talentList,
   voteCandidates,
   type Arc,
 } from '../src/data/arc';
+import { dayArc, GNOMES_WIN, GOBLINS_WIN, type DaySpec } from './fixtures/days';
 
 const data = loadGameData();
-// Six héros, trois par camp : la carte de vote propose jusqu'à trois héros du camp perdant.
+// Six héros, trois par camp : le camp qui perd la série reçoit le talent, pour son héros le plus cité.
 const heroes = ['bob', 'kevin', 'gertrude', 'grok', 'snik', 'morva'];
 const empty = (): Arc => parseArc({ id: 'loop', title: 'Boucle', heroes, episodes: [] }, data);
+const lost = (hero: string): DaySpec => ({ winners: ['bob', 'kevin', 'gertrude'].includes(hero) ? GOBLINS_WIN : GNOMES_WIN, unlocked: hero });
+const arc = (days: DaySpec[]) => dayArc(data, days, heroes);
 
-/** Arc où un héros a gagné les votes donnés (un épisode par vote, son camp perd à chaque fois). */
-function arcWith(hero: string, wins: number, extra: Record<string, unknown>[] = []): Arc {
-  const winner = ['bob', 'kevin', 'gertrude'].includes(hero) ? 'goblins' : 'gnomes';
-  const episodes = Array.from({ length: wins }, (_, i) => ({ number: i + 1, seed: String(i), winner, duration: 40, candidates: [hero], votes: null, unlocked: hero }));
-  return parseArc({ id: 'loop', title: 'Boucle', heroes, episodes: [...episodes, ...extra] }, data);
-}
-
-describe('talents cachés : vote', () => {
+describe('talents cachés : vote de la journée', () => {
   it('chaque héros a une liste ordonnée de 4 talents et 1 ou 2 en réserve, tous marqués talent', () => {
     for (const [hero, t] of Object.entries(data.talents)) {
       expect(t.talents, hero).toHaveLength(4);
@@ -37,50 +33,68 @@ describe('talents cachés : vote', () => {
     }
   });
 
-  it('la carte propose les trois héros du camp perdant, numérotés dans l’ordre de l’arc', () => {
-    expect(defaultCandidates(empty(), 1, 'goblins', data)).toEqual(['bob', 'kevin', 'gertrude']);
-    expect(defaultCandidates(empty(), 1, 'gnomes', data)).toEqual(['grok', 'snik', 'morva']);
-    expect(voteCandidates(empty(), 1, 'gnomes', data)[0]).toEqual({ hero: 'grok', talent: talentList(data, 'grok')[0] });
+  it('candidats : les héros d’un camp, dans l’ordre de l’arc, avec le talent qu’ils débloqueraient', () => {
+    expect(voteCandidates(empty(), 1, 'gnomes', data).map((c) => c.hero)).toEqual(['bob', 'kevin', 'gertrude']);
+    expect(voteCandidates(empty(), 1, 'goblins', data)[0]).toEqual({ hero: 'grok', talent: talentList(data, 'grok')[0] });
   });
 
-  it('celui qui vient de débloquer un talent n’est pas proposé au vote suivant : il reste les deux autres', () => {
-    const arc = arcWith('bob', 1);
-    expect(voteCandidates(arc, 2, 'goblins', data).find((c) => c.hero === 'bob')?.excluded).toBe('justUnlocked');
-    expect(defaultCandidates(arc, 2, 'goblins', data)).toEqual(['kevin', 'gertrude']);
-    // Un épisode plus tard, il revient.
-    const later = arcWith('bob', 1, [{ number: 2, seed: 'x', winner: 'gnomes', duration: 40, candidates: ['grok', 'snik', 'morva'], votes: [1, 0, 0], unlocked: 'grok' }]);
-    expect(defaultCandidates(later, 3, 'goblins', data)).toEqual(['bob', 'kevin', 'gertrude']);
-    expect(nextTalent(later, 3, 'bob', data)).toBe(talentList(data, 'bob')[1]);
+  it('le camp qui perd la série reçoit le talent, pour son héros le plus cité ; égalité : le plus de K.O. de la journée', () => {
+    const a = arc([{ winners: GNOMES_WIN }]);
+    // Les gobelins perdent 2–3 : les voix des gnomes ne comptent pas.
+    expect(dayAttribution(a, 1, { bob: 50, snik: 4, morva: 9 }, data)).toMatchObject({ team: 'goblins', winner: 'morva' });
+    const kills = structuredClone(a);
+    kills.episodes[0].heroKills = { snik: 3, morva: 1 };
+    expect(dayAttribution(kills, 1, { snik: 5, morva: 5 }, data).winner).toBe('snik');
+    // Aucune voix : départage aux K.O., signalé.
+    expect(dayAttribution(kills, 1, {}, data)).toMatchObject({ winner: 'snik', noVotes: true });
   });
 
-  it('un héros qui a tout débloqué, réserve comprise, n’est plus proposé', () => {
+  it('celui qui vient de débloquer un talent passe son tour : le suivant de son camp le reçoit', () => {
+    const a = arc([lost('morva'), { winners: GNOMES_WIN }]);
+    const att = dayAttribution(a, 2, { morva: 30, grok: 2 }, data);
+    expect(att.ranking[0]).toMatchObject({ hero: 'morva', excluded: 'justUnlocked' });
+    expect(att.winner).toBe('grok');
+    // Une journée plus tard, il revient.
+    const later = arc([lost('morva'), lost('bob'), { winners: GNOMES_WIN }]);
+    expect(dayAttribution(later, 3, { morva: 30 }, data).winner).toBe('morva');
+    expect(nextTalent(later, 3, 'morva', data)).toBe(talentList(data, 'morva')[1]);
+  });
+
+  it('un héros qui a tout débloqué, réserve comprise, n’est plus récompensé', () => {
     const n = talentList(data, 'grok').length;
-    const almost = arcWith('grok', n - 1, [{ number: n, seed: 'x', winner: 'goblins', duration: 40, candidates: ['bob'], unlocked: 'bob' }]);
-    expect(nextTalent(almost, n + 1, 'grok', data)).toBe(talentList(data, 'grok')[n - 1]);
-    const done = arcWith('grok', n, [{ number: n + 1, seed: 'x', winner: 'goblins', duration: 40, candidates: ['bob'], unlocked: 'bob' }]);
-    expect(voteCandidates(done, n + 2, 'gnomes', data).find((c) => c.hero === 'grok')?.excluded).toBe('noTalentLeft');
+    // grok gagne un jour sur deux (l'exclusion du lendemain l'empêcherait sinon).
+    const days: DaySpec[] = [];
+    for (let k = 0; k < n; k++) days.push(lost('grok'), lost('bob'));
+    const almost = arc(days.slice(0, -2).concat([lost('bob')]));
+    expect(nextTalent(almost, almost.days.length + 1, 'grok', data)).toBe(talentList(data, 'grok')[n - 1]);
+    const done = arc([...days, { winners: GNOMES_WIN }]);
+    expect(voteCandidates(done, done.days.length, 'goblins', data).find((c) => c.hero === 'grok')?.excluded).toBe('noTalentLeft');
+    expect(dayAttribution(done, done.days.length, { grok: 99, snik: 1 }, data).winner).toBe('snik');
   });
 
-  it('match nul : pas de camp perdant, pas de vote, épisode refusé', () => {
-    expect(voteCandidates(empty(), 1, 'draw', data)).toEqual([]);
-    expect(() => parseArc({ id: 'loop', title: 'B', heroes, episodes: [{ number: 1, seed: '1', winner: 'draw', duration: 40, candidates: [] }] }, data)).toThrow(/match nul/);
+  it('match nul : une manche doit avoir un vainqueur', () => {
+    expect(voteCandidates(empty(), 1, undefined, data)).toEqual([]);
+    expect(() => parseArc({ id: 'loop', title: 'B', heroes, episodes: [{ number: 1, seed: '1', winner: 'draw', duration: 40 }], days: [{ number: 1, score: { gnomes: 0, goblins: 0 } }] }, data)).toThrow(/match nul/);
   });
 
-  it('compter puis annuler un vote, tant que l’épisode suivant n’est pas figé', () => {
-    const arc = parseArc({ id: 'loop', title: 'B', heroes, episodes: [{ number: 1, seed: '1', winner: 'gnomes', duration: 40, candidates: ['grok', 'snik', 'morva'] }] }, data);
-    const { arc: voted, winner } = recordVote(arc, 1, [2, 7, 7]);
-    expect(winner).toBe('snik');
-    expect(voted.episodes[0]).toMatchObject({ votes: [2, 7, 7], unlocked: 'snik' });
+  it('valider puis annuler un vote, tant que la journée suivante n’a pas commencé ; rien avant les 5 manches', () => {
+    expect(() => recordDayVote(arc([{ winners: ['gnomes', 'gnomes'] }]), 1, { grok: 1 }, data)).toThrow(/pas terminée/);
+    const a = arc([{ winners: GNOMES_WIN }]);
+    const { arc: voted, attribution } = recordDayVote(a, 1, { grok: 2, snik: 7 }, data, { tiktok: { grok: 2, snik: 7 } });
+    expect(attribution.winner).toBe('snik');
+    expect(voted.days[0]).toMatchObject({ votes: { grok: 2, snik: 7 }, unlocked: 'snik', closed: true, byPlatform: { tiktok: { grok: 2, snik: 7 } } });
+    expect(() => recordDayVote(voted, 1, { grok: 9 }, data)).toThrow(/déjà validé/);
     expect(canCancelVote(voted, 1)).toBe(true);
-    expect(cancelVote(voted, 1).episodes[0]).toMatchObject({ votes: null, unlocked: null });
-    const frozen = arcWith('grok', 2);
-    expect(() => cancelVote(frozen, 1)).toThrow(/non annulable/);
+    expect(cancelVote(voted, 1).days[0]).toMatchObject({ votes: null, unlocked: null, closed: false });
+    const started = arc([lost('grok'), { winners: ['gnomes'] }]);
+    expect(() => cancelVote(started, 1)).toThrow(/non annulable/);
   });
 
-  it("vote précédent : celui de l'épisode n-1, avec le talent débloqué, pour la révélation", () => {
-    const arc = arcWith('grok', 1);
-    expect(previousVote(arc, 1, data)).toBeNull();
-    expect(previousVote(arc, 2, data)).toEqual({ recipient: 'grok', team: 'goblins', talent: talentList(data, 'grok')[0], candidates: ['grok'], votes: null });
+  it('révélation : le vote de la veille, seulement en manche 1, avec le talent et le score de la série', () => {
+    const a = arc([lost('grok'), { winners: ['gnomes', 'goblins'] }]);
+    expect(previousVote(a, 1, data)).toBeNull();
+    expect(previousVote(a, 6, data)).toEqual({ recipient: 'grok', team: 'goblins', talent: talentList(data, 'grok')[0], score: { gnomes: 3, goblins: 2 } });
+    expect(previousVote(a, 7, data)).toBeNull();
   });
 
   it('upgrades saisies à la main : doublons retirés, identifiant inconnu refusé (B9)', () => {

@@ -226,6 +226,17 @@ const StagingSchema = z.object({
     cooldown: z.number().min(0).default(7),
     /** Douceur du suivi (0..1 par image). */
     follow: z.number().min(0.01).max(1).default(0.1),
+    /**
+     * Recadrage léger des phases calmes (audit de rythme) : sans gros plan en cours et sans temps fort depuis `calm` s,
+     * la caméra glisse doucement vers le centre de la mêlée avec un zoom à peine perceptible. 1 = coupé.
+     */
+    drift: z
+      .object({
+        zoom: z.number().min(1).max(1.3).default(1.1),
+        follow: z.number().min(0.001).max(1).default(0.02),
+        calm: z.number().min(0).default(2),
+      })
+      .default({}),
     /** Rayon (px monde) à partir duquel un effet compte comme un gros impact (météore). */
     bigImpactRadius: z.number().positive().default(30),
     triggers: z
@@ -288,21 +299,39 @@ const StagingSchema = z.object({
   hook: z
     .object({
       enabled: z.boolean().default(false),
-      /** Titre affiché pendant la scénette ({n} : jour de l'Avent = numéro de l'épisode). */
+      /** Titre affiché, discret, pendant la scénette ({n} : la journée de l'Avent). */
       title: z.string().default("L'Arène de l'Avent"),
-      part: z.string().default('Partie {n}'),
-      zoom: z.number().min(1).max(6).default(4),
+      part: z.string().default('Jour {n}'),
+      /** Plan serré : les deux personnages prennent plus de la moitié de la largeur (audit de rétention). */
+      zoom: z.number().min(1).max(6).default(5),
       /** Demi-écart entre les deux personnages (px monde). */
-      spread: z.number().positive().default(11),
-      lineMs: z.number().positive().default(700),
-      perCharMs: z.number().min(0).default(22),
-      gapMs: z.number().min(0).default(80),
+      spread: z.number().positive().default(10),
+      /** Deux répliques d'environ 1,2 s, enchaînées sans pause : l'accroche dure ≈ 4 s. */
+      lineMs: z.number().positive().default(1200),
+      perCharMs: z.number().min(0).default(0),
+      gapMs: z.number().min(0).default(0),
+      /** Répliques jouées au plus (les suivantes sont ignorées). */
+      maxLines: z.number().int().min(1).max(3).default(2),
       /** Après la dernière réplique, le projectile touche au bout de ce délai (ms). */
-      impactMs: z.number().min(0).default(250),
-      flightMs: z.number().positive().default(320),
-      /** Silence total après l'impact (ms), avant le dézoom et la musique de combat (~2 s : le choc doit « sonner »). */
-      silenceMs: z.number().min(0).default(2000),
-      returnMs: z.number().positive().default(1200),
+      impactMs: z.number().min(0).default(0),
+      flightMs: z.number().positive().default(380),
+      /** Silence après l'impact (ms), avant le dézoom et la musique de combat. */
+      silenceMs: z.number().min(0).default(700),
+      returnMs: z.number().positive().default(900),
+    })
+    .default({}),
+  /** Journée en 5 manches : compteur de la série, manche décisive, révélation du vote de la veille. */
+  series: z
+    .object({
+      round: z.string().default('MANCHE {n}'),
+      decisive: z.string().default('MATCH DÉCISIF'),
+      /** Carton du match décisif, au coup d'envoi de la cinquième manche à 2–2. */
+      decisiveCard: z.string().default('MATCH DÉCISIF !'),
+      /** Révélation du vote de la veille, pendant le dézoom de l'accroche ({team}, {lost}, {won}, {hero}). */
+      revealLost: z.string().default('HIER, LES {team} ONT PERDU {lost}–{won}.'),
+      revealChose: z.string().default('VOUS AVEZ CHOISI {hero} !'),
+      /** Appel au pronostic dans le bandeau, dès le début du combat. */
+      prono: z.string().default('QUI VA GAGNER ? COMMENTE !'),
     })
     .default({}),
   /** Musique du combat : « chip » (boucle 16 bits) ou « metal » (riff saturé façon Doom). */
@@ -351,26 +380,14 @@ const StagingSchema = z.object({
     talentGets: z.string().default('{hero} DÉBLOQUE SON TALENT CACHÉ !'),
     /** Texte incrusté dans le pan haut du rideau qui ferme le combat (épisode officiel). */
     curtainVote: z.string().default('VOTE EN\nCOMMENTAIRE'),
-    /** Titre de la carte de vote. */
-    talentTitle: z.string().default('QUI DOIT RECEVOIR\nSON TALENT CACHÉ ?'),
+    /** Titre de la carte de vote de la journée. */
+    talentTitle: z.string().default('QUEL HÉROS MÉRITE\nSON TALENT CACHÉ ?'),
     /** Ligne sous chaque héros de la carte de vote ({hero}, {kills}). */
     talentLine: z.string().default('{kills} K.O.'),
-    talentCall: z.string().default('VOTE 1, 2 OU 3 EN COMMENTAIRE.'),
-    /** Phrase sous l'appel au vote ; vide : l'heure de clôture (voteCloses) à la place. */
-    talentPromise: z.string().default('CELUI QUI A LE PLUS DE VOTES\nAURA SON AMÉLIORATION DEMAIN !'),
-    /** Heure de clôture sous l'appel au vote ({time}), si talentPromise est vide ; vide : rien. */
+    /** La seule ligne d'instruction de la carte de vote (vote par nom). */
+    talentCall: z.string().default('ÉCRIS LE NOM DE TON HÉROS !'),
+    /** Heure de clôture sous l'instruction ({time}) ; vide : rien. */
     voteCloses: z.string().default('VOTE OUVERT JUSQU\'À {time}'),
-    /** Fin des vidéos satellites : renvoi vers l'épisode du jour. */
-    satelliteCall: z.string().default('VOTE DANS L\'ÉPISODE\nDU JOUR !'),
-    /** Badges visibles dès la première seconde, par type de vidéo ({n} : jour). */
-    badges: z
-      .object({
-        official: z.string().default('ÉPISODE OFFICIEL — JOUR {n} — VOTE'),
-        training: z.string().default('ENTRAÎNEMENT'),
-        replay: z.string().default('REPLAY'),
-        gag: z.string().default('BONUS'),
-      })
-      .default({}),
     /** Titre qui ouvre la partie vote, après le MVP. */
     giftsTitle: z.string().default('ROULETTE\nDES UPGRADES'),
     /**

@@ -3525,7 +3525,16 @@
       "grounds": {
         "noel": "sprites/themes/noel/arena/ground_snow.png"
       },
-      "trample": {},
+      "trample": {
+        "packed": [
+          0.94,
+          0.96,
+          0.995
+        ],
+        "deepen": 0.03,
+        "rim": 0.3,
+        "rate": 0.05
+      },
       "stands": "sprites/themes/noel/arena/stands_gingerbread.png",
       "dj": {
         "booth": "sprites/themes/noel/arena/dj_booth_villain.png",
@@ -3932,6 +3941,14 @@
             "flip": true
           }
         ]
+      },
+      "gore": {
+        "color": "#f4f8ff",
+        "dark": "#c8d6ea",
+        "dryColor": "#e6eef8",
+        "puddle": 0.8,
+        "dropsPerHit": 2,
+        "dryAfter": 3
       }
     }
   }

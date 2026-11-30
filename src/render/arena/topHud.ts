@@ -1,5 +1,5 @@
-// Interface permanente en haut de l'arène (charte, brief du 29/11) : jauge de rapport de force horizontale juste sous
-// l'en-tête des réseaux, vilains à gauche, lutins à droite, effectifs à chaque bout ; le bandeau d'annonce juste dessous.
+// Interface permanente en haut de l'arène (charte, brief du 29/11) : jauge de rapport de force horizontale sous le
+// compteur de la série, vilains à gauche, lutins à droite, effectifs à chaque bout ; le bandeau d'annonce juste dessous.
 import Phaser from 'phaser';
 import { Announcer } from '../announcer';
 import { CHARTE } from '../charte';
@@ -37,8 +37,7 @@ export class TopHud {
   private readonly stripes?: Record<'gnomes' | 'goblins', Phaser.GameObjects.TileSprite>;
   private scroll = 0;
   private readonly texts: { left: Phaser.GameObjects.Text; right: Phaser.GameObjects.Text; clock: Phaser.GameObjects.Text };
-  /** Jauge montrée : elle n'apparaît qu'au coup d'envoi (rien pendant la scénette ni le face-à-face). */
-  private revealed = false;
+
   /** Dernières valeurs affichées : le texte n'est refait que s'il change. */
   private last = { gnomes: -1, goblins: -1, clock: -1, paused: false };
 
@@ -56,8 +55,8 @@ export class TopHud {
     const cy = BALANCE.y + BALANCE.h / 2;
     this.texts = {
       // Vilains à gauche de la jauge, lutins à droite.
-      right: s.add.text(BALANCE.x - 16, cy, '', textStyle(TEXT.S + 4, TEAM_COLORS.goblins.main)).setOrigin(1, 0.5).setDepth(9903),
-      left: s.add.text(BALANCE.x + BALANCE.w + 16, cy, '', textStyle(TEXT.S + 4, TEAM_COLORS.gnomes.main)).setOrigin(0, 0.5).setDepth(9903),
+      right: s.add.text(BALANCE.x - 14, cy, '', textStyle(TEXT.M + 6, TEAM_COLORS.goblins.main)).setOrigin(1, 0.5).setDepth(9903),
+      left: s.add.text(BALANCE.x + BALANCE.w + 14, cy, '', textStyle(TEXT.M + 6, TEAM_COLORS.gnomes.main)).setOrigin(0, 0.5).setDepth(9903),
       // Chrono discret, sous le bout gauche de la jauge ; absent de la vidéo enregistrée (il n'apporte rien).
       clock: s.add.text(BALANCE.x - 16, cy + 30, '', textStyle(TEXT.XS, '#ffffff')).setOrigin(1, 0).setDepth(9903).setAlpha(0.7).setVisible(!s.params.record),
     };
@@ -122,17 +121,7 @@ export class TopHud {
    */
   draw(): void {
     const g = this.bar;
-    const parts = [g, ...Object.values(this.stripes ?? {}), this.texts.left, this.texts.right, this.texts.clock];
-    if (!this.s.running && !this.revealed) {
-      parts.forEach((o) => o.setAlpha(0));
-      return;
-    }
-    if (!this.revealed) {
-      this.revealed = true;
-      // Fondu court au coup d'envoi ; le chrono garde sa transparence.
-      this.s.tweens.add({ targets: parts.filter((o) => o !== this.texts.clock), alpha: 1, duration: 300 });
-      this.s.tweens.add({ targets: this.texts.clock, alpha: 0.7, duration: 300 });
-    }
+    // Jauge en place dès la première image, scénette comprise (audit : plus d'apparition par étapes).
     const { x, y, w: bw, h: bh } = BALANCE;
     // La jonction tremble sur les gros coups (oscillation en temps de combat, pas de tirage).
     const jitter = Math.sin(this.s.battle.time * 97) * 14 * this.kick;

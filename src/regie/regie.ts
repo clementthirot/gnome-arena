@@ -1,33 +1,45 @@
-// Régie : préparer l'épisode officiel du jour (scout, héros proposés au vote), produire la journée de publication
-// (officiel puis satellites, chacun avec sa seed et son badge), déclencher un événement maître du jeu, régler l'arc
-// (biome, effectifs, incidents, gags), compter les votes, clore un arc. Les arcs sont lus et
-// écrits par le relais du serveur de dev (vite.config.ts), qui les valide avant d'écrire. Sans relais
-// (version en ligne sur GitHub Pages), ils sont gardés dans ce navigateur : voir store.ts.
+// Régie : préparer la journée en 5 manches (le scout compose les cinq combats, aperçu de chacun, un clic pour tout
+// figer), sortir de quoi publier chaque manche (vidéo, légende, heure), compter le vote de la journée par plateforme
+// (noms des héros cités, voix par héros et par plateforme, validation par l'auteur), déclencher un événement maître du
+// jeu, régler l'arc (biome, effectifs, incidents, gags), clore un arc. Les arcs sont lus et écrits par le relais du
+// serveur de dev (vite.config.ts), qui les valide avant d'écrire. Sans relais (version en ligne sur GitHub Pages), ils
+// sont gardés dans ce navigateur : voir store.ts.
 import '@fontsource/pixelify-sans/400.css';
 import { loadGameData } from '../data';
-import { applyThemeLabels, BASE_THEME, THEMES, themeId } from '../render/themes';
+import { applyThemeLabels, BASE_THEME, theme, THEMES, themeId } from '../render/themes';
 import {
   activeGmEvents,
   cancelGmEvent,
   cancelVote,
   canCancelVote,
-  countVotes,
+  countDayVotes,
+  dayAttribution,
+  dayEpisodes,
+  dayOf,
+  firstOfDay,
   GM_EVENTS,
+  heroNames,
   killsBefore,
+  nextGmDay,
   nextTalent,
   parseArc,
-  recordVote,
+  pendingDay,
+  recordDayVote,
+  roundOf,
+  ROUNDS_PER_DAY,
+  scoreBefore,
   talentList,
   talentsAt,
   triggerGmEvent,
-  voteCandidates,
   type Arc,
   type ArcSettings,
-  type Episode,
+  type Day,
+  type DayCount,
 } from '../data/arc';
 import type { TeamId } from '../data/schema';
-import { END_LABEL, pickSatellites, WINNER_LABEL } from '../tools/metrics';
-import { freezeEpisode } from './freeze';
+import { composeDay, END_LABEL, WINNER_LABEL, type DayPlan } from '../tools/metrics';
+import { freezeDay } from './freeze';
+import { caption, roundFile, roundTime, scheduleProblems } from './publish';
 import { mechanicsSection } from './mechanics';
 import { audioManifest } from '../render/audioManifest';
 import { CATEGORY_LABEL, loadMixOverride, saveMixOverride, SOUND_CATEGORIES, type MixLevels } from '../render/audioMix';
@@ -47,16 +59,15 @@ let revisions = new Map<string, string>();
 let arc: Arc | undefined;
 /** Version en ligne : pas de relais, les arcs sont gardés sur cet appareil. */
 let offline = false;
+/** Combats simulés par le scout pour la journée en cours (même état des héros pour ses cinq manches). */
 let scoutRows: ScoutRow[] = [];
-let picked: ScoutRow | undefined;
+/** Journée composée à partir de ces combats (manches restantes, dans l'ordre). */
+let plan: DayPlan | undefined;
 let worker: Worker | undefined;
 /** Lecture des réglages tels qu'ils sont dans le formulaire (même non enregistrés). */
 let readSettings: (() => ArcSettings) | undefined;
-/** Carte de vote en cours de préparation (héros proposés, dans l'ordre des numéros). */
-let draftVote: string[] | undefined;
-/** Journée de publication : seeds des satellites d'entraînement, tirées par le scout du jour. */
-let dayRows: ScoutRow[] = [];
-let dayWorker: Worker | undefined;
+/** Comptage des commentaires de la journée en attente de validation (avant écriture dans l'arc). */
+let dayCount: { day: number; count: DayCount } | undefined;
 
 // ------------------------------------------------------------ aperçu de l'arène (colonne de droite)
 
@@ -66,11 +77,10 @@ const previewLabel = document.getElementById('previewLabel')!;
 interface PreviewTarget {
   episode: number;
   seed: string;
-  /** Réglages et vote en brouillon : seulement pour un épisode pas encore figé. */
+  /** Réglages en brouillon : seulement pour une manche pas encore figée. */
   draft?: ArcSettings;
-  vote?: string[];
-  /** Type de vidéo (badge, satellites). */
-  kind?: 'official' | 'training' | 'replay' | 'gag';
+  /** Score de la série avant la manche (journée composée, pas encore figée). */
+  score?: string;
   label: string;
 }
 let previewTarget: PreviewTarget | undefined;
@@ -78,8 +88,7 @@ let previewTarget: PreviewTarget | undefined;
 function previewUrl(t: PreviewTarget): string {
   const q = new URLSearchParams({ arc: arc!.id, ep: String(t.episode), seed: t.seed });
   if (t.draft) q.set('draft', JSON.stringify(t.draft));
-  if (t.vote) q.set('vote', t.vote.join(','));
-  if (t.kind && t.kind !== 'official') q.set('kind', t.kind);
+  if (t.score) q.set('score', t.score);
   // L'intro (face-à-face d'avant-combat) fait partie de la vidéo : l'aperçu la joue aussi.
   // Thème de l'arc (pack), sinon celui de la régie (Noël par défaut, ?theme=base pour le thème de base).
   q.set('theme', arc!.theme ?? themeId ?? BASE_THEME);
@@ -96,16 +105,20 @@ function preview(t: PreviewTarget): void {
 }
 
 let previewTimer: number | undefined;
-/** Aperçu du prochain épisode avec l'état courant du formulaire, après une courte pause de saisie. */
+/** Aperçu de la prochaine manche avec l'état courant du formulaire, après une courte pause de saisie. */
 function previewNext(delay = 600): void {
   window.clearTimeout(previewTimer);
   previewTimer = window.setTimeout(() => {
     if (!arc) return;
     const n = arc.episodes.length + 1;
-    const seed = picked ? String(picked.seed) : (previewTarget?.episode === n ? previewTarget.seed : String(n * 1000));
-    preview({ episode: n, seed, draft: readSettings?.(), vote: picked ? draftVote : undefined, label: `Épisode ${n} · seed ${seed} · brouillon` });
+    const first = plan?.rows[0];
+    const seed = first ? String(first.seed) : previewTarget?.episode === n ? previewTarget.seed : String(n * 1000);
+    preview({ episode: n, seed, draft: readSettings?.(), label: `${roundLabel(n)} · seed ${seed} · brouillon` });
   }, delay);
 }
+
+/** « Jour 2 · manche 3 » */
+const roundLabel = (n: number) => `Jour ${dayOf(n)} · manche ${roundOf(n)}`;
 
 // Arène en grand dans un nouvel onglet (téléphone : plein écran, avec le son).
 document.getElementById('fullscreen')!.onclick = () => {
@@ -163,16 +176,12 @@ document.getElementById('viewReplay')!.onclick = replay;
 document.getElementById('replay')!.onclick = replay;
 document.getElementById('barReplay')!.onclick = replay;
 document.getElementById('barRegie')!.onclick = () => setView('regie');
-// Nouvelle seed au hasard pour le prochain épisode (la sélection du scout est abandonnée).
+// Nouvelle seed au hasard pour la prochaine manche (aperçu seulement : la journée composée reste telle quelle).
 function randomSeed(): void {
   if (!arc) return;
   const n = arc.episodes.length + 1;
   const seed = String(Math.floor(Math.random() * 1_000_000));
-  if (picked) {
-    picked = undefined;
-    render();
-  }
-  preview({ episode: n, seed, draft: readSettings?.(), label: `Épisode ${n} · seed ${seed} · brouillon` });
+  preview({ episode: n, seed, draft: readSettings?.(), label: `${roundLabel(n)} · seed ${seed} · brouillon` });
 }
 document.getElementById('randomSeed')!.onclick = randomSeed;
 document.getElementById('barSeed')!.onclick = randomSeed;
@@ -212,8 +221,13 @@ splitter.onpointerdown = (e) => {
 const heroName = (id: string) => data.heroes.find((h) => h.id === id)?.name ?? id;
 const heroTeam = (id: string): TeamId | undefined => data.units.find((u) => u.id === data.heroes.find((h) => h.id === id)?.base)?.team;
 const eqLabel = (id: string) => data.equipment.find((e) => e.id === id)?.label ?? id;
-/** Épisode dont le vote n'est pas encore compté (plusieurs héros proposés, aucun déblocage). */
-const pendingOf = (a: Arc) => a.episodes.find((e) => e.candidates.length > 1 && !e.unlocked);
+/** Noms des camps du thème (LUTINS / VILAINS), sinon ceux de la base. */
+const TEAM_NAME: Record<TeamId, string> = {
+  gnomes: theme.teams?.gnomes?.label ?? 'GNOMES',
+  goblins: theme.teams?.goblins?.label ?? 'GOBELINS',
+};
+const teamName = (t: TeamId) => TEAM_NAME[t].charAt(0) + TEAM_NAME[t].slice(1).toLowerCase();
+const scoreText = (sc: { gnomes: number; goblins: number }) => `${teamName('gnomes')} ${sc.gnomes} – ${sc.goblins} ${teamName('goblins')}`;
 
 // ------------------------------------------------------------ petits outils DOM
 
@@ -312,7 +326,7 @@ async function saveArc(next: Arc, status: HTMLElement, okText: string): Promise<
     await fetchArcs();
     arc = arcs.find((a) => a.id === next.id) ?? arc;
     scoutRows = [];
-    picked = undefined;
+    plan = undefined;
     render();
     message(app.querySelector('section') ?? app, `Refusé : ${body.error}.`, false);
     return false;
@@ -333,13 +347,14 @@ async function saveArc(next: Arc, status: HTMLElement, okText: string): Promise<
 function arcSection(a: Arc): HTMLElement {
   const s = el('section', {}, el('h2', {}, 'ARC'));
   const n = a.episodes.length + 1;
+  const d = dayOf(n);
   const talents = talentsAt(a, n, data);
   const kills = killsBefore(a, n);
   const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Héros'), el('th', {}, 'Talents débloqués'), el('th', {}, 'Prochain'), el('th', {}, 'K.O. arc'))));
   const tbody = el('tbody');
   for (const id of a.heroes) {
     const team = heroTeam(id) ?? 'gnomes';
-    const next = nextTalent(a, n, id, data);
+    const next = nextTalent(a, d, id, data);
     const left = talentList(data, id).length - (talents[id]?.length ?? 0);
     tbody.append(
       el(
@@ -354,144 +369,222 @@ function arcSection(a: Arc): HTMLElement {
   }
   table.append(tbody);
   s.append(table);
-  for (const g of activeGmEvents(a, n)) s.append(el('p', { class: 'muted' }, `⚡ ${GM_EVENTS.find((d) => d.id === g.event)?.label ?? g.event} sur ${heroName(g.target)} à l'épisode ${n}.`));
+  for (const g of activeGmEvents(a, n)) s.append(el('p', { class: 'muted' }, `⚡ ${GM_EVENTS.find((x) => x.id === g.event)?.label ?? g.event} sur ${heroName(g.target)} (journée ${d}).`));
 
-  for (const ep of a.episodes) {
-    const line = `Ép. ${ep.number} · seed ${ep.seed} · ${WINNER_LABEL[ep.winner]} en ${ep.duration} s${ep.endType ? ` · ${END_LABEL[ep.endType]}` : ''}`;
-    const block = el('div', { class: 'row' }, el('span', {}, line));
-    if (ep.unlocked) {
-      const votes = ep.votes ? ` (${ep.votes.join(' / ')})` : ' (d’office)';
-      block.append(el('span', { class: 'muted' }, `→ ${heroName(ep.unlocked)} débloque un talent${votes}`));
-      // Erreur de saisie : le vote reste annulable tant que l'épisode suivant n'est pas figé.
-      if (ep.votes && canCancelVote(a, ep.number)) {
-        const undo = button('Annuler le vote', async () => {
-          if (!confirm(`Annuler le vote de l'épisode ${ep.number} (talent de ${heroName(ep.unlocked!)}) ?`)) return;
-          await saveArc(cancelVote(a, ep.number), block, `Vote de l'épisode ${ep.number} annulé : à recompter.`);
-        });
-        undo.classList.add('small');
-        block.append(undo);
-      }
-    } else if (ep.candidates.length) block.append(voteForm(a, ep));
-    else block.append(el('span', { class: 'muted' }, '→ pas de vote (aucun héros à proposer)'));
-    block.append(button('Revoir', () => preview({ episode: ep.number, seed: ep.seed, label: `Épisode ${ep.number} · seed ${ep.seed} · figé` })));
-    s.append(block);
-  }
-  if (!a.episodes.length) s.append(el('p', { class: 'muted' }, 'Aucun épisode pour l’instant.'));
+  for (const day of [...a.days].reverse()) s.append(dayBlock(a, day));
+  if (!a.days.length) s.append(el('p', { class: 'muted' }, 'Aucune manche pour l’instant.'));
   return s;
 }
 
-/**
- * Vote « Débloque le talent caché de… » : voix saisies à la main, ou exports de commentaires de l'épisode officiel et
- * des satellites mis bout à bout (numéro ou nom du héros, une voix par auteur, arrivés avant la clôture).
- */
-function voteForm(a: Arc, ep: Episode): HTMLElement {
-  const box = el('div', {});
-  box.append(el('div', { class: 'muted' }, `Vote en attente (clôture ${a.publishing.voteClose}) :`));
-  const inputs = ep.candidates.map(() => numberInput(0));
-  const row = el('div', { class: 'row' });
-  ep.candidates.forEach((h, i) => row.append(el('label', {}, `${i + 1}. ${heroName(h)}`, inputs[i])));
-  const comments = el('textarea', { rows: '3', placeholder: 'ou coller les exports de commentaires de toutes les vidéos du jour (auteur<TAB>texte, une ligne par commentaire, jusqu’à la clôture)' });
-  comments.style.width = '100%';
-  const apply = button(
-    'Valider le vote',
-    async () => {
-      const fromComments = !!comments.value.trim();
-      const names = ep.candidates.map((h) => [heroName(h), h]);
-      const votes = fromComments ? countVotes(comments.value, ep.candidates.length, names) : inputs.map((i) => Math.max(0, Math.round(Number(i.value) || 0)));
-      if (!votes.some((v) => v > 0)) {
-        return message(box, fromComments ? `Aucun numéro de 1 à ${ep.candidates.length} ni nom de héros reconnu : vote refusé.` : 'Aucune voix saisie : vote refusé.', false);
-      }
-      const { arc: next, winner } = recordVote(a, ep.number, votes);
-      const tie = votes.filter((v) => v === Math.max(...votes)).length > 1 ? ' Égalité de voix : le plus petit numéro l’emporte.' : '';
-      await saveArc(next, box, `Vote compté (${votes.join(' / ')}) : ${heroName(winner)} débloque son prochain talent.${tie}`);
-    },
-    'ok',
-  );
-  box.append(row, comments, apply);
+/** Bilan d'une journée : score de la série, vote, et ses manches (à revoir). */
+function dayBlock(a: Arc, day: Day): HTMLElement {
+  const box = el('div', { class: 'dayblock' });
+  const eps = dayEpisodes(a, day.number);
+  const head = el('div', { class: 'row' }, el('strong', {}, `Jour ${day.number}`), el('span', {}, scoreText(day.score)));
+  if (day.winner) head.append(el('span', { class: day.winner }, `série aux ${teamName(day.winner).toLowerCase()}`));
+  else head.append(el('span', { class: 'muted' }, `${eps.length}/${ROUNDS_PER_DAY} manches`));
+  if (day.closed) {
+    const voix = day.votes ? Object.values(day.votes).reduce((t, v) => t + v, 0) : 0;
+    head.append(el('span', { class: 'muted' }, day.unlocked ? `→ ${heroName(day.unlocked)} débloque un talent (${voix} voix comptées)` : '→ personne à récompenser'));
+    if (canCancelVote(a, day.number)) {
+      const undo = button('Annuler le vote', async () => {
+        if (!confirm(`Annuler le vote de la journée ${day.number} ?`)) return;
+        await saveArc(cancelVote(a, day.number), box, `Vote de la journée ${day.number} annulé : à recompter.`);
+      });
+      undo.classList.add('small');
+      head.append(undo);
+    }
+  } else if (day.winner) head.append(el('span', { class: 'muted' }, '→ vote à compter'));
+  box.append(head);
+  for (const ep of eps) {
+    const line = `Manche ${roundOf(ep.number)} · seed ${ep.seed} · ${WINNER_LABEL[ep.winner]} en ${ep.duration} s${ep.endType ? ` · ${END_LABEL[ep.endType]}` : ''}`;
+    const revoir = button('Revoir', () => preview({ episode: ep.number, seed: ep.seed, label: `${roundLabel(ep.number)} · seed ${ep.seed} · figée` }));
+    revoir.classList.add('small');
+    box.append(el('div', { class: 'row muted' }, el('span', {}, line), revoir));
+  }
   return box;
 }
 
 /**
- * Journée de publication : l'épisode officiel (le vote) puis les satellites du jour, chacun avec sa seed et son badge.
- * Les satellites rejouent l'état du jour sans jamais rien écrire dans l'arc.
+ * Vote de la journée : exports de commentaires des cinq vidéos, un champ par plateforme (une voix par personne et par
+ * plateforme, noms et surnoms des héros reconnus), puis tableau des voix par héros et par plateforme, corrigeable à la
+ * main. Rien n'est attribué avant « Valider ».
  */
-function daySection(a: Arc): HTMLElement {
-  const s = el('section', { class: 'wide' }, el('h2', {}, 'JOURNÉE DE PUBLICATION'));
-  const close = el('input', { type: 'time', value: a.publishing.voteClose });
-  const sats = numberInput(a.publishing.satellites, 1, 0, 10);
-  const save = button('Enregistrer', () =>
-    saveArc({ ...structuredClone(a), publishing: { voteClose: close.value || '18:00', satellites: Math.max(0, Math.min(10, Math.round(Number(sats.value) || 0))) } }, s, 'Réglages de publication enregistrés.'),
+function voteSection(a: Arc, day: Day): HTMLElement {
+  const d = day.number;
+  const s = el('section', { class: 'wide' }, el('h2', {}, `VOTE DU JOUR ${d}`));
+  const loser = day.winner === 'gnomes' ? 'goblins' : 'gnomes';
+  s.append(
+    el(
+      'p',
+      {},
+      `Série : ${scoreText(day.score)}. Les ${teamName(loser).toLowerCase()} ont perdu : leur héros le plus cité débloque son talent caché. Clôture du vote : ${a.publishing.voteClose}.`,
+    ),
   );
-  save.classList.add('small');
-  s.append(el('div', { class: 'row' }, el('label', {}, 'Clôture du vote', close), el('label', {}, 'Satellites par jour', sats), save));
-  const official = a.episodes.at(-1);
-  if (!official) {
-    s.append(el('p', { class: 'muted' }, 'Figer d’abord l’épisode officiel du jour (section suivante) : les satellites rejouent son état.'));
-    return s;
+  const fields = a.publishing.platforms.map((platform) => {
+    const t = el('textarea', { rows: '3', placeholder: `${platform} : commentaires des ${ROUNDS_PER_DAY} vidéos (auteur<TAB>texte, une ligne par commentaire)` });
+    t.style.width = '100%';
+    s.append(el('div', { class: 'muted' }, platform), t);
+    return { platform, t };
+  });
+  const roster = a.heroes.map((id) => ({ id, names: heroNames(data, id, heroName(id)) }));
+  const count = dayCount?.day === d ? dayCount.count : undefined;
+  s.append(
+    button('Compter les commentaires', () => {
+      dayCount = { day: d, count: countDayVotes(fields.map((f) => ({ platform: f.platform, text: f.t.value })), roster) };
+      render();
+    }),
+  );
+  if (count) s.append(el('p', { class: 'muted' }, `${count.comments} commentaire(s) lus, ${count.recognized} citent un héros (une voix par personne et par plateforme).`));
+
+  // Tableau des voix : par plateforme (lecture) et total (modifiable), camp perdant en tête.
+  const platforms = Object.keys(count?.byPlatform ?? {});
+  const heroes = [...a.heroes].sort((x, y) => Number(heroTeam(y) === loser) - Number(heroTeam(x) === loser));
+  const totals = new Map<string, HTMLInputElement>();
+  const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Héros'), ...platforms.map((p) => el('th', {}, p)), el('th', {}, 'Total'))));
+  const tbody = el('tbody');
+  for (const id of heroes) {
+    const input = numberInput(count?.totals[id] ?? day.votes?.[id] ?? 0);
+    totals.set(id, input);
+    const team = heroTeam(id) ?? 'gnomes';
+    tbody.append(el('tr', team === loser ? {} : { class: 'muted' }, el('td', { class: team }, heroName(id)), ...platforms.map((p) => el('td', {}, String(count!.byPlatform[p][id] ?? 0))), el('td', {}, input)));
   }
-  const n = official.number;
-  const day = n;
-  const recordUrl = (q: Record<string, string>) => `./?${new URLSearchParams({ arc: a.id, ep: String(n), record: '1', ...q })}`;
-  const rows: { label: string; kind: 'official' | 'training' | 'replay' | 'gag'; seed?: string }[] = [{ label: `Épisode officiel — jour ${day} — vote (seed ${official.seed})`, kind: 'official', seed: official.seed }];
-  // Satellites : replay du meilleur moment, puis entraînements sur les meilleures seeds suivantes, puis gag.
-  const count = a.publishing.satellites;
-  const training = pickSatellites(dayRows, Math.max(0, count - 1), official.seed, official.endType);
-  const plan: typeof rows = [];
-  if (count >= 1) plan.push({ label: 'Replay au ralenti du meilleur moment', kind: 'replay' });
-  for (const r of training) plan.push({ label: `Entraînement (seed ${r.seed}, ${END_LABEL[r.endType]})`, kind: 'training', seed: String(r.seed) });
-  if (count >= 3 && plan.length < count) plan.push({ label: 'Gag : scénette d’ouverture', kind: 'gag', seed: String(n * 1000 + 777) });
-  rows.push(...plan.slice(0, count));
+  table.append(tbody);
+  s.append(table);
+  const verdict = el('p', {});
+  const votes = () => Object.fromEntries(heroes.map((id) => [id, Math.max(0, Math.round(Number(totals.get(id)!.value) || 0))]));
+  const update = () => {
+    const att = dayAttribution(a, d, votes(), data);
+    const why = (c: (typeof att.ranking)[number]) => (c.excluded === 'justUnlocked' ? ' (exclu : vient de débloquer un talent)' : c.excluded === 'noTalentLeft' ? ' (exclu : plus de talent)' : '');
+    verdict.replaceChildren(
+      el('strong', {}, att.winner ? `→ ${heroName(att.winner)} débloque ${eqLabel(att.ranking.find((c) => c.hero === att.winner)!.talent!)}` : '→ personne à récompenser (tous exclus)'),
+      el('div', { class: 'muted' }, att.ranking.map((c) => `${heroName(c.hero)} ${c.votes} voix, ${c.kills} K.O.${why(c)}`).join(' · ')),
+      ...(att.noVotes ? [el('div', { class: 'muted' }, 'Aucune voix pour lui : il l’emporte au départage (K.O. de la journée).')] : []),
+    );
+  };
+  tbody.addEventListener('input', update);
+  update();
+  s.append(
+    verdict,
+    button(
+      'Valider le vote',
+      async () => {
+        const v = votes();
+        const att = dayAttribution(a, d, v, data);
+        if (!confirm(`Valider le vote du jour ${d} ? ${att.winner ? `${heroName(att.winner)} débloque son talent caché.` : 'Personne à récompenser.'}`)) return;
+        let next: Arc;
+        try {
+          next = recordDayVote(a, d, v, data, count?.byPlatform).arc;
+        } catch (e) {
+          return message(s, `Refusé : ${(e as Error).message}.`, false);
+        }
+        dayCount = undefined;
+        await saveArc(next, s, `Vote du jour ${d} validé : la journée ${d + 1} peut être composée.`);
+      },
+      'ok',
+    ),
+  );
+  return s;
+}
+
+/**
+ * Journée de publication : chaque manche figée de la journée en cours (ou de la dernière), avec son aperçu, son lien
+ * d'enregistrement, sa légende prête à coller et son heure de publication.
+ */
+function publishSection(a: Arc): HTMLElement | undefined {
+  const last = a.episodes.at(-1);
+  if (!last) return undefined;
+  const d = dayOf(last.number);
+  const eps = dayEpisodes(a, d);
+  const s = el('section', { class: 'wide' }, el('h2', {}, `PUBLICATION DU JOUR ${d}`));
   const list = el('div', {});
-  for (const r of rows) {
-    const q: Record<string, string> = r.kind === 'official' ? {} : { kind: r.kind, ...(r.seed && r.kind !== 'replay' ? { seed: r.seed } : {}) };
-    const link = el('a', { href: recordUrl(q), target: '_blank' }, '● Enregistrer');
+  for (const ep of eps) {
+    const n = ep.number;
+    const url = `./?${new URLSearchParams({ arc: a.id, ep: String(n), record: '1', theme: a.theme ?? themeId ?? BASE_THEME })}`;
+    const text = caption(a, n, TEAM_NAME);
+    const file = roundFile(a.id, n);
+    const dl = button('Légende .txt', () => download(`${file}.txt`, `Publication : ${roundTime(a, n)}\n\n${text}\n`, 'text/plain'));
+    dl.classList.add('small');
+    const copy = button('Copier', () => void navigator.clipboard?.writeText(text));
+    copy.classList.add('small');
     list.append(
       el(
         'div',
         { class: 'row' },
-        el('span', {}, r.label),
-        button('Aperçu', () => preview({ episode: n, seed: r.seed ?? official.seed, kind: r.kind, label: `Jour ${day} · ${r.label}` })),
-        link,
+        el('strong', {}, `${roundTime(a, n)} · manche ${roundOf(n)}`),
+        el('span', { class: 'muted' }, `${file} · seed ${ep.seed}`),
+        button('Aperçu', () => preview({ episode: n, seed: ep.seed, label: `${roundLabel(n)} · seed ${ep.seed} · figée` })),
+        el('a', { href: url, target: '_blank' }, '● Enregistrer'),
+        dl,
+        copy,
       ),
     );
   }
   s.append(list);
-  const progress = el('span', { class: 'muted' });
-  const scout = button('Chercher les seeds des satellites', () => {
-    dayWorker?.terminate();
-    dayRows = [];
-    dayWorker = new Worker(new URL('./scout.worker.ts', import.meta.url), { type: 'module' });
-    dayWorker.onmessage = (e: MessageEvent<ScoutMessage>) => {
-      if (e.data.type === 'progress') {
-        dayRows.push(e.data.row);
-        progress.textContent = `${e.data.done}/40`;
-      } else if (e.data.type === 'done') render();
-      else progress.textContent = `Erreur : ${e.data.message}`;
-    };
-    dayWorker.postMessage({ arc: a, episode: n, from: n * 1000 + 500, runs: 40 } satisfies ScoutRequest);
-  });
-  if (count > 1 && training.length < count - 1) s.append(el('div', { class: 'row' }, scout, progress));
-  s.append(
-    el('p', { class: 'muted' }, 'Chaque satellite finit sur « Vote dans l’épisode du jour ! » ; leurs commentaires qui citent un héros comptent dans le vote s’ils arrivent avant la clôture.'),
-    button('Tout ouvrir pour enregistrer', () => list.querySelectorAll('a').forEach((x) => window.open((x as HTMLAnchorElement).href, '_blank'))),
-  );
+  if (eps.length) s.append(button('Tout ouvrir pour enregistrer', () => list.querySelectorAll('a').forEach((x) => window.open((x as HTMLAnchorElement).href, '_blank'))));
+  s.append(el('p', { class: 'muted' }, 'Chaque vidéo s’enregistre sous son nom (jour, manche, seed) ; la légende ne dévoile jamais le vainqueur. Programmer ensuite dans Buffer aux heures indiquées.'));
   return s;
+}
+
+/** Horaires de publication, clôture du vote, plateformes comptées et hashtags. */
+function publishingSettings(a: Arc): HTMLElement {
+  const g = group('publishing', 'Horaires et légendes');
+  const p = a.publishing;
+  const times = p.times.map((t) => el('input', { type: 'time', value: t }));
+  const close = el('input', { type: 'time', value: p.voteClose });
+  const platforms = el('input', { value: p.platforms.join(', ') });
+  const hashtags = el('input', { value: p.hashtags });
+  hashtags.style.width = '100%';
+  g.summary.textContent = `${p.times.join(' · ')} · vote ${p.voteClose}`;
+  const warn = el('div', { class: 'muted' });
+  const check = () => {
+    const issues = scheduleProblems(
+      times.map((t) => t.value),
+      close.value,
+    );
+    warn.textContent = issues.length ? `⚠ ${issues.join(' ; ')}` : '';
+  };
+  g.body.addEventListener('input', check);
+  check();
+  times.forEach((t, i) => g.body.append(el('label', {}, `Manche ${i + 1}`, t)));
+  g.body.append(el('label', {}, 'Clôture du vote', close), el('label', {}, 'Plateformes', platforms), el('label', {}, 'Hashtags', hashtags), warn);
+  const save = button('Enregistrer', () =>
+    saveArc(
+      {
+        ...structuredClone(a),
+        publishing: {
+          times: times.map((t, i) => t.value || p.times[i]),
+          voteClose: close.value || p.voteClose,
+          platforms: platforms.value
+            .split(',')
+            .map((x) => x.trim().toLowerCase())
+            .filter(Boolean),
+          hashtags: hashtags.value.trim(),
+        },
+      },
+      g.body,
+      'Réglages de publication enregistrés.',
+    ),
+  );
+  save.classList.add('small');
+  g.body.append(save);
+  return g.node;
 }
 
 /** Événements maître du jeu : proposés par la régie, toujours déclenchés par l'auteur, enregistrés dans l'arc. */
 function gmSection(a: Arc): HTMLElement {
   const s = el('section', {}, el('h2', {}, 'MAÎTRE DU JEU'));
-  const n = a.episodes.length + 1;
-  const talents = talentsAt(a, n, data);
+  const day = nextGmDay(a);
+  const talents = talentsAt(a, firstOfDay(day), data);
   // Suggestion : le héros le plus avancé en talents (jamais déclenché d'office).
   const strongest = [...a.heroes].sort((x, y) => (talents[y]?.length ?? 0) - (talents[x]?.length ?? 0))[0];
   const hero = el('select');
   for (const h of a.heroes) hero.append(el('option', { value: h }, `${heroName(h)} (${talents[h]?.length ?? 0} talent(s))`));
   if (strongest) hero.value = strongest;
   const event = el('select');
-  for (const g of GM_EVENTS) event.append(el('option', { value: g.id }, `${g.label} (${g.duration} ép.)`));
+  for (const g of GM_EVENTS) event.append(el('option', { value: g.id }, `${g.label} (${g.duration} journée${g.duration > 1 ? 's' : ''})`));
   s.append(
-    el('p', { class: 'muted' }, `Sur l'épisode ${n}, annoncé au début du combat dans le bandeau.`),
+    el('p', { class: 'muted' }, `Sur toute la journée ${day} (ses cinq manches), annoncé au début de chaque combat dans le bandeau.`),
     el('div', { class: 'row' }, el('label', {}, 'Héros', hero), el('label', {}, 'Événement', event)),
     button(
       'Déclencher',
@@ -502,7 +595,9 @@ function gmSection(a: Arc): HTMLElement {
         } catch (e) {
           return message(s, `Refusé : ${(e as Error).message}.`, false);
         }
-        if (!confirm(`${GM_EVENTS.find((g) => g.id === event.value)!.label} sur ${heroName(hero.value)} à l'épisode ${n} ?`)) return;
+        if (!confirm(`${GM_EVENTS.find((g) => g.id === event.value)!.label} sur ${heroName(hero.value)} pour la journée ${day} ?`)) return;
+        scoutRows = [];
+        plan = undefined;
         await saveArc(next, s, 'Événement enregistré dans l’arc.');
         previewNext(0);
       },
@@ -510,8 +605,9 @@ function gmSection(a: Arc): HTMLElement {
     ),
   );
   a.gmEvents.forEach((g, i) => {
-    const played = a.episodes.some((e) => e.number >= g.episode);
-    const row = el('div', { class: 'row' }, el('span', { class: 'muted' }, `Ép. ${g.episode}${g.duration > 1 ? ` à ${g.episode + g.duration - 1}` : ''} · ${GM_EVENTS.find((d) => d.id === g.event)?.label ?? g.event} sur ${heroName(g.target)}`));
+    const played = a.episodes.some((e) => dayOf(e.number) >= g.day);
+    const span = g.duration > 1 ? `Jours ${g.day} à ${g.day + g.duration - 1}` : `Jour ${g.day}`;
+    const row = el('div', { class: 'row' }, el('span', { class: 'muted' }, `${span} · ${GM_EVENTS.find((x) => x.id === g.event)?.label ?? g.event} sur ${heroName(g.target)}`));
     if (!played) {
       const undo = button('Retirer', () => saveArc(cancelGmEvent(a, i), s, 'Événement retiré.'));
       undo.classList.add('small');
@@ -629,7 +725,8 @@ function settingsSection(a: Arc): HTMLElement {
   s.addEventListener('input', () => previewNext());
   s.addEventListener('change', () => previewNext());
   s.append(
-    el('p', { class: 'muted' }, "L'aperçu de droite suit le formulaire ; « Enregistrer » applique les réglages au prochain épisode."),
+    publishingSettings(a),
+    el('p', { class: 'muted' }, "L'aperçu de droite suit le formulaire ; « Enregistrer » applique les réglages à la prochaine journée (les cinq manches d'une journée jouent les mêmes réglages)."),
     button(
       'Enregistrer les réglages',
       async () => {
@@ -639,8 +736,8 @@ function settingsSection(a: Arc): HTMLElement {
         const hadScout = scoutRows.length > 0;
         worker?.terminate();
         scoutRows = [];
-        picked = undefined;
-        await saveArc(next, s, `Réglages enregistrés : ils s’appliquent au prochain épisode.${hadScout ? ' Relancer le scout.' : ''}`);
+        plan = undefined;
+        await saveArc(next, s, `Réglages enregistrés : ils s’appliquent à la prochaine journée.${hadScout ? ' Recomposer la journée.' : ''}`);
       },
       'ok',
     ),
@@ -648,105 +745,101 @@ function settingsSection(a: Arc): HTMLElement {
   return s;
 }
 
+/**
+ * Prochaine journée : le scout simule des seeds avec l'état des héros de la journée, compose les manches restantes
+ * (suspense de la série, fins variées, beaux combats), aperçu de chacune, puis tout est figé d'un clic.
+ */
 function nextSection(a: Arc): HTMLElement {
   const n = a.episodes.length + 1;
-  const s = el('section', { class: 'wide' }, el('h2', {}, `PROCHAIN ÉPISODE : ${n}`));
+  const d = dayOf(n);
+  const left = ROUNDS_PER_DAY - roundOf(n) + 1;
+  const start = scoreBefore(a, n);
+  const s = el('section', { class: 'wide' }, el('h2', {}, roundOf(n) === 1 ? `PROCHAINE JOURNÉE : ${d}` : `JOURNÉE ${d} : MANCHES ${roundOf(n)} À ${ROUNDS_PER_DAY}`));
   if (a.status === 'closed') {
     s.append(el('p', { class: 'muted' }, 'Arc clos.'));
     return s;
   }
-  const pending = pendingOf(a);
-  if (pending) {
-    s.append(el('p', { class: 'muted' }, `Compter d'abord le vote de l'épisode ${pending.number}.`));
+  const pending = pendingDay(a);
+  if (roundOf(n) === 1 && pending) {
+    s.append(el('p', { class: 'muted' }, `Valider d'abord le vote du jour ${pending.number} (plus haut) : le talent gagné joue dès la manche 1.`));
     return s;
   }
-  const runs = numberInput(100, 10, 10, 1000);
-  const from = numberInput(n * 1000, 1, 0);
+  const runs = numberInput(60, 10, 10, 1000);
+  const from = numberInput(d * 1000, 1, 0);
   const progress = el('span', { class: 'muted' });
-  const scoutBtn = button('Lancer le scout', () => runScout(a, n, Number(from.value), Number(runs.value), progress));
+  const compose = () => {
+    plan = composeDay(scoutRows, left, start, a.episodes.at(-1)?.endType);
+    render();
+    previewNext(0);
+  };
+  const scoutBtn = button(plan ? 'Recomposer (nouvelles seeds)' : 'Composer la journée', () => runScout(a, n, Number(from.value), Number(runs.value), progress, compose), 'ok');
   s.append(el('div', { class: 'row' }, el('label', {}, 'Seeds', runs), el('label', {}, 'à partir de', from), scoutBtn, progress));
-  const previous = a.episodes.at(-1)?.endType;
-  if (previous) s.append(el('p', { class: 'muted' }, `Fin précédente : ${END_LABEL[previous]} — les seeds qui finissent pareil sont pénalisées.`));
-
-  if (scoutRows.length) {
-    const table = el('table', {}, el('thead', {}, el('tr', {}, ...['Seed', 'Vainqueur', 'Durée', 'Fin', 'Avance du perdant', 'Score'].map((h) => el('th', {}, h)))));
-    const tbody = el('tbody');
-    for (const r of [...scoutRows].sort((x, y) => y.score - x.score).slice(0, 15)) {
-      const tr = el(
+  if (roundOf(n) > 1) s.append(el('p', { class: 'muted' }, `Série en cours : ${scoreText(start)}.`));
+  if (scoutRows.length && !plan) {
+    const gn = scoutRows.filter((r) => r.winner === 'gnomes').length;
+    const gb = scoutRows.filter((r) => r.winner === 'goblins').length;
+    s.append(el('p', { class: 'msg err' }, `Pas assez de combats pour composer la journée (${gn} victoires ${teamName('gnomes').toLowerCase()}, ${gb} ${teamName('goblins').toLowerCase()}) : relancer avec plus de seeds.`));
+  }
+  if (!plan) return s;
+  const p = plan;
+  s.append(el('p', {}, p.suspense ? 'Série à égalité avant la dernière manche : match décisif.' : 'Pas d’égalité possible avant la dernière manche avec ces combats.'));
+  const table = el('table', {}, el('thead', {}, el('tr', {}, ...['Manche', 'Heure', 'Seed', 'Vainqueur', 'Durée', 'Fin', 'Temps mort', 'Série', ''].map((h) => el('th', {}, h)))));
+  const tbody = el('tbody');
+  p.rows.forEach((r, i) => {
+    const m = n + i;
+    const before = i === 0 ? start : p.scores[i - 1];
+    const voir = button('Aperçu', () =>
+      preview({ episode: m, seed: String(r.seed), draft: readSettings?.(), score: `${before.gnomes}-${before.goblins}`, label: `${roundLabel(m)} · seed ${r.seed} · composée` }),
+    );
+    voir.classList.add('small');
+    tbody.append(
+      el(
         'tr',
-        { class: `pick${picked?.seed === r.seed ? ' selected' : ''}` },
+        {},
+        el('td', {}, String(roundOf(m))),
+        el('td', {}, roundTime(a, m)),
         el('td', {}, String(r.seed)),
-        el('td', { class: r.winner === 'draw' ? '' : r.winner }, WINNER_LABEL[r.winner]),
+        el('td', { class: r.winner === 'draw' ? '' : r.winner }, r.winner === 'draw' ? 'nul' : teamName(r.winner)),
         el('td', {}, `${r.duration.toFixed(1)} s`),
         el('td', {}, END_LABEL[r.endType]),
-        el('td', {}, `+${(r.loserMaxLead * 100).toFixed(0)} %`),
-        el('td', {}, r.score.toFixed(2)),
-      );
-      tr.onclick = () => {
-        picked = r;
-        render();
-        previewNext(0);
-      };
-      tbody.append(tr);
-    }
-    table.append(tbody);
-    s.append(table);
-  }
-  if (picked && picked.winner !== 'draw') s.append(planForm(a, n, picked));
-  else if (picked) s.append(el('p', { class: 'msg err' }, 'Match nul : pas de camp perdant, donc pas de vote. Choisir une autre seed.'));
-  return s;
-}
-
-function planForm(a: Arc, n: number, row: ScoutRow): HTMLElement {
-  const box = el('div', {});
-  const seed = String(row.seed);
-  // Héros du camp perdant, règle d'exclusion appliquée d'office (arc.ts, commune avec la CLI) et modifiable à la main.
-  const candidates = voteCandidates(a, n, row.winner, data);
-  const boxes = candidates.map((c) => {
-    const check = el('input', { type: 'checkbox' });
-    check.checked = !c.excluded;
-    check.onchange = () => (sync(), previewNext());
-    const why = c.excluded === 'justUnlocked' ? ' — vient de débloquer un talent' : c.excluded === 'noTalentLeft' ? ' — plus de talent caché' : '';
-    const label = el('label', {}, check, ` ${heroName(c.hero)} (${row.heroKills[c.hero] ?? 0} K.O.) → ${c.talent ? eqLabel(c.talent) : '—'}${why}`);
-    return { hero: c.hero, check, label };
+        el('td', {}, `${r.maxQuiet.toFixed(0)} s`),
+        el('td', {}, `${p.scores[i].gnomes}–${p.scores[i].goblins}`),
+        el('td', {}, voir),
+      ),
+    );
   });
-  const chosen = () => boxes.filter((b) => b.check.checked).map((b) => b.hero).slice(0, 3);
-  const sync = () => {
-    draftVote = chosen();
-  };
-  sync();
-  box.append(el('div', { class: 'row' }, el('strong', {}, `Seed ${seed}`), el('span', { class: row.winner }, `victoire des ${WINNER_LABEL[row.winner]} en ${row.duration.toFixed(1)} s`)));
-  box.append(el('div', { class: 'muted' }, 'Débloque le talent caché de… (numérotés dans cet ordre) :'), ...boxes.map((b) => b.label));
-  const actions = el('div', { class: 'row' });
-  actions.append(
-    button('Aperçu', () => previewNext(0)),
+  table.append(tbody);
+  s.append(table);
+  s.append(
     button(
-      "Figer l'épisode",
+      'Figer la journée',
       async () => {
         let next: Arc;
         try {
-          // Resimulé avec les réglages enregistrés : refusé si le combat diffère de la ligne du scout.
-          next = freezeEpisode(a, n, seed, chosen(), data, row).arc;
+          // Resimulées avec les réglages enregistrés : refusé si un combat diffère de la ligne du scout.
+          next = freezeDay(
+            a,
+            p.rows.map((r) => String(r.seed)),
+            data,
+            p.rows,
+          ).arc;
         } catch (e) {
-          return message(box, `Refusé : ${(e as Error).message}.`, false);
+          return message(s, `Refusé : ${(e as Error).message}.`, false);
         }
-        // Les seeds suivantes du scout servent aux satellites d'entraînement du jour.
-        dayRows = scoutRows;
         scoutRows = [];
-        picked = undefined;
-        await saveArc(next, box, `Épisode ${n} figé : la journée de publication est prête plus haut.`);
+        plan = undefined;
+        await saveArc(next, s, `Journée ${d} figée : les ${left} manche(s) sont prêtes à enregistrer.`);
       },
       'ok',
     ),
   );
-  box.append(actions);
-  return box;
+  return s;
 }
 
-function runScout(a: Arc, n: number, from: number, runs: number, progress: HTMLElement): void {
+function runScout(a: Arc, n: number, from: number, runs: number, progress: HTMLElement, done: () => void): void {
   worker?.terminate();
   scoutRows = [];
-  picked = undefined;
+  plan = undefined;
   worker = new Worker(new URL('./scout.worker.ts', import.meta.url), { type: 'module' });
   const started = performance.now();
   worker.onmessage = (e: MessageEvent<ScoutMessage>) => {
@@ -754,10 +847,10 @@ function runScout(a: Arc, n: number, from: number, runs: number, progress: HTMLE
     if (m.type === 'progress') {
       scoutRows.push(m.row);
       progress.textContent = `${m.done}/${runs}`;
-      if (m.done % 20 === 0) render();
     } else if (m.type === 'done') {
-      progress.textContent = `${runs} seeds en ${((performance.now() - started) / 1000).toFixed(1)} s`;
-      render();
+      done();
+      const p = app.querySelector('section.wide h2 + .row span.muted');
+      if (p) p.textContent = `${runs} seeds en ${((performance.now() - started) / 1000).toFixed(1)} s`;
     } else {
       progress.textContent = `Erreur : ${m.message}`;
     }
@@ -853,6 +946,7 @@ function endSection(a: Arc): HTMLElement {
         status: 'open',
         settings: { biome: biome.value },
         episodes: [],
+        days: [],
       };
       if (await saveArc(next as unknown as Arc, s, 'Arc créé.')) arcSelect.value = id.value;
     }),
@@ -873,8 +967,8 @@ themeSelect.onchange = () => {
   location.replace(`${location.pathname}?${q}`);
 };
 
-function download(name: string, text: string): void {
-  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
+function download(name: string, text: string, type = 'application/json'): void {
+  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
   document.body.append(a);
   a.click();
   a.remove();
@@ -924,7 +1018,7 @@ function offlineSection(): HTMLElement {
           await fetchArcs();
           arc = arcs.find((a) => a.id === arc?.id) ?? arcs.find((a) => a.status === 'open') ?? arcs[0];
           scoutRows = [];
-          picked = undefined;
+          plan = undefined;
           render();
           previewNext(0);
         },
@@ -959,19 +1053,22 @@ function render(): void {
   themeSelect.title = arc?.theme ? `Thème imposé par l'arc ${arc.id}` : 'Thème de la régie et de l’aperçu';
   if (offline) app.append(offlineSection());
   if (!arc) {
-    app.append(endSection({ id: 'arc', title: '', heroes: [], status: 'closed', settings: {}, publishing: { voteClose: '18:00', satellites: 2 }, gmEvents: [], episodes: [] }), soundSection(), mechanicsSection(data, el));
+    app.append(endSection(parseArc({ id: 'arc', title: '', heroes: data.heroes.slice(0, 2).map((h) => h.id), status: 'closed' }, data)), soundSection(), mechanicsSection(data, el));
     return;
   }
-  arcInfo.textContent = `${arc.episodes.length} épisode(s) · ${arc.status === 'open' ? 'ouvert' : 'clos'}`;
-  app.append(daySection(arc), nextSection(arc), arcSection(arc), gmSection(arc), settingsSection(arc), endSection(arc), soundSection(), mechanicsSection(data, el));
+  const n = arc.episodes.length;
+  arcInfo.textContent = `${arc.days.length} journée(s) · ${n} manche(s) · ${arc.status === 'open' ? 'ouvert' : 'clos'}`;
+  const pending = pendingDay(arc);
+  const publish = publishSection(arc);
+  app.append(...(pending ? [voteSection(arc, pending)] : []), ...(publish ? [publish] : []), nextSection(arc), arcSection(arc), gmSection(arc), settingsSection(arc), endSection(arc), soundSection(), mechanicsSection(data, el));
 }
 
 arcSelect.onchange = () => {
   arc = arcs.find((a) => a.id === arcSelect.value);
+  worker?.terminate();
   scoutRows = [];
-  picked = undefined;
-  draftVote = undefined;
-  dayRows = [];
+  plan = undefined;
+  dayCount = undefined;
   render();
   previewNext(0);
 };

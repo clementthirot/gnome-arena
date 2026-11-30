@@ -1,7 +1,7 @@
-// Scout de la régie : simule des seeds pour le prochain épisode, hors du fil principal.
+// Scout de la régie : simule des seeds pour la journée (même état des héros pour ses cinq manches), hors du fil principal.
 import { loadGameData } from '../data';
 import { episodeSetup, parseArc } from '../data/arc';
-import { endType, scoutScore, simulate, type BattleSummary } from '../tools/metrics';
+import { endType, scoutScore, simulate, type ScoutedRow } from '../tools/metrics';
 
 export interface ScoutRequest {
   arc: unknown;
@@ -10,10 +10,7 @@ export interface ScoutRequest {
   runs: number;
 }
 
-export interface ScoutRow extends BattleSummary {
-  endType: ReturnType<typeof endType>;
-  score: number;
-}
+export type ScoutRow = ScoutedRow;
 
 export type ScoutMessage = { type: 'progress'; done: number; row: ScoutRow } | { type: 'done' } | { type: 'error'; message: string };
 

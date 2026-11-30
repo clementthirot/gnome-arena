@@ -51,7 +51,7 @@ export const GmEventDefSchema = z.object({
   /** Annonce dans la vidéo ({hero}, {talent}). */
   announce: z.string(),
   effect: GmEffectSchema,
-  /** Durée en épisodes. */
+  /** Durée en journées. */
   duration: z.number().int().positive(),
 });
 export type GmEventDef = z.infer<typeof GmEventDefSchema>;
@@ -61,41 +61,47 @@ export const GM_EVENTS: GmEventDef[] = z.array(GmEventDefSchema).parse(gmCatalog
  * Événement déclenché par l'auteur, enregistré dans l'arc : copie de l'effet, de l'annonce et de la durée au moment
  * du déclenchement, pour que l'épisode reste rejouable même si le catalogue change ensuite.
  */
-export const GmEventSchema = z.object({
-  event: id,
-  target: id,
-  /** Premier épisode touché. */
-  episode: z.number().int().positive(),
-  duration: z.number().int().positive(),
-  effect: GmEffectSchema,
-  announce: z.string(),
-});
+export const GmEventSchema = z.preprocess(
+  // Ancien champ `episode` (premier épisode touché) : ramené à sa journée.
+  (raw) => (raw && typeof raw === 'object' && 'episode' in raw && !('day' in raw) ? { ...raw, day: Math.ceil(Number((raw as { episode: number }).episode) / 5) } : raw),
+  z.object({
+    event: id,
+    target: id,
+    /** Première journée touchée (les cinq manches de la journée subissent l'événement). */
+    day: z.number().int().positive(),
+    /** Durée en journées. */
+    duration: z.number().int().positive(),
+    effect: GmEffectSchema,
+    announce: z.string(),
+  }),
+);
 export type GmEvent = z.infer<typeof GmEventSchema>;
 
-// ------------------------------------------------------------------ épisodes et arcs
+// ------------------------------------------------------------------ épisodes, journées et arcs
+
+/** Une journée = cinq manches (brief « Journée en 5 manches ») : chaque vidéo est une manche qui compte. */
+export const ROUNDS_PER_DAY = 5;
+
+/** Journée d'un épisode (manche) : les épisodes 1 à 5 forment la journée 1, 6 à 10 la journée 2… */
+export const dayOf = (n: number) => Math.ceil(n / ROUNDS_PER_DAY);
+/** Numéro de la manche dans sa journée (1 à 5). */
+export const roundOf = (n: number) => ((n - 1) % ROUNDS_PER_DAY) + 1;
+/** Premier épisode d'une journée. */
+export const firstOfDay = (d: number) => (d - 1) * ROUNDS_PER_DAY + 1;
 
 export const EpisodeSchema = z.object({
   number: z.number().int().positive(),
   seed: z.string(),
   /**
    * Résultat attendu, vérifié à la planification (même seed + même état = même combat).
-   * Match nul : pas de camp perdant, donc pas de vote ; un tel épisode ne peut pas être figé (choisir une autre seed).
+   * Match nul : une manche doit avoir un vainqueur ; un tel épisode ne peut pas être figé (choisir une autre seed).
    */
   winner: z.union([TeamId, z.literal('draw')]),
   duration: z.number().positive(),
-  /**
-   * Héros proposés au vote, numérotés 1, 2, 3 dans cet ordre : ceux du camp perdant, sans celui qui vient de
-   * débloquer un talent ni ceux qui n'en ont plus. Un seul : talent débloqué d'office ; aucun : pas de vote.
-   */
-  candidates: z.array(id).max(3),
-  /** Voix par héros (même ordre), une fois le vote compté. */
-  votes: z.array(z.number().int().min(0)).nullable().default(null),
-  /** Héros qui débloque son prochain talent à l'épisode suivant. */
-  unlocked: id.nullable().default(null),
   /** Talents actifs de chaque héros pendant ce combat (ids), malédictions comprises : copie pour rejouer à l'identique. */
   talents: z.record(id, z.array(id)).default({}),
   publishedAt: z.string().optional(),
-  /** K.O. de chaque héros dans ce combat (statistiques cumulées de l'arc). */
+  /** K.O. de chaque héros dans ce combat (statistiques cumulées de l'arc, départage du vote). */
   heroKills: z.record(z.string(), z.number().int().min(0)).optional(),
   endType: EndType.optional(),
   /** Réglages au moment où l'épisode a été figé. */
@@ -103,12 +109,39 @@ export const EpisodeSchema = z.object({
 });
 export type Episode = z.infer<typeof EpisodeSchema>;
 
-/** Réglages de publication : une journée = un épisode officiel (le vote) et ses satellites. */
+const Score = z.object({ gnomes: z.number().int().min(0), goblins: z.number().int().min(0) });
+export type Score = z.infer<typeof Score>;
+
+/**
+ * Bilan d'une journée, écrit dans l'arc : score de la série (tenu à jour à chaque manche figée), vainqueur une fois
+ * les cinq manches jouées, puis le vote du public (voix par héros, et par plateforme) et le héros qui débloque son
+ * prochain talent pour la journée suivante.
+ */
+export const DaySchema = z.object({
+  number: z.number().int().positive(),
+  score: Score,
+  winner: TeamId.optional(),
+  /** Voix par héros (id), toutes plateformes ; null tant que le vote n'est pas validé. */
+  votes: z.record(id, z.number().int().min(0)).nullable().default(null),
+  /** Voix par plateforme puis par héros (contrôle de la régie). */
+  byPlatform: z.record(z.string(), z.record(id, z.number().int().min(0))).optional(),
+  /** Héros du camp perdant qui débloque son prochain talent ; null : vote pas encore validé, ou personne à récompenser. */
+  unlocked: id.nullable().default(null),
+  /** Vote validé (même sans héros récompensé : tous exclus). */
+  closed: z.boolean().default(false),
+});
+export type Day = z.infer<typeof DaySchema>;
+
+/** Réglages de publication : cinq manches par jour, aux heures données, et le vote de la journée. */
 export const PublishingSchema = z.object({
-  /** Heure de clôture du vote quotidien (HH:MM, heure de l'auteur). */
-  voteClose: z.string().regex(/^\d{2}:\d{2}$/).default('18:00'),
-  /** Vidéos satellites par jour (entraînement, replay, gag). */
-  satellites: z.number().int().min(0).max(10).default(2),
+  /** Heure de clôture du vote de la journée (HH:MM, heure de l'auteur). */
+  voteClose: z.string().regex(/^\d{2}:\d{2}$/).default('23:00'),
+  /** Heure de publication de chaque manche (HH:MM), espacées d'au moins 2 h. */
+  times: z.array(z.string().regex(/^\d{2}:\d{2}$/)).length(ROUNDS_PER_DAY).default(['09:00', '12:00', '15:00', '18:00', '21:00']),
+  /** Plateformes dont on compte les commentaires. */
+  platforms: z.array(z.string().min(1)).min(1).default(['tiktok', 'youtube', 'instagram']),
+  /** Hashtags ajoutés à chaque légende. */
+  hashtags: z.string().default('#noel #calendrierdelavent #lutins #pixelart #arene'),
 });
 export type Publishing = z.infer<typeof PublishingSchema>;
 
@@ -122,18 +155,24 @@ export const ArcSchema = z.object({
   biome: id.optional(),
   /** Thème visuel de l'arc (src/render/themes/<id>.json) : l'arène et la régie l'ouvrent dans ce thème. */
   theme: id.optional(),
-  /** Réglages courants de la régie, appliqués au prochain épisode. */
+  /** Réglages courants de la régie, appliqués à la prochaine journée. */
   settings: ArcSettingsSchema.default({}),
   publishing: PublishingSchema.default({}),
   /** Événements maître du jeu déclenchés par l'auteur. */
   gmEvents: z.array(GmEventSchema).default([]),
   episodes: z.array(EpisodeSchema).default([]),
+  days: z.array(DaySchema).default([]),
 });
 export type Arc = z.infer<typeof ArcSchema>;
 
 export function parseArc(raw: unknown, data: GameData): Arc {
-  const legacy = (raw as { episodes?: { options?: unknown }[] } | undefined)?.episodes?.some((e) => e && 'options' in e && !('candidates' in e));
-  if (legacy) throw new Error('Arc à l’ancien format (vote pour une upgrade) : les arcs votent désormais pour un héros (talents cachés). Repartir d’un arc sans épisode.');
+  const eps = (raw as { episodes?: Record<string, unknown>[] } | undefined)?.episodes ?? [];
+  if (eps.some((e) => e && 'options' in e && !('candidates' in e))) {
+    throw new Error('Arc à l’ancien format (vote pour une upgrade) : les arcs votent désormais pour un héros (talents cachés). Repartir d’un arc sans épisode.');
+  }
+  if (eps.some((e) => e && typeof e.unlocked === 'string')) {
+    throw new Error('Arc à l’ancien format (un vote par épisode) : le vote se fait maintenant sur une journée de 5 manches. Repartir d’un arc sans épisode.');
+  }
   const result = ArcSchema.safeParse(raw);
   if (!result.success) {
     throw new Error(`Arc invalide :\n${result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n')}`);
@@ -160,20 +199,72 @@ export function parseArc(raw: unknown, data: GameData): Arc {
   for (const g of arc.gmEvents) if (!arc.heroes.includes(g.target)) problems.push(`événement ${g.event} : ${g.target} n'est pas dans l'arc`);
   arc.episodes.forEach((ep, i) => {
     if (ep.number !== i + 1) problems.push(`épisode ${i + 1} numéroté ${ep.number}`);
-    if (ep.winner === 'draw') problems.push(`épisode ${ep.number} : match nul, pas de camp perdant pour le vote (choisir une autre seed)`);
-    const loser = loserOf(ep.winner);
-    for (const c of ep.candidates) {
-      if (!arc.heroes.includes(c)) problems.push(`épisode ${ep.number} : ${c} n'est pas dans l'arc`);
-      else if (heroTeam(data, c) !== loser) problems.push(`épisode ${ep.number} : ${c} n'est pas dans le camp perdant`);
-    }
-    if (new Set(ep.candidates).size !== ep.candidates.length) problems.push(`épisode ${ep.number} : héros proposé deux fois`);
-    if (ep.unlocked && !ep.candidates.includes(ep.unlocked)) problems.push(`épisode ${ep.number} : ${ep.unlocked} ne faisait pas partie du vote`);
-    if (ep.votes && ep.votes.length !== ep.candidates.length) problems.push(`épisode ${ep.number} : ${ep.votes.length} comptes de voix pour ${ep.candidates.length} héros`);
+    if (ep.winner === 'draw') problems.push(`épisode ${ep.number} : match nul, une manche doit avoir un vainqueur (choisir une autre seed)`);
     for (const [hero, list] of Object.entries(ep.talents))
       for (const t of list) if (!data.equipment.some((e) => e.id === t && e.talent)) problems.push(`épisode ${ep.number} : talent inconnu ${t} (${hero})`);
   });
+  arc.days.forEach((d, i) => {
+    if (d.number !== i + 1) problems.push(`journée ${i + 1} numérotée ${d.number}`);
+    const played = arc.episodes.filter((e) => dayOf(e.number) === d.number);
+    const score = scoreOf(played);
+    if (score.gnomes !== d.score.gnomes || score.goblins !== d.score.goblins) problems.push(`journée ${d.number} : score ${d.score.gnomes}–${d.score.goblins} enregistré, ${score.gnomes}–${score.goblins} d'après ses manches`);
+    if (d.closed && played.length < ROUNDS_PER_DAY) problems.push(`journée ${d.number} : vote validé avant la fin des ${ROUNDS_PER_DAY} manches`);
+    if (d.unlocked) {
+      if (!arc.heroes.includes(d.unlocked)) problems.push(`journée ${d.number} : ${d.unlocked} n'est pas dans l'arc`);
+      else if (d.winner && heroTeam(data, d.unlocked) === d.winner) problems.push(`journée ${d.number} : ${d.unlocked} est dans le camp vainqueur de la série`);
+    }
+  });
+  const lastDay = arc.episodes.length ? dayOf(arc.episodes.length) : 0;
+  if (arc.days.length !== lastDay) problems.push(`${arc.days.length} journée(s) enregistrée(s) pour ${lastDay} journée(s) jouée(s)`);
+  for (let d = 1; d < lastDay; d++) if (!arc.days[d - 1]?.closed) problems.push(`journée ${d + 1} commencée avant la validation du vote de la journée ${d}`);
   if (problems.length) throw new Error(`Arc ${arc.id} incohérent :\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   return arc;
+}
+
+// ------------------------------------------------------------------ score de la série
+
+/** Score (manches gagnées) d'une liste de manches. */
+export function scoreOf(eps: readonly Pick<Episode, 'winner'>[]): Score {
+  return { gnomes: eps.filter((e) => e.winner === 'gnomes').length, goblins: eps.filter((e) => e.winner === 'goblins').length };
+}
+
+/** Manches figées d'une journée, dans l'ordre. */
+export function dayEpisodes(arc: Arc, d: number): Episode[] {
+  return arc.episodes.filter((e) => dayOf(e.number) === d);
+}
+
+/** Score de la série avant la manche n (les manches précédentes de sa journée). */
+export function scoreBefore(arc: Arc, n: number): Score {
+  return scoreOf(arc.episodes.filter((e) => dayOf(e.number) === dayOf(n) && e.number < n));
+}
+
+/** Vainqueur de la série : celui qui a le plus de manches une fois les cinq jouées (jamais d'égalité, 5 est impair). */
+export function seriesWinner(score: Score): TeamId | undefined {
+  if (score.gnomes + score.goblins < ROUNDS_PER_DAY) return undefined;
+  return score.gnomes > score.goblins ? 'gnomes' : 'goblins';
+}
+
+/** Manche décisive : la cinquième, à 2–2. */
+export function isDecisive(n: number, before: Score): boolean {
+  return roundOf(n) === ROUNDS_PER_DAY && before.gnomes === before.goblins;
+}
+
+/** Bilan d'une journée tenu à jour avec ses manches (vote conservé). */
+function withDayScore(arc: Arc, d: number): Arc {
+  const next = structuredClone(arc);
+  const score = scoreOf(dayEpisodes(next, d));
+  const winner = seriesWinner(score);
+  const day = next.days.find((x) => x.number === d);
+  if (day) Object.assign(day, { score, ...(winner ? { winner } : {}) });
+  else next.days.push({ number: d, score, ...(winner ? { winner } : {}), votes: null, unlocked: null, closed: false });
+  return next;
+}
+
+/** Arc avec une manche ajoutée (le bilan de sa journée suit). */
+export function addEpisode(arc: Arc, ep: Episode): Arc {
+  const next = structuredClone(arc);
+  next.episodes.push(ep);
+  return withDayScore(next, dayOf(ep.number));
 }
 
 // ------------------------------------------------------------------ talents
@@ -184,16 +275,17 @@ export function talentList(data: GameData, heroId: string): string[] {
   return t ? [...t.talents, ...t.reserve] : [];
 }
 
-/** Talents débloqués par chaque héros avant l'épisode n (votes des épisodes précédents), sans les malédictions. */
+/** Talents débloqués par chaque héros avant l'épisode n (votes des journées précédentes), sans les malédictions. */
 export function unlockedBefore(arc: Arc, n: number, data: GameData): Record<string, string[]> {
   const count: Record<string, number> = {};
-  for (const ep of arc.episodes) if (ep.number < n && ep.unlocked) count[ep.unlocked] = (count[ep.unlocked] ?? 0) + 1;
+  for (const d of arc.days) if (d.number < dayOf(n) && d.unlocked) count[d.unlocked] = (count[d.unlocked] ?? 0) + 1;
   return Object.fromEntries(Object.entries(count).map(([hero, k]) => [hero, talentList(data, hero).slice(0, k)]));
 }
 
-/** Événements maître du jeu en cours à l'épisode n. */
+/** Événements maître du jeu en cours à l'épisode n (ils durent des journées entières). */
 export function activeGmEvents(arc: Arc, n: number): GmEvent[] {
-  return arc.gmEvents.filter((g) => g.episode <= n && n < g.episode + g.duration);
+  const d = dayOf(n);
+  return arc.gmEvents.filter((g) => g.day <= d && d < g.day + g.duration);
 }
 
 /** Talents actifs de chaque héros à l'épisode n : copie figée de l'épisode s'il l'est, sinon déblocages moins malédictions. */
@@ -208,48 +300,37 @@ export function talentsAt(arc: Arc, n: number, data: GameData): Record<string, s
   return Object.fromEntries(Object.entries(out).filter(([, l]) => l.length));
 }
 
-/** Talent qu'un héros débloquerait en gagnant le vote de l'épisode n ; undefined s'il n'en a plus. */
-export function nextTalent(arc: Arc, n: number, heroId: string, data: GameData): string | undefined {
-  const owned = unlockedBefore(arc, n + 1, data)[heroId]?.length ?? 0;
-  return talentList(data, heroId)[owned];
+/** Talent qu'un héros débloquerait en gagnant le vote de la journée d ; undefined s'il n'en a plus. */
+export function nextTalent(arc: Arc, d: number, heroId: string, data: GameData): string | undefined {
+  const owned = unlockedBefore(arc, firstOfDay(d + 1), data)[heroId]?.length ?? 0;
+  const mine = arc.days.find((x) => x.number === d)?.unlocked === heroId ? 1 : 0;
+  return talentList(data, heroId)[owned - mine];
 }
 
-/** Héros qui vient de débloquer un talent (vote de l'épisode n-1) : il ne peut pas être proposé au vote de l'épisode n. */
-export function excludedFromVote(arc: Arc, n: number): string | undefined {
-  return arc.episodes.find((e) => e.number === n - 1)?.unlocked ?? undefined;
+/** Héros qui vient de débloquer un talent (vote de la veille) : il ne peut pas en recevoir un nouveau le lendemain. */
+export function excludedFromVote(arc: Arc, d: number): string | undefined {
+  return arc.days.find((x) => x.number === d - 1)?.unlocked ?? undefined;
 }
 
 export interface Candidate {
   hero: string;
-  /** Exclu d'office (vient de débloquer un talent, ou n'en a plus) ; la régie peut le remettre à la main. */
+  /** Exclu d'office (vient de débloquer un talent, ou n'en a plus). */
   excluded?: 'justUnlocked' | 'noTalentLeft';
   /** Talent qu'il débloquerait. */
   talent?: string;
 }
 
-/**
- * Héros du camp perdant pour le vote de l'épisode n, dans l'ordre de l'arc, avec la règle d'exclusion indiquée.
- * Match nul : aucun.
- */
-export function voteCandidates(arc: Arc, n: number, winner: TeamId | 'draw', data: GameData): Candidate[] {
-  const loser = loserOf(winner);
-  if (!loser) return [];
-  const just = excludedFromVote(arc, n);
+/** Héros du camp donné pour le vote de la journée d, dans l'ordre de l'arc, avec la règle d'exclusion indiquée. */
+export function voteCandidates(arc: Arc, d: number, team: TeamId | undefined, data: GameData): Candidate[] {
+  if (!team) return [];
+  const just = excludedFromVote(arc, d);
   return arc.heroes
-    .filter((h) => heroTeam(data, h) === loser)
+    .filter((h) => heroTeam(data, h) === team)
     .map((hero) => {
-      const talent = nextTalent(arc, n, hero, data);
+      const talent = nextTalent(arc, d, hero, data);
       const excluded = hero === just ? 'justUnlocked' : !talent ? 'noTalentLeft' : undefined;
       return { hero, talent, ...(excluded ? { excluded } : {}) } as Candidate;
     });
-}
-
-/** Héros proposés par défaut : les candidats non exclus (au plus 3). */
-export function defaultCandidates(arc: Arc, n: number, winner: TeamId | 'draw', data: GameData): string[] {
-  return voteCandidates(arc, n, winner, data)
-    .filter((c) => !c.excluded)
-    .slice(0, 3)
-    .map((c) => c.hero);
 }
 
 // ------------------------------------------------------------------ réglages et mise en place d'un épisode
@@ -293,7 +374,7 @@ function gmMalus(g: GmEvent, i: number): EquipmentDef | undefined {
   if (g.effect.kind !== 'stats') return undefined;
   const { hp, damage, speed } = g.effect;
   return {
-    id: `gm_${g.event}_${g.episode}_${i}`,
+    id: `gm_${g.event}_${g.day}_${i}`,
     label: g.event,
     short: g.event.slice(0, 14),
     visual: 'acc_none',
@@ -335,24 +416,31 @@ export function gmAnnouncements(arc: Arc, n: number, data: GameData): string[] {
   });
 }
 
-/** Copie de l'arc avec un événement maître du jeu déclenché par l'auteur (sur le prochain épisode à figer). */
+/** Journée qui recevra un événement déclenché maintenant : la prochaine à commencer (jamais en cours de journée). */
+export function nextGmDay(arc: Arc): number {
+  const n = arc.episodes.length + 1;
+  return roundOf(n) === 1 ? dayOf(n) : dayOf(n) + 1;
+}
+
+/** Copie de l'arc avec un événement maître du jeu déclenché par l'auteur (sur la prochaine journée à commencer). */
 export function triggerGmEvent(arc: Arc, eventId: string, target: string, data: GameData): Arc {
   const def = GM_EVENTS.find((g) => g.id === eventId);
   if (!def) throw new Error(`événement inconnu : ${eventId}`);
   if (!arc.heroes.includes(target)) throw new Error(`${target} n'est pas dans l'arc`);
-  const episode = arc.episodes.length + 1;
-  if (def.effect.kind === 'removeTalent' && !(unlockedBefore(arc, episode, data)[target]?.length)) throw new Error(`${target} n'a encore aucun talent à perdre`);
-  if (activeGmEvents(arc, episode).some((g) => g.target === target)) throw new Error(`${target} subit déjà un événement à l'épisode ${episode}`);
+  const day = nextGmDay(arc);
+  const first = firstOfDay(day);
+  if (def.effect.kind === 'removeTalent' && !(unlockedBefore(arc, first, data)[target]?.length)) throw new Error(`${target} n'a encore aucun talent à perdre`);
+  if (activeGmEvents(arc, first).some((g) => g.target === target)) throw new Error(`${target} subit déjà un événement à la journée ${day}`);
   const next = structuredClone(arc);
-  next.gmEvents.push({ event: def.id, target, episode, duration: def.duration, effect: def.effect, announce: def.announce });
+  next.gmEvents.push({ event: def.id, target, day, duration: def.duration, effect: def.effect, announce: def.announce });
   return next;
 }
 
-/** Retire un événement pas encore joué (aucun épisode figé ne l'a vu). */
+/** Retire un événement pas encore joué (aucune manche figée de sa journée). */
 export function cancelGmEvent(arc: Arc, index: number): Arc {
   const g = arc.gmEvents[index];
   if (!g) throw new Error('événement introuvable');
-  if (arc.episodes.some((e) => e.number >= g.episode)) throw new Error('événement déjà joué dans un épisode figé');
+  if (arc.episodes.some((e) => dayOf(e.number) >= g.day)) throw new Error('événement déjà joué dans une manche figée');
   const next = structuredClone(arc);
   next.gmEvents.splice(index, 1);
   return next;
@@ -363,58 +451,7 @@ export function arcHeroes(arc: Arc, data: GameData) {
   return data.heroes.filter((h) => arc.heroes.includes(h.id));
 }
 
-// ------------------------------------------------------------------ vote
-
-/**
- * Héros gagnant d'un vote. Égalité de voix : le plus petit numéro l'emporte (règle fixe et déterministe). Refuse un
- * vote sans aucune voix et des comptes qui ne correspondent pas aux héros proposés.
- */
-export function voteWinner(options: readonly string[], votes: readonly number[]): string {
-  if (votes.length !== options.length) throw new Error(`${votes.length} comptes de voix pour ${options.length} options`);
-  if (votes.some((v) => !Number.isInteger(v) || v < 0)) throw new Error(`comptes de voix invalides : ${votes.join(', ')}`);
-  if (!votes.some((v) => v > 0)) throw new Error('aucune voix comptée : vote refusé (vérifier les comptes ou l’export des commentaires)');
-  let best = 0;
-  for (let i = 1; i < votes.length; i++) if (votes[i] > votes[best]) best = i;
-  return options[best];
-}
-
-const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-/**
- * Compte les votes d'un export de commentaires (épisode officiel et satellites mis bout à bout) : un commentaire
- * par ligne, éventuellement précédé de l'auteur ("auteur<TAB>texte", ou "auteur;texte" si l'auteur ne contient ni
- * chiffre ni espace). Une voix par auteur (la dernière), toutes vidéos confondues. Un commentaire compte s'il cite
- * un numéro isolé de 1 à n, ou à défaut le nom d'un des héros proposés (`names[i]` : noms acceptés pour le héros i).
- */
-export function countVotes(text: string, optionCount: number, names: readonly (readonly string[])[] = []): number[] {
-  const byAuthor = new Map<string, number>();
-  let anonymous = 0;
-  const counts = Array<number>(optionCount).fill(0);
-  const patterns = names.map((list) => list.filter(Boolean).map((n) => new RegExp(`(^|[^a-z0-9])${fold(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`)));
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const tab = line.indexOf('\t');
-    const semi = line.indexOf(';');
-    const sep = tab > 0 ? tab : semi > 0 && !/[\s\d]/.test(line.slice(0, semi)) ? semi : -1;
-    const author = sep > 0 ? line.slice(0, sep).trim().toLowerCase() : `#${anonymous++}`;
-    // Export à plusieurs colonnes (auteur, texte, likes…) : seul le texte compte.
-    const rest = sep > 0 ? line.slice(sep + 1) : line;
-    const body = sep > 0 && sep === tab ? rest.split('\t')[0] : rest;
-    const match = body.match(/(?<![\d])([1-9])(?![\d])/);
-    if (match) {
-      const choice = Number(match[1]);
-      if (choice >= 1 && choice <= optionCount) byAuthor.set(author, choice - 1);
-      continue;
-    }
-    const folded = fold(body);
-    const hit = patterns.findIndex((list) => list.some((re) => re.test(folded)));
-    if (hit >= 0 && hit < optionCount) byAuthor.set(author, hit);
-  }
-  for (const choice of byAuthor.values()) counts[choice]++;
-  return counts;
-}
-
-// ------------------------------------------------------------------ boucle de vote (partagée par la CLI et la régie)
+// ------------------------------------------------------------------ vote de la journée (par nom, partagé par la CLI et la régie)
 
 /** Camp d'un héros (celui de son unité de base). */
 export function heroTeam(data: GameData, heroId: string): TeamId | undefined {
@@ -428,61 +465,188 @@ export function heroRole(data: GameData, heroId: string): string | undefined {
   return data.units.find((u) => u.id === hero?.base)?.role;
 }
 
-/** Camp perdant d'un combat ; aucun en cas de match nul (pas de vote). */
-export function loserOf(winner: TeamId | 'draw'): TeamId | undefined {
+/** Camp perdant d'un combat ou d'une série ; aucun en cas de match nul. */
+export function loserOf(winner: TeamId | 'draw' | undefined): TeamId | undefined {
   return winner === 'gnomes' ? 'goblins' : winner === 'goblins' ? 'gnomes' : undefined;
 }
 
-/** Le vote de l'épisode n peut être annulé tant qu'aucun épisode suivant n'est figé. */
-export function canCancelVote(arc: Arc, n: number): boolean {
-  const ep = arc.episodes.find((e) => e.number === n);
-  return !!ep?.unlocked && !arc.episodes.some((e) => e.number > n);
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, "'").toLowerCase();
+const ARTICLE = /^(le|la|les|l')\s*/;
+
+/**
+ * Noms qui comptent pour un héros dans les commentaires : son nom affiché (thème compris), sans l'article (« Grunge »
+ * pour « Le Grunge »), son identifiant, et ses surnoms (heroes.json, aliases). Majuscules et accents ignorés.
+ */
+export function heroNames(data: GameData, heroId: string, displayName?: string): string[] {
+  const hero = data.heroes.find((h) => h.id === heroId);
+  const raw = [displayName, hero?.name, heroId.replace(/_/g, ' '), ...(hero?.aliases ?? [])].filter((x): x is string => !!x);
+  const out = new Set<string>();
+  for (const n of raw) {
+    const f = fold(n).trim();
+    if (f) out.add(f);
+    const bare = f.replace(ARTICLE, '');
+    if (bare.length >= 3) out.add(bare);
+  }
+  return [...out];
 }
 
-/** Copie de l'arc avec le vote de l'épisode n annulé (refusé si un épisode suivant est déjà figé). */
-export function cancelVote(arc: Arc, n: number): Arc {
-  const ep = arc.episodes.find((e) => e.number === n);
-  if (!ep?.unlocked) throw new Error(`l'épisode ${n} n'a pas de vote compté`);
-  if (!canCancelVote(arc, n)) throw new Error(`l'épisode ${n + 1} est déjà figé avec le talent de l'épisode ${n} : vote non annulable`);
+export interface VoteSource {
+  /** Plateforme (tiktok, youtube…) : une voix par personne et par plateforme sur la journée. */
+  platform: string;
+  /** Export des commentaires des cinq vidéos de la journée sur cette plateforme, un commentaire par ligne. */
+  text: string;
+}
+
+export interface DayCount {
+  /** Voix par héros, toutes plateformes. */
+  totals: Record<string, number>;
+  /** Voix par plateforme puis par héros. */
+  byPlatform: Record<string, Record<string, number>>;
+  /** Commentaires lus et commentaires qui citent un héros. */
+  comments: number;
+  recognized: number;
+}
+
+/**
+ * Compte les noms de héros cités dans les commentaires des cinq vidéos de la journée. Une ligne par commentaire,
+ * éventuellement précédée de l'auteur ("auteur<TAB>texte", ou "auteur;texte" si l'auteur ne contient ni chiffre ni
+ * espace). Une voix par personne et par plateforme sur la journée, même si elle commente plusieurs vidéos : son dernier
+ * commentaire qui cite un héros compte. Un commentaire qui cite plusieurs héros compte pour le premier cité.
+ */
+export function countDayVotes(sources: readonly VoteSource[], heroes: readonly { id: string; names: readonly string[] }[]): DayCount {
+  const patterns = heroes.flatMap((h) =>
+    h.names.filter(Boolean).map((n) => ({ id: h.id, len: n.length, re: new RegExp(`(^|[^a-z0-9])${fold(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[^a-z0-9]|$)`) })),
+  );
+  const totals: Record<string, number> = Object.fromEntries(heroes.map((h) => [h.id, 0]));
+  const byPlatform: Record<string, Record<string, number>> = {};
+  let comments = 0;
+  let recognized = 0;
+  for (const src of sources) {
+    const platform = src.platform.trim().toLowerCase() || 'autre';
+    const counts = (byPlatform[platform] ??= Object.fromEntries(heroes.map((h) => [h.id, 0])));
+    const byAuthor = new Map<string, string>();
+    let anonymous = 0;
+    for (const line of src.text.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      comments++;
+      const tab = line.indexOf('\t');
+      const semi = line.indexOf(';');
+      const sep = tab > 0 ? tab : semi > 0 && !/[\s\d]/.test(line.slice(0, semi)) ? semi : -1;
+      const author = sep > 0 ? line.slice(0, sep).trim().toLowerCase() : `#${anonymous++}`;
+      // Export à plusieurs colonnes (auteur, texte, likes…) : seul le texte compte.
+      const rest = sep > 0 ? line.slice(sep + 1) : line;
+      const body = fold(sep > 0 && sep === tab ? rest.split('\t')[0] : rest);
+      let best: { id: string; at: number; len: number } | undefined;
+      for (const p of patterns) {
+        const m = p.re.exec(body);
+        if (!m) continue;
+        const at = m.index + m[1].length;
+        if (!best || at < best.at || (at === best.at && p.len > best.len)) best = { id: p.id, at, len: p.len };
+      }
+      if (!best) continue;
+      recognized++;
+      byAuthor.set(author, best.id);
+    }
+    for (const id of byAuthor.values()) {
+      counts[id]++;
+      totals[id]++;
+    }
+  }
+  return { totals, byPlatform, comments, recognized };
+}
+
+/** K.O. de chaque héros sur les manches de la journée (départage des égalités de voix). */
+export function dayKills(arc: Arc, d: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const ep of dayEpisodes(arc, d)) for (const [hero, k] of Object.entries(ep.heroKills ?? {})) out[hero] = (out[hero] ?? 0) + k;
+  return out;
+}
+
+export interface Attribution {
+  /** Camp qui a perdu la série : il reçoit le talent. */
+  team: TeamId;
+  /** Héros de ce camp, du plus au moins cité (égalité : le plus de K.O. sur la journée, puis l'ordre de l'arc). */
+  ranking: (Candidate & { votes: number; kills: number })[];
+  /** Le plus cité qui peut recevoir un talent ; absent si tous sont exclus. */
+  winner?: string;
+  /** Le héros récompensé n'a reçu aucune voix (il l'emporte au départage). */
+  noVotes?: boolean;
+}
+
+/** Attribution du talent de la journée d : le héros le plus cité du camp perdant, règle d'exclusion appliquée. */
+export function dayAttribution(arc: Arc, d: number, votes: Record<string, number>, data: GameData): Attribution {
+  const day = arc.days.find((x) => x.number === d);
+  const team = loserOf(day?.winner);
+  if (!day || !team) throw new Error(`la journée ${d} n'est pas terminée (${ROUNDS_PER_DAY} manches)`);
+  const kills = dayKills(arc, d);
+  const ranking = voteCandidates(arc, d, team, data)
+    .map((c, order) => ({ ...c, votes: votes[c.hero] ?? 0, kills: kills[c.hero] ?? 0, order }))
+    .sort((a, b) => b.votes - a.votes || b.kills - a.kills || a.order - b.order)
+    .map(({ order: _order, ...c }) => c);
+  const best = ranking.find((c) => !c.excluded);
+  return { team, ranking, ...(best ? { winner: best.hero, ...(best.votes === 0 ? { noVotes: true } : {}) } : {}) };
+}
+
+/** Journée dont les cinq manches sont jouées et dont le vote n'est pas encore validé. */
+export function pendingDay(arc: Arc): Day | undefined {
+  return arc.days.find((d) => !d.closed && d.winner);
+}
+
+/** Copie de l'arc avec le vote de la journée d validé (voix par héros et par plateforme). */
+export function recordDayVote(arc: Arc, d: number, votes: Record<string, number>, data: GameData, byPlatform?: Record<string, Record<string, number>>): { arc: Arc; attribution: Attribution } {
+  const day = arc.days.find((x) => x.number === d);
+  if (!day?.winner) throw new Error(`la journée ${d} n'est pas terminée (${ROUNDS_PER_DAY} manches)`);
+  if (day.closed) throw new Error(`le vote de la journée ${d} est déjà validé (l'annuler d'abord)`);
+  if (arc.episodes.some((e) => dayOf(e.number) > d)) throw new Error(`la journée ${d + 1} a commencé : vote non modifiable`);
+  for (const [hero, v] of Object.entries(votes)) {
+    if (!arc.heroes.includes(hero)) throw new Error(`héros inconnu dans le vote : ${hero}`);
+    if (!Number.isInteger(v) || v < 0) throw new Error(`voix invalides pour ${hero} : ${v}`);
+  }
+  const attribution = dayAttribution(arc, d, votes, data);
   const next = structuredClone(arc);
-  const target = next.episodes.find((e) => e.number === n)!;
-  target.votes = null;
-  target.unlocked = null;
+  const target = next.days.find((x) => x.number === d)!;
+  target.votes = { ...votes };
+  if (byPlatform) target.byPlatform = structuredClone(byPlatform);
+  target.unlocked = attribution.winner ?? null;
+  target.closed = true;
+  return { arc: next, attribution };
+}
+
+/** Le vote de la journée d peut être annulé tant que la journée suivante n'a pas commencé. */
+export function canCancelVote(arc: Arc, d: number): boolean {
+  return !!arc.days.find((x) => x.number === d)?.closed && !arc.episodes.some((e) => dayOf(e.number) > d);
+}
+
+/** Copie de l'arc avec le vote de la journée d annulé (refusé si la journée suivante a commencé). */
+export function cancelVote(arc: Arc, d: number): Arc {
+  if (!arc.days.find((x) => x.number === d)?.closed) throw new Error(`la journée ${d} n'a pas de vote validé`);
+  if (!canCancelVote(arc, d)) throw new Error(`la journée ${d + 1} a déjà commencé avec le talent de la journée ${d} : vote non annulable`);
+  const next = structuredClone(arc);
+  const target = next.days.find((x) => x.number === d)!;
+  Object.assign(target, { votes: null, unlocked: null, closed: false });
+  delete target.byPlatform;
   return next;
-}
-
-/** Copie de l'arc avec le vote de l'épisode n compté. */
-export function recordVote(arc: Arc, n: number, votes: number[]): { arc: Arc; winner: string } {
-  const ep = arc.episodes.find((e) => e.number === n);
-  if (!ep) throw new Error(`épisode ${n} introuvable`);
-  if (arc.episodes.some((e) => e.number > n)) throw new Error(`l'épisode ${n + 1} est déjà figé : vote non modifiable`);
-  const winner = voteWinner(ep.candidates, votes);
-  const next = structuredClone(arc);
-  const target = next.episodes.find((e) => e.number === n)!;
-  target.votes = [...votes];
-  target.unlocked = winner;
-  return { arc: next, winner };
 }
 
 export interface PreviousVote {
   /** Héros qui a débloqué son talent (id). */
   recipient: string;
+  /** Son camp : celui qui a perdu la série de la veille. */
   team: TeamId;
   /** Talent débloqué (id d'équipement marqué talent). */
   talent: string;
-  /** Héros proposés au vote (ids), dans l'ordre des numéros. */
-  candidates: string[];
-  /** Voix par héros (même ordre) ; null pour un talent débloqué d'office. */
-  votes: number[] | null;
+  /** Score de la série de la veille. */
+  score?: Score;
 }
 
-/** Vote de l'épisode n-1, à révéler au début de l'épisode n ; null s'il n'y en a pas (ép. 1, vote pas encore compté). */
+/** Vote de la veille, à révéler dans la première manche de la journée ; null ailleurs ou s'il n'y en a pas. */
 export function previousVote(arc: Arc, n: number, data: GameData): PreviousVote | null {
-  const ep = arc.episodes.find((e) => e.number === n - 1);
-  const team = ep?.unlocked ? heroTeam(data, ep.unlocked) : undefined;
-  const talent = ep?.unlocked ? unlockedBefore(arc, n, data)[ep.unlocked]?.at(-1) : undefined;
-  if (!ep?.unlocked || !team || !talent) return null;
-  return { recipient: ep.unlocked, team, talent, candidates: [...ep.candidates], votes: ep.votes ? [...ep.votes] : null };
+  if (roundOf(n) !== 1) return null;
+  const day = arc.days.find((x) => x.number === dayOf(n) - 1);
+  const team = day?.unlocked ? heroTeam(data, day.unlocked) : undefined;
+  const talent = day?.unlocked ? unlockedBefore(arc, n, data)[day.unlocked]?.at(-1) : undefined;
+  if (!day?.unlocked || !team || !talent) return null;
+  return { recipient: day.unlocked, team, talent, score: { ...day.score } };
 }
 
 /**

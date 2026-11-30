@@ -24,14 +24,19 @@ export const CHARTE = {
    * Jauge de rapport de force : horizontale, en haut, juste sous la zone couverte par l'en-tête des réseaux.
    * Vilains à gauche (couleur du camp du haut), lutins à droite ; effectifs à chaque bout.
    */
-  gauge: { x: 150, y: SAFE.top + 10, w: 780, h: 30 },
+  gauge: { x: 150, y: SAFE.top + 96, w: 780, h: 30 },
+  /**
+   * Compteur de la série (journée en 5 manches) : panneau suspendu sous la loge de l'empereur, tout en haut de la zone
+   * sûre, visible dès la première image (« MANCHE 3 · LUTINS 2 – VILAINS 0 »).
+   */
+  board: { y: SAFE.top + 4, h: 76, w: 800, size: 44 },
   /** Bandeau d'annonce unique, juste sous la jauge, cadre fixe (cadre doré art.menu.card). */
   banner: {
-    y: SAFE.top + 56,
+    y: SAFE.top + 146,
     w: 840,
-    h: 118,
+    h: 132,
     /** Taille du texte (px demandés, voir textStyle). */
-    size: 40,
+    size: 46,
     /** Temps d'affichage par défaut et minimum (ms) : de quoi lire. */
     holdMs: 1700,
     minMs: 1100,
@@ -42,8 +47,8 @@ export const CHARTE = {
   },
   /** Onomatopées des troupes : très petites, très brèves, au plus `maxLive` à l'écran. */
   comic: { maxLive: 3, popMs: 90, holdMs: 260, fadeMs: 180 },
-  /** Unités mortes : silhouettes grisées (désaturées) et plus transparentes. */
-  corpse: { alpha: 0.42, grey: 0.85 },
+  /** Unités mortes : silhouettes grisées (désaturées) et plus transparentes, puis fondues dans la neige après `meltAfterMs`. */
+  corpse: { alpha: 0.42, grey: 0.85, meltAfterMs: 3500, meltMs: 1500 },
   /** Héros K.O. : barre de vie retirée tout de suite, nom estompé en `nameFadeMs` puis retiré. */
   heroDown: { nameFadeMs: 2500 },
 } as const;

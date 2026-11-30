@@ -1,9 +1,11 @@
-// Publication et talents à l'écran (brief du 30/11/2026) : préparation des talents, badges, satellites.
+// Publication et talents à l'écran : préparation des talents (brief du 30/11/2026), journée en 5 manches composée par
+// le scout, rythme des temps forts, légendes et horaires (brief « journée en 5 manches » du 30/11/2026).
 import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/data';
-import { badgeText } from '../src/render/badge';
+import { caption, roundFile, scheduleProblems } from '../src/regie/publish';
 import { Battle, type BattleEvent } from '../src/sim';
-import { bestMoment, endType, pickSatellites, scoutScore, simulate } from '../src/tools/metrics';
+import { composeDay, MAX_QUIET, scoutScore, simulate, type ScoutedRow } from '../src/tools/metrics';
+import { dayArc, GNOMES_WIN } from './fixtures/days';
 
 const data = loadGameData();
 const heroes = ['bob', 'kevin', 'grok', 'snik'].map((id) => data.heroes.find((h) => h.id === id)!);
@@ -41,33 +43,59 @@ describe('talents à l’écran', () => {
   });
 });
 
+/** Ligne de scout factice : seul ce qui sert à composer la journée compte. */
+const row = (seed: number, winner: 'gnomes' | 'goblins', score: number, end: ScoutedRow['endType'] = 'close'): ScoutedRow =>
+  ({ seed, winner, score, endType: end, duration: 40, maxQuiet: 8 }) as unknown as ScoutedRow;
+
+describe('journée composée par le scout', () => {
+  it('ordre des vainqueurs pour le suspense : 2–2 avant la dernière manche, jamais 3–0 après trois', () => {
+    const rows = [row(1, 'gnomes', 9), row(2, 'gnomes', 8), row(3, 'gnomes', 7), row(4, 'goblins', 3), row(5, 'goblins', 2), row(6, 'goblins', 1)];
+    const plan = composeDay(rows, 5)!;
+    expect(plan.rows).toHaveLength(5);
+    expect(plan.suspense).toBe(true);
+    expect(plan.scores[3]).toEqual({ gnomes: 2, goblins: 2 });
+    expect(plan.scores[2].gnomes === 3 || plan.scores[2].goblins === 3).toBe(false);
+    expect(new Set(plan.rows.map((r) => r.seed)).size).toBe(5);
+  });
+
+  it('pas deux fins semblables d’affilée quand on peut l’éviter, et journée commencée reprise à son score', () => {
+    const rows = [row(1, 'gnomes', 9, 'comeback'), row(2, 'gnomes', 8.9, 'comeback'), row(3, 'gnomes', 5, 'lastStand'), row(4, 'goblins', 9, 'comeback'), row(5, 'goblins', 4, 'blowout')];
+    const plan = composeDay(rows, 2, { gnomes: 1, goblins: 2 }, 'comeback')!;
+    expect(plan.rows).toHaveLength(2);
+    expect(plan.scores.at(-1)!.gnomes + plan.scores.at(-1)!.goblins).toBe(5);
+    for (let i = 1; i < plan.rows.length; i++) expect(plan.rows[i].endType).not.toBe(plan.rows[i - 1].endType);
+    expect(plan.rows[0].endType).not.toBe('comeback');
+  });
+
+  it('impossible sans assez de victoires de chaque camp', () => {
+    expect(composeDay([row(1, 'gnomes', 1), row(2, 'gnomes', 1)], 5)).toBeUndefined();
+  });
+
+  it('rythme : un temps fort au moins toutes les 12 s, et le scout pénalise un combat qui s’endort', () => {
+    for (const seed of ['1', '2', '3', '4', '5']) {
+      const s = simulate(data, { seed, heroes });
+      expect(s.maxQuiet, `seed ${seed}`).toBeLessThanOrEqual(MAX_QUIET + 1);
+    }
+    const s = simulate(data, { seed: '1', heroes });
+    expect(scoutScore({ ...s, maxQuiet: MAX_QUIET + 3 })).toBeCloseTo(scoutScore({ ...s, maxQuiet: 5 }) / 2);
+  });
+});
+
 describe('publication', () => {
-  it('badges : officiel avec le jour, satellites sans', () => {
-    expect(badgeText('official', 7)).toBe('ÉPISODE OFFICIEL — JOUR 7 — VOTE');
-    expect(badgeText('official')).toBe('ÉPISODE OFFICIEL — VOTE');
-    expect(badgeText('training', 7)).toBe('ENTRAÎNEMENT');
-    expect(badgeText('replay')).toBe('REPLAY');
+  it('fichiers nommés par jour et manche, légende sans le vainqueur, match décisif annoncé', () => {
+    const arc = dayArc(data, [{ winners: GNOMES_WIN.slice(0, 4) }]);
+    expect(roundFile(arc.id, 5, '77')).toBe('test-j01-m5-seed77');
+    expect(roundFile(arc.id, 12)).toBe('test-j03-m2');
+    const text = caption(arc, 5, { gnomes: 'Lutins', goblins: 'Vilains' });
+    expect(text).toMatch(/^MATCH DÉCISIF ! Jour 1, manche 5\/5 — Lutins 2 · Vilains 2/);
+    expect(text).toMatch(/Écris son nom/);
+    expect(text).toContain(arc.publishing.hashtags);
+    expect(caption(arc, 2, { gnomes: 'Lutins', goblins: 'Vilains' })).toMatch(/^Jour 1, manche 2\/5 — Lutins 1 · Vilains 0/);
   });
 
-  it('satellites : jamais la seed officielle ni un nul, fins variées', () => {
-    const rows = Array.from({ length: 12 }, (_, i) => {
-      const s = simulate(data, { seed: String(i), heroes });
-      return { ...s, seed: String(i), score: scoutScore(s) };
-    });
-    const official = [...rows].sort((a, b) => b.score - a.score)[0];
-    const picked = pickSatellites(rows, 2, official.seed, endType(official));
-    expect(picked).toHaveLength(2);
-    expect(picked.map((r) => r.seed)).not.toContain(official.seed);
-    expect(picked.every((r) => r.winner !== 'draw')).toBe(true);
-    const ends = new Set([endType(official), ...picked.map(endType)]);
-    if (new Set(rows.filter((r) => r.winner !== 'draw').map(endType)).size >= 3) expect(ends.size).toBe(3);
-  });
-
-  it('le meilleur moment du replay est le même à chaque lecture, et dans le combat', () => {
-    const setup = { seed: '31', heroes, talents };
-    const t = bestMoment(data, setup);
-    expect(bestMoment(data, setup)).toBe(t);
-    expect(t).toBeGreaterThanOrEqual(4);
-    expect(t).toBeLessThan(simulate(data, setup).duration);
+  it('horaires : cinq manches espacées d’au moins 2 h, vote clos après la dernière', () => {
+    expect(scheduleProblems(['09:00', '12:00', '15:00', '18:00', '21:00'], '23:00')).toEqual([]);
+    expect(scheduleProblems(['09:00', '10:00', '15:00', '18:00', '21:00'], '23:00')).toHaveLength(1);
+    expect(scheduleProblems(['09:00', '12:00', '11:00', '18:00', '21:00'], '20:00')).toHaveLength(2);
   });
 });

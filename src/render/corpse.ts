@@ -32,4 +32,11 @@ export function greyCorpse(scene: Phaser.Scene, sprite: Phaser.GameObjects.Sprit
     if (grey) sprite.setTexture(grey, sprite.frame.name);
   }
   scene.tweens.add({ targets: sprite, alpha: CHARTE.corpse.alpha, duration: fadeMs });
+  // Audit de lisibilité : après quelques secondes, le corps fond dans la neige (plus de tapis de cadavres en fin de combat).
+  const { meltAfterMs, meltMs } = CHARTE.corpse;
+  scene.time.delayedCall(fadeMs + meltAfterMs, () => {
+    if (!sprite.active) return;
+    sprite.setData('melt', true);
+    scene.tweens.add({ targets: sprite, alpha: 0, duration: meltMs, ease: 'Quad.easeIn', onComplete: () => sprite.setVisible(false) });
+  });
 }

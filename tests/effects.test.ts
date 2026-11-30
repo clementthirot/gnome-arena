@@ -81,26 +81,33 @@ describe("incidents d'arène", () => {
     expect(telegraphs).toBeGreaterThan(0);
   });
 
-  it("les incidents s'intensifient en fin de combat", () => {
+  it("les incidents ne faiblissent pas en fin de combat, sans jamais surcharger le ciel", () => {
     let early = 0;
     let late = 0;
     let lateSeconds = 0;
     const start = data.battle.ending.shrinkStart;
+    const quiet = data.battle.events.quietBelow;
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       const b = new Battle(data, { seed });
       while (!b.result) {
+        const before = b.time;
         b.step();
+        // Explosions simultanées plafonnées (audit, fin lisible).
+        expect(b.pendingIncidents.length).toBeLessThanOrEqual(data.battle.events.maxPending);
+        // Fin lisible (audit) : plus d'incident quand il reste moins de quietBelow unités ; ce temps-là ne compte pas.
+        if (b.time >= start && b.aliveCount() >= quiet) lateSeconds += b.time - Math.max(before, start);
         for (const e of b.events) {
           if (e.type !== 'incident') continue;
           if (b.time < start) early++;
           else late++;
         }
       }
-      lateSeconds += Math.max(0, b.time - start);
     }
-    // Fréquence par seconde : avant l'événement final (incidents possibles dès firstAt) contre après.
+    // Fréquence par seconde : avant l'événement final (incidents possibles dès firstAt) contre après, tant que
+    // l'arène est encore peuplée. Depuis le rythme « un temps fort toutes les 8 à 10 s » (audit du 30/11/2026), le début
+    // est déjà soutenu et le ciel plafonné : la fin tient la cadence au lieu de la multiplier.
     const firstAt = data.battle.events.firstAt;
-    expect(late / lateSeconds).toBeGreaterThan((early / (10 * (start - firstAt))) * 1.2);
+    expect(late / lateSeconds).toBeGreaterThan((early / (10 * (start - firstAt))) * 0.9);
   });
 
   it('sans incidents configurés, aucun ne survient', () => {

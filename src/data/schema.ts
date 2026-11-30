@@ -487,6 +487,8 @@ export const HeroSchema = z.object({
   name: z.string(),
   /** Surnom affiché sous le nom ("le vaillant"). */
   label: z.string(),
+  /** Autres façons de l'écrire en commentaire, comptées dans le vote (majuscules, accents et article ignorés). */
+  aliases: z.array(z.string()).default([]),
   /** Unité de base dont le héros hérite les règles. */
   base: id,
   visual: id,
@@ -820,6 +822,15 @@ export const BattleConfigSchema = z.object({
     densestRadius: positive.default(20),
     /** Cible "random_point" : marge par rapport au bord de la zone (0..0.5). */
     pointMargin: z.number().min(0).max(0.45).default(0.1),
+    /**
+     * Rythme (audit de rétention) : sans temps fort (signature, talent, incident, retournement de jauge) depuis ce délai
+     * (s), un incident est lancé tout de suite. 0 : désactivé.
+     */
+    highlightGap: z.number().min(0).default(0),
+    /** Fin lisible : plus d'incident ni de cadeau quand il reste moins d'unités que ce seuil (les héros finissent). 0 : désactivé. */
+    quietBelow: z.number().int().min(0).default(0),
+    /** Explosions d'incident en attente (ombre au sol) au plus en même temps : au-delà, la suivante attend. 0 : sans limite. */
+    maxPending: z.number().int().min(0).default(0),
   }),
   /** Fin de combat maîtrisée : l'arène rétrécit, puis on tranche aux points. */
   ending: z.object({

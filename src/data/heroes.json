@@ -92,6 +92,7 @@
   {
     "id": "pain_epices",
     "name": "Le Pain d'épices mage",
+    "aliases": ["pain d'épices", "pain d'épice", "pain d epice", "pain epice", "mage", "bonhomme pain d'épice"],
     "label": "le fuyard",
     "base": "gnome_mage",
     "visual": "hero_pain_epices",
@@ -112,6 +113,7 @@
   {
     "id": "carl",
     "name": "Karl",
+    "aliases": ["carl", "karl le méga lutin", "méga lutin", "mega lutin"],
     "label": "le Méga lutin",
     "base": "gnome_melee",
     "visual": "hero_carl",
@@ -131,6 +133,7 @@
   {
     "id": "triple_t",
     "name": "Triple T",
+    "aliases": ["tripleT", "triple-t", "ttt", "3T"],
     "label": "la batte de Noël",
     "base": "gnome_melee",
     "visual": "hero_triple_t",
@@ -150,6 +153,7 @@
   {
     "id": "glacon",
     "name": "Gros Glaçon",
+    "aliases": ["glaçon", "glacon", "gros glacon", "bonhomme de neige"],
     "label": "le bonhomme de neige",
     "base": "goblin_melee",
     "visual": "hero_glacon",
@@ -169,6 +173,7 @@
   {
     "id": "mimic",
     "name": "Le Mimique",
+    "aliases": ["mimique", "mimic", "mimik", "le mimic"],
     "label": "le cadeau gourmand",
     "base": "goblin_melee",
     "visual": "hero_mimic",
@@ -188,6 +193,7 @@
   {
     "id": "gobbo",
     "name": "Le Grunge",
+    "aliases": ["grunge", "gobbo", "le grunch", "grunch"],
     "label": "le sournois",
     "base": "goblin_shaman",
     "visual": "hero_grunge",

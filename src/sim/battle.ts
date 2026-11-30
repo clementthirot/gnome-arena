@@ -10,7 +10,7 @@
 // L'ordre des tirages aléatoires fait partie du contrat : un même appel, au même moment, dans le même ordre.
 import type { ArenaEventDef, BattleConfig, BiomeDef, FinaleId, GameData, HeroDef, TeamId, Tuning } from '../data/schema';
 import { countAttackers, think } from './ai';
-import { checkEnd, sampleStrength, updateFinale, updateIncidents, updateZone } from './arena';
+import { checkEnd, noteHighlights, sampleStrength, updateFinale, updateIncidents, updateZone } from './arena';
 import { updateFury } from './combat';
 import { nthRoot } from './detmath';
 import { updateRoll } from './effects/roll';
@@ -111,6 +111,8 @@ export class Battle {
   nextProjectileId = 0;
   /** @internal */
   nextIncidentAt = -1;
+  /** Dernier temps fort (signature, talent, incident, retournement de jauge), en s : rythme des incidents. */
+  lastHighlightAt = 0;
   /** @internal Aucune signature de héros avant cet instant : une seule à la fois, toutes les 6 à 8 s (tuning.signatureGap). */
   nextSignatureAt = 0;
   /** @internal Camp de la dernière signature : l'autre camp a la main pendant tuning.signatureTurn s quand le créneau s'ouvre. */
@@ -217,6 +219,7 @@ export class Battle {
     }
     for (const u of this.units) move(this, u);
     updateProjectiles(this);
+    noteHighlights(this);
     updateIncidents(this);
     updateFinale(this);
     this.runDeferred();

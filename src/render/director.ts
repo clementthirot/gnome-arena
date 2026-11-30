@@ -25,6 +25,8 @@ export class Director {
   private readyAt = 0;
   private x: number;
   private y: number;
+  /** Centre de la mêlée pendant une phase calme (recadrage léger), null sinon. Réglé par la scène. */
+  drift: () => { x: number; y: number } | null = () => null;
 
   constructor(
     private readonly cam: Phaser.Cameras.Scene2D.Camera,
@@ -99,14 +101,25 @@ export class Director {
       this.readyAt = now + this.config.cooldown;
     }
     const wide = { x: this.width / 2, y: this.height / 2 };
-    const zoom = this.shot ? (this.shot.zoom ?? this.config.zoom) : 1;
+    let zoom = this.shot ? (this.shot.zoom ?? this.config.zoom) : 1;
     let focus = wide;
+    let k = this.config.follow;
     if (this.shot) {
       // La cible apparaît au centre de la zone utile (y 860), pas au milieu du canvas (960).
       const t = this.shot.target();
       focus = { x: t.x, y: t.y + (this.height / 2 - SAFE.centerY) / zoom };
+    } else {
+      // Phase calme : léger zoom vers la mêlée, à mi-chemin du centre (le cadre reste celui de l'arène).
+      const d = this.config.drift;
+      const m = d.zoom > 1 ? this.drift() : null;
+      if (m) {
+        zoom = d.zoom;
+        focus = { x: (wide.x + m.x) / 2, y: (wide.y + m.y) / 2 };
+      }
+      k = d.follow;
+      // Retour au plan large après un gros plan : à la vitesse habituelle.
+      if (Math.abs(this.cam.zoom - zoom) > 0.25) k = this.config.follow;
     }
-    const k = this.config.follow;
     this.x += (focus.x - this.x) * k;
     this.y += (focus.y - this.y) * k;
     this.cam.setZoom(this.cam.zoom + (zoom - this.cam.zoom) * k);

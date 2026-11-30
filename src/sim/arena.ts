@@ -5,13 +5,37 @@ import { hypot } from './detmath';
 import { runEffects } from './effects';
 import type { BattleResult } from './types';
 
+/** Fin lisible : il reste trop peu d'unités pour un incident (les héros finissent le combat). */
+export function quietEnd(b: Battle): boolean {
+  const q = b.data.battle.events.quietBelow;
+  return q > 0 && b.aliveCount() < q;
+}
+
+/** Trop d'explosions d'incident déjà en attente : la suivante attend (fin lisible). */
+function crowded(b: Battle): boolean {
+  const max = b.data.battle.events.maxPending;
+  return max > 0 && b.pendingIncidents.length >= max;
+}
+
+/** Temps fort (signature, talent, incident, retournement de jauge) : retient l'heure, pour le rythme des incidents. */
+export function noteHighlights(b: Battle): void {
+  for (const e of b.events) {
+    if (e.type === 'special' && (e.talent || b.units[e.unit]?.abilities.find((a) => a.id === e.ability)?.signature)) b.lastHighlightAt = b.time;
+  }
+}
+
 export function updateIncidents(b: Battle): void {
   const cfg = b.data.battle.events;
   if (cfg.perMinute <= 0 || b.data.events.length === 0) return;
   const interval = 60 / cfg.perMinute;
   if (b.nextIncidentAt < 0) b.nextIncidentAt = cfg.firstAt + b.rng.range(0, interval);
-
-  if (b.time >= b.nextIncidentAt) {
+  // Rythme : un temps fort toutes les 8 à 10 s ; sans rien depuis highlightGap, l'incident part tout de suite.
+  const due = b.time >= b.nextIncidentAt || (cfg.highlightGap > 0 && b.time >= cfg.firstAt && b.time - b.lastHighlightAt >= cfg.highlightGap);
+  if (due && (quietEnd(b) || crowded(b))) {
+    // Fin calme ou ciel déjà chargé : on repousse sans tirer au sort (rien ne tombe).
+    b.nextIncidentAt = b.time + 1;
+    if (quietEnd(b)) b.lastHighlightAt = b.time;
+  } else if (due) {
     const eligible = b.data.events.filter((e) => e.enabled && e.from <= b.time && (e.until === undefined || b.time < e.until));
     if (eligible.length > 0) {
       const boost = b.biome.physics.eventWeights;
@@ -30,6 +54,7 @@ export function updateIncidents(b: Battle): void {
         const flight = projectile ? Math.max(0.1, hypot(x - fromX, y - fromY) / projectile.speed) : 0;
         b.pendingIncidents.push({ def, x, y, fromX, fromY, at: b.time + def.telegraph });
         b.events.push({ type: 'incident', event: def.id, label: def.label, visual: def.visual, x, y });
+        b.lastHighlightAt = b.time;
         if (def.telegraph + flight > 0) {
           b.events.push({ type: 'telegraph', event: def.id, visual: def.visual, x, y, radius: def.telegraphRadius, duration: def.telegraph + flight });
         }
@@ -108,7 +133,9 @@ export function updateFinale(b: Battle): void {
   const f = b.finale;
   if (!b.finaleActive || f.events.length === 0) return;
   if (b.nextFinaleDropAt < 0) b.nextFinaleDropAt = b.data.battle.ending.shrinkStart;
-  while (b.time >= b.nextFinaleDropAt && (f.drops === 0 || b.finaleDrops < f.drops)) {
+  // Fin lisible : plus de cadeau quand il reste peu d'unités, et jamais plus de maxPending explosions à la fois.
+  if (quietEnd(b)) return;
+  while (b.time >= b.nextFinaleDropAt && (f.drops === 0 || b.finaleDrops < f.drops) && !crowded(b)) {
     b.finaleDrops++;
     // Cadence qui s'accélère : l'intervalle est divisé par (1 + accel × secondes écoulées depuis le début).
     const elapsed = b.time - b.data.battle.ending.shrinkStart;
@@ -145,7 +172,11 @@ export function updateZone(b: Battle): void {
 }
 
 export function sampleStrength(b: Battle): void {
-  b.history.push({ t: b.time, gnomes: b.strength('gnomes'), goblins: b.strength('goblins') });
+  const sample = { t: b.time, gnomes: b.strength('gnomes'), goblins: b.strength('goblins') };
+  const prev = b.history.at(-1);
+  // Retournement de jauge : le camp en tête change (temps fort pour le rythme des incidents).
+  if (prev && Math.sign(prev.gnomes - prev.goblins) * Math.sign(sample.gnomes - sample.goblins) < 0) b.lastHighlightAt = b.time;
+  b.history.push(sample);
 }
 
 export function checkEnd(b: Battle): void {

@@ -106,6 +106,8 @@ export class FinaleFx {
     const units = this.s.battle.units;
     for (let i = 0; i < units.length; i++) {
       const v = this.s.views[i];
+      // Corps déjà fondu dans la neige : la tempête ne le fait pas réapparaître.
+      if (v.sprite.getData('melt')) continue;
       const fade = 1 - 0.55 * this.stormFade(units[i].x, units[i].y);
       // Corps : déjà plus transparent (charte), la tempête l'estompe encore.
       const a = units[i].state === 'dead' && v.sprite.texture.key.endsWith('__grey') ? CHARTE.corpse.alpha * fade : fade;

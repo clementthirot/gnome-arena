@@ -1,6 +1,7 @@
 // Effets de caméra « cinéma » de l'arène : bandes noires, ralenti (bullet time), arrêt sur image.
 // Le cadrage lui-même (qui suivre, combien de temps) est dans director.ts.
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
+import { CHARTE } from '../charte';
 import { sound } from '../audio';
 import { manifest } from '../manifest';
 import { SAFE } from '../safeZone';
@@ -20,21 +21,29 @@ export class Cinema {
   /** Arrêt sur image en cours (horloge de la scène, ms). */
   hitStopUntil = 0;
   /** Bandes cinéma (haut, bas). */
-  private bars: Phaser.GameObjects.Rectangle[] = [];
+  private bars: Phaser.GameObjects.Container[] = [];
   /** Jeton du ralenti en cours : un ralenti plus récent annule la fin du précédent. */
   private token = 0;
 
   constructor(private readonly s: ArenaScene) {}
 
-  /** Bandes noires de cinéma : elles tombent dans les zones d'overlay (haut, légende), rien d'utile n'est masqué. */
+  /**
+   * Vraies bandes de cinéma (audit : plus de bords noirs bruts) : encre de la charte, liseré doré côté image, elles
+   * glissent avec un léger rebond. Elles tombent dans les zones d'overlay (haut, légende), rien d'utile n'est masqué.
+   */
   createLetterbox(): void {
     const { width: w, height: h } = this.s.scale;
     const top = manifest.staging.cinema.letterboxTop;
     const bottomH = h - SAFE.action.bottom;
-    this.bars = [
-      this.s.add.rectangle(0, -top, w, top, 0x000000, 1).setOrigin(0).setDepth(9945),
-      this.s.add.rectangle(0, h, w, bottomH, 0x000000, 1).setOrigin(0).setDepth(9945),
-    ];
+    const ink = Phaser.Display.Color.HexStringToColor(CHARTE.palette.ink).color;
+    const gold = Phaser.Display.Color.HexStringToColor(CHARTE.palette.accent).color;
+    const bar = (y: number, hh: number, edge: number) => {
+      const c = this.s.add.container(0, y).setDepth(9945);
+      c.add([this.s.add.rectangle(0, 0, w, hh, ink, 1).setOrigin(0), this.s.add.rectangle(0, edge, w, 4, gold, 1).setOrigin(0, 0.5)]);
+      c.setSize(w, hh);
+      return c;
+    };
+    this.bars = [bar(-top, top, top - 2), bar(h, bottomH, 2)];
   }
 
   letterbox(on: boolean): void {
@@ -42,8 +51,9 @@ export class Cinema {
     const [top, bottom] = this.bars;
     if (!top) return;
     this.s.tweens.killTweensOf(this.bars);
-    this.s.tweens.add({ targets: top, y: on ? 0 : -top.height, duration: on ? 180 : 260, ease: 'Quad.easeOut' });
-    this.s.tweens.add({ targets: bottom, y: on ? h - bottom.height : h, duration: on ? 180 : 260, ease: 'Quad.easeOut' });
+    const ease = on ? 'Back.easeOut' : 'Quad.easeIn';
+    this.s.tweens.add({ targets: top, y: on ? 0 : -top.height, duration: on ? 320 : 260, ease });
+    this.s.tweens.add({ targets: bottom, y: on ? h - bottom.height : h, duration: on ? 320 : 260, ease });
   }
 
   /**

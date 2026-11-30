@@ -135,6 +135,7 @@ export class ArenaIntro {
         s.time.timeScale = s.tweens.timeScale = 1;
         s.running = true;
         s.show.start(!this.faceoffPlayed);
+        s.kickoff();
       },
     });
   }
@@ -189,8 +190,10 @@ export class ArenaIntro {
   }
 
   /**
-   * Scénette d'ouverture (src/render/hook.ts) : deux unités au centre, plan serré, répliques sur une boîte à musique,
-   * projectile du hors-champ, K.O. cartoon, silence, puis dézoom et riff. Rend les repères, undefined sans scénette.
+   * Scénette d'ouverture (src/render/hook.ts), ramenée à ≈ 4 s (audit de rétention) : plan serré où les deux personnages
+   * prennent plus de la moitié de la largeur, deux répliques enchaînées sans pause, l'ombre du projectile grandit au sol
+   * pendant la deuxième, BONK, court silence, dézoom. L'arène, le public, la jauge et le compteur sont déjà en place :
+   * seules les unités qui entreraient dans le plan serré attendent le dézoom. Rend les repères, undefined sans scénette.
    */
   private startHook(): { impact: number; dezoom: number; fight: number; title: string; part: string } | undefined {
     const s = this.s;
@@ -213,16 +216,20 @@ export class ArenaIntro {
       else v.poseFlip = side > 0;
     });
     this.faceoffOn = true;
-    // Plan serré : seuls les deux personnages à l'image ; les autres réapparaissent pendant le dézoom.
     this.hookHidden = true;
-    const extras = s.battle.units.filter((u) => u !== actors[0] && u !== actors[1]);
-    for (const u of extras) {
+    // Seules les unités qui entreraient dans le plan serré attendent le dézoom ; les autres sont déjà à leur poste.
+    const halfW = s.scale.width / (2 * cfg.zoom * SCALE) + 6;
+    const halfH = s.scale.height / (2 * cfg.zoom * SCALE) + 6;
+    const inShot = s.battle.units.filter((u) => u !== actors[0] && u !== actors[1] && Math.abs(u.x - c.x) < halfW && Math.abs(u.y - c.y) < halfH);
+    for (const u of inShot) {
       s.views[u.index].sprite.setAlpha(0);
       s.overlays.hide(u.index);
     }
-    for (const u of actors) s.overlays.hide(u.index, true);
+    // Noms des héros hors champ : bornés à l'écran, ils flotteraient dans le plan serré ; ils reviennent au dézoom.
+    for (const u of s.battle.units) if (u.hero && !inShot.includes(u)) s.overlays.hide(u.index, true);
     // Cadre un peu au-dessus des pieds : les bulles tiennent au-dessus des têtes.
     s.director.snap(() => ({ x: c.x * SCALE, y: (c.y - 3) * SCALE }), s.battle.time, tl.fight + 1000, cfg.zoom);
+    this.snowfall(tl.dezoom + 400);
     sound.musicBox();
     const bubbleAt = (i: number) => () => {
       const cam = s.cameras.main;
@@ -239,10 +246,19 @@ export class ArenaIntro {
         s.tweens.add({ targets: s.views[u.index], squash: 0.85, duration: 90, yoyo: true, repeat: 1 });
       });
     }
-    // Le projectile part du hors-champ (côté de la scénette) et file sur la tête de la cible.
+    // Le projectile tombe en cloche sur la tête de la cible : son ombre grandit au sol pendant la dernière réplique.
     const victim = actors[scenette.gag.target];
     const survivor = actors[1 - scenette.gag.target];
     const vv = s.views[victim.index];
+    const last = lines[lines.length - 1];
+    const shadowFrom = lines.length > 1 ? last.at : Math.max(0, tl.impact - 1100);
+    const shadow = s.add.ellipse(0, 0, 14 * SCALE, 5 * SCALE, 0x000000, 0.35).setDepth(-430).setScale(0.1).setAlpha(0);
+    const placeShadow = () => shadow.setPosition(vv.sprite.x, vv.sprite.y + 1 * SCALE);
+    placeShadow();
+    s.time.delayedCall(shadowFrom, () => {
+      shadow.setAlpha(1);
+      s.tweens.add({ targets: shadow, scale: 1, duration: Math.max(200, tl.impact - shadowFrom), ease: 'Quad.easeIn', onUpdate: placeShadow });
+    });
     s.time.delayedCall(tl.launch, () => {
       const key = `fx_img_${PROJECTILES[scenette.gag.projectile] ?? scenette.gag.projectile}`;
       const half = s.scale.width / (2 * cfg.zoom);
@@ -252,23 +268,25 @@ export class ArenaIntro {
       };
       const h0 = head();
       const from = scenette.gag.from;
-      const start = from === 'top' ? { x: h0.x + 6 * SCALE, y: h0.y - s.scale.height / (2 * cfg.zoom) - 20 } : { x: h0.x + (from === 'left' ? -1 : 1) * (half + 24), y: h0.y - 8 * SCALE };
+      const top = h0.y - s.scale.height / (2 * cfg.zoom) - 20;
+      const start = from === 'top' ? { x: h0.x + 6 * SCALE, y: top } : { x: h0.x + (from === 'left' ? -1 : 1) * (half + 24), y: top + 40 };
       const p = s.textures.exists(key) ? s.add.image(start.x, start.y, key).setScale(SCALE * 0.9) : s.add.circle(start.x, start.y, 2.5 * SCALE, 0x1a1a1a).setStrokeStyle(SCALE, 0x000000);
       p.setDepth(UI_DEPTH - 10);
       sound.play('whoosh');
       s.tweens.add({ targets: p, x: h0.x, y: h0.y, angle: 720, duration: cfg.flightMs, ease: 'Quad.easeIn', onComplete: () => p.destroy() });
     });
     s.time.delayedCall(tl.impact, () => {
-      // Coupure nette : la boîte à musique s'arrête sur le choc, puis silence total.
+      // Coupure nette : la boîte à musique s'arrête sur le choc, puis silence.
       sound.cutMusicBox();
       sound.play('bonk');
       s.cameras.main.shake(120, 0.01);
+      s.tweens.add({ targets: shadow, alpha: 0, duration: 200, onComplete: () => shadow.destroy() });
       this.hookKnockout(victim.index, scenette.gag.from, cfg.silenceMs);
       // Le survivant sursaute, puis regarde la caméra, interdit.
       const sv = s.views[survivor.index];
       sv.squash = 0.6;
       s.tweens.add({ targets: sv, squash: 1, duration: 260, ease: 'Back.easeOut' });
-      s.time.delayedCall(450, () => {
+      s.time.delayedCall(300, () => {
         if (sv.dir !== undefined) sv.poseDir = 0;
       });
     });
@@ -276,16 +294,16 @@ export class ArenaIntro {
       s.director.release(s.battle.time);
       sound.play('whoosh');
       sound.startMusic(manifest.staging.combatMusic);
-      // Toute l'arène réapparaît pendant le dézoom.
+      // Les quelques unités cachées par le plan serré reviennent pendant le dézoom.
       const back: Phaser.GameObjects.GameObject[] = [];
       const auras: Phaser.GameObjects.Image[] = [];
       for (const u of s.battle.units) {
-        back.push(s.views[u.index].sprite);
+        if (inShot.includes(u)) back.push(s.views[u.index].sprite);
         const aura = s.overlays.revealTargets(u.index, back);
         if (aura) auras.push(aura);
       }
-      s.tweens.add({ targets: back, alpha: 1, duration: Math.round(cfg.returnMs * 0.7) });
-      for (const aura of auras) s.tweens.add({ targets: aura, alpha: 0.85, duration: Math.round(cfg.returnMs * 0.7) });
+      s.tweens.add({ targets: back, alpha: 1, duration: Math.round(cfg.returnMs * 0.6) });
+      for (const aura of auras) s.tweens.add({ targets: aura, alpha: 0.85, duration: Math.round(cfg.returnMs * 0.6) });
       s.time.delayedCall(cfg.returnMs, () => (this.hookHidden = false));
       for (const u of actors) {
         const v = s.views[u.index];
@@ -322,8 +340,48 @@ export class ArenaIntro {
       }
       s.time.delayedCall(cfg.returnMs, () => (this.faceoffOn = false));
     });
-    const n = s.params.episode?.number ?? 1;
-    return { impact: tl.impact, dezoom: tl.dezoom, fight: tl.fight, title: cfg.title, part: cfg.part.replace('{n}', String(n)) };
+    const day = s.params.episode?.round?.day ?? s.params.episode?.number ?? 1;
+    return { impact: tl.impact, dezoom: tl.dezoom, fight: tl.fight, title: cfg.title, part: cfg.part.replace('{n}', String(day)) };
+  }
+
+  /**
+   * Flocons à l'écran pendant la scénette : la première image bouge déjà (la neige de l'arène ne tombe qu'une fois le
+   * combat lancé). Tirage par hachage, identique d'une lecture à l'autre.
+   */
+  private snowfall(ms: number): void {
+    const s = this.s;
+    const { width: w, height: h } = s.scale;
+    const flakes: Phaser.GameObjects.Rectangle[] = [];
+    for (let i = 0; i < 70; i++) {
+      const r = (k: number) => {
+        let t = Math.imul((i * 7 + k) ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+        t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35) >>> 0;
+        return ((t ^ (t >>> 16)) >>> 0) / 4294967296;
+      };
+      const size = 6 + Math.round(r(1) * 8);
+      const x = r(2) * w;
+      const y = r(3) * h;
+      const f = s.add.rectangle(x, y, size, size, 0xffffff, 0.75 + r(4) * 0.25).setDepth(UI_DEPTH + 30);
+      flakes.push(f);
+      const fall = 2600 + r(5) * 2200;
+      s.tweens.add({ targets: f, y: { from: y, to: y + h * 0.9 }, x: x + (r(6) - 0.5) * 120, duration: fall, repeat: -1 });
+    }
+    s.time.delayedCall(ms, () => s.tweens.add({ targets: flakes, alpha: 0, duration: 500, onComplete: () => flakes.forEach((f) => f.destroy()) }));
+  }
+
+  /** Carton du match décisif (cinquième manche à 2–2), au coup d'envoi. */
+  decisiveCard(text: string): void {
+    const s = this.s;
+    const { width: w } = s.scale;
+    // Aplat uni sous le texte (charte), comme les autres cartons du thème.
+    const backing = manifest.staging.reveal.textBacking;
+    const style = textStyle(96, '#ff8080', backing ? { backgroundColor: backing, padding: { x: 28, y: 14 } } : {});
+    const t = s.add.text(w / 2, 760, text, style).setOrigin(0.5).setDepth(UI_DEPTH + 70).setScale(2.4).setAlpha(0).setAngle(-6);
+    sound.play('gong');
+    s.time.delayedCall(140, () => sound.play('badge_in'));
+    s.cameras.main.shake(160, 0.006);
+    s.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+    s.tweens.add({ targets: t, alpha: 0, scale: 0.9, delay: 1500, duration: 300, onComplete: () => t.destroy() });
   }
 
   /** K.O. cartoon du hook : la victime s'envole en vrille hors du cadre, des étoiles tournent autour de sa tête. */

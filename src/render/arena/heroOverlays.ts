@@ -237,7 +237,10 @@ export class HeroOverlays {
     }
   }
 
-  /** Deux noms de héros qui se touchent (mêlée, signature) : le plus haut remonte au-dessus de l'autre. */
+  /**
+   * Noms de héros qui se touchent (mêlée, signature) : on écarte d'abord sur le côté, d'un petit pas, puis on monte
+   * d'un cran seulement si le côté ne suffit pas. Les noms ne s'empilent plus en colonne au-dessus de la mêlée.
+   */
   private separateNames(): void {
     const names = this.names;
     names.length = 0;
@@ -245,10 +248,27 @@ export class HeroOverlays {
     names.sort((a, b) => b.y - a.y);
     const placed = this.placed;
     placed.length = 0;
+    const cam = this.s.cameras.main;
+    const z = cam.zoom || 1;
+    const minX = cam.worldView.x + 70 / z;
+    const maxX = cam.worldView.x + 1010 / z;
+    const hits = (n: Phaser.GameObjects.Text) =>
+      placed.find((p) => Math.abs(p.x - n.x) < (p.displayWidth + n.displayWidth) / 2 + 2 && n.y > p.y - p.displayHeight && n.y - n.displayHeight < p.y);
     for (const n of names) {
-      for (let pass = 0; pass < placed.length; pass++) {
-        const hit = placed.find((p) => Math.abs(p.x - n.x) < (p.displayWidth + n.displayWidth) / 2 && n.y > p.y - p.displayHeight && n.y - n.displayHeight < p.y);
+      for (let pass = 0; pass <= placed.length; pass++) {
+        const hit = hits(n);
         if (!hit) break;
+        const need = (hit.displayWidth + n.displayWidth) / 2 + 4 - Math.abs(hit.x - n.x);
+        const dir = n.x >= hit.x ? 1 : -1;
+        const x = n.x + dir * need;
+        const half = n.displayWidth / 2;
+        // Pas de côté court et qui reste à l'écran : on glisse ; sinon on monte au-dessus.
+        if (need <= n.displayWidth * 0.75 && x - half >= minX && x + half <= maxX) {
+          const before = n.x;
+          n.setX(x);
+          if (!hits(n)) break;
+          n.setX(before);
+        }
         n.setY(hit.y - hit.displayHeight - 2);
       }
       placed.push(n);

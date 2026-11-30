@@ -2,21 +2,21 @@
   {
     "id": "malediction",
     "label": "Malédiction",
-    "announce": "MALÉDICTION ! {hero} PERD SON TALENT « {talent} » POUR CET ÉPISODE",
+    "announce": "MALÉDICTION ! {hero} PERD SON TALENT « {talent} » POUR CETTE JOURNÉE",
     "effect": { "kind": "removeTalent", "count": 1 },
     "duration": 1
   },
   {
     "id": "gros_rhume",
     "label": "Gros rhume",
-    "announce": "{hero} A ATTRAPÉ UN GROS RHUME : MOINS FORT CET ÉPISODE",
+    "announce": "{hero} A ATTRAPÉ UN GROS RHUME : MOINS FORT TOUTE LA JOURNÉE",
     "effect": { "kind": "stats", "hp": 0.8, "damage": 0.8, "speed": 0.9 },
     "duration": 1
   },
   {
     "id": "malediction_longue",
     "label": "Grande malédiction",
-    "announce": "GRANDE MALÉDICTION ! {hero} PERD SON TALENT « {talent} » POUR 2 ÉPISODES",
+    "announce": "GRANDE MALÉDICTION ! {hero} PERD SON TALENT « {talent} » POUR 2 JOURNÉES",
     "effect": { "kind": "removeTalent", "count": 1 },
     "duration": 2
   }

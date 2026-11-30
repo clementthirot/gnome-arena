@@ -1,6 +1,6 @@
-// Ouverture d'un épisode : titre lisible dès la première image, puis, si le public a voté la fois
-// d'avant, la révélation : machine à sous sur les options, arrêt sur la gagnante (avec la part des voix),
-// l'accessoire vole jusqu'au héros et s'accroche. Combat lancé en ≤ 4,5 s (≤ 1,5 s sans révélation).
+// Ouverture d'une manche : titre lisible dès la première image, puis, dans la première manche de la journée, la
+// révélation du vote de la veille en une ou deux secondes, pendant le dézoom (« Hier, les vilains ont perdu 2–3.
+// Vous avez choisi le Grunge ! »), et le héros choisi scintille dans l'arène.
 // Avec le face-à-face (staging.faceoff), le titre se pose d'abord sur les héros alignés au centre, caméra zoomée,
 // qui échangent leurs répliques ; le dézoom lance ensuite le combat (ou la révélation).
 // La première image est aussi photographiée : l'écran de fin s'y refond pour boucler la vidéo.
@@ -11,7 +11,6 @@ import { sound } from './audio';
 import { CHARTE } from './charte';
 import { manifest } from './manifest';
 import { SAFE } from './safeZone';
-import { revealOption } from './slotMachine';
 import { TEAM_COLORS, textStyle } from './text';
 
 export type { PreviousVote } from '../data/arc';
@@ -72,10 +71,8 @@ const CX = SAFE.centered.x + SAFE.centered.w / 2;
 /** Voile sur l'arène pendant le titre. */
 const VEIL_ALPHA = 0.6;
 
-/** Repères de l'ouverture avec révélation (ms depuis la première image). */
-const T = { chose: 250, reel: 400, gets: 250, fly: 550, flight: 520, land: 200, go: 3250, start: 3600 } as const;
-/** Zoom du cadrage sur le héros bénéficiaire pendant le vol de l'accessoire. */
-const FRAME_ZOOM = 1.45;
+/** Révélation du vote de la veille : durée de la plaque (ms), pendant le dézoom et le début du combat. */
+const REVEAL_MS = 1900;
 /** Ouverture courte, sans révélation (ms). */
 const QUICK = { go: 800, start: 1250 } as const;
 
@@ -117,13 +114,14 @@ export function drawOpeningTitle(scene: Phaser.Scene, title: OpeningTitle, depth
   return items;
 }
 
-/** Titre de la scénette : une plaque en haut de la zone sûre, la scène reste visible dessous. */
+/** Titre de la scénette, discret : une petite étiquette sous le compteur de la série, la scène reste visible. */
 function drawHookTitle(scene: Phaser.Scene, t: { title: string; part: string }, depth: number): Phaser.GameObjects.GameObject[] {
   const items: Phaser.GameObjects.GameObject[] = [];
-  const a = scene.add.text(CX, CHARTE.banner.y + 30, t.title.toUpperCase(), textStyle(50, '#ffe14a')).setOrigin(0.5, 0).setDepth(depth + 1);
-  const b = scene.add.text(CX, a.y + a.height + 6, t.part.toUpperCase(), textStyle(40, '#ffffff')).setOrigin(0.5, 0).setDepth(depth + 1);
-  items.push(a, b);
-  backTexts(scene, items, depth);
+  // Sous la jauge (le compteur et la jauge occupent le haut de la zone sûre).
+  const y = CHARTE.gauge.y + CHARTE.gauge.h + 24;
+  const a = scene.add.text(CX, y, `${t.title.toUpperCase()} · ${t.part.toUpperCase()}`, textStyle(26, '#ffe14a')).setOrigin(0.5, 0).setDepth(depth + 1).setAlpha(0.9);
+  items.push(a);
+  backTexts(scene, items, depth, undefined, 12);
   return items;
 }
 
@@ -163,12 +161,11 @@ function drawFaceoffTitle(scene: Phaser.Scene, title: OpeningTitle, depth: numbe
 }
 
 /** Thème avec textBacking : un aplat uni derrière tout le bloc de texte (règle « fond uni sous le texte »). */
-function backTexts(scene: Phaser.Scene, items: Phaser.GameObjects.GameObject[], depth: number, only?: Phaser.GameObjects.Text[]) {
+function backTexts(scene: Phaser.Scene, items: Phaser.GameObjects.GameObject[], depth: number, only?: Phaser.GameObjects.Text[], pad = 24) {
   const color = manifest.staging.reveal.textBacking;
   const texts = only ?? items.filter((o): o is Phaser.GameObjects.Text => o instanceof Phaser.GameObjects.Text);
   if (!color || !texts.length) return;
   const b = texts.map((t) => t.getBounds()).reduce((acc, r) => Phaser.Geom.Rectangle.Union(acc, r));
-  const pad = 24;
   items.push(
     scene.add
       .rectangle(b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2, Phaser.Display.Color.HexStringToColor(color).color)
@@ -183,7 +180,7 @@ export function lastOpeningTitle(scene: Phaser.Scene): OpeningTitle | undefined 
   return scene.registry.get(REGISTRY_TITLE) as OpeningTitle | undefined;
 }
 
-/** Le vote précédent (talent débloqué), résolu en données d'affichage ; undefined s'il est inutilisable. */
+/** Le vote de la veille (talent débloqué), résolu en données d'affichage ; undefined s'il est inutilisable. */
 function resolveVote(ctx: OpeningContext) {
   const pv = ctx.episode?.previousVote;
   if (!pv) return undefined;
@@ -192,16 +189,7 @@ function resolveVote(ctx: OpeningContext) {
   const unit = ctx.units.find((u) => u.hero && (u.hero.id === id || u.hero.name.toLowerCase() === id));
   const def = ctx.data.heroes.find((h) => h.id === id || h.name.toLowerCase() === id);
   if (!talent) return undefined;
-  const index = pv.candidates.indexOf(pv.recipient);
-  const total = pv.votes?.reduce((a, b) => a + b, 0) ?? 0;
-  const pct = pv.votes && total > 0 && index >= 0 ? Math.round(((pv.votes[index] ?? 0) * 100) / total) : undefined;
-  // Portraits des héros proposés (planche, image 0 = vue de face) : le rouleau défile dessus.
-  const portraits = pv.candidates.flatMap((c) => {
-    const h = ctx.data.heroes.find((x) => x.id === c);
-    return h ? [`unit_${h.visual}`] : [];
-  });
-  const portrait = def ? `unit_${def.visual}` : portraits[0];
-  return { pv, talent, unit, name: (unit?.hero?.name ?? def?.name ?? pv.recipient).toUpperCase(), pct, portraits, portrait };
+  return { pv, talent, unit, name: (unit?.hero?.name ?? def?.name ?? pv.recipient).toUpperCase() };
 }
 
 export function playOpening(ctx: OpeningContext): void {
@@ -225,18 +213,10 @@ export function playOpening(ctx: OpeningContext): void {
     photographFirstFrame(scene);
     // Le titre part à l'impact : place au silence.
     scene.time.delayedCall(hook.impact, () => scene.tweens.add({ targets: items, alpha: 0, duration: 160, onComplete: () => items.forEach((o) => o.destroy()) }));
-    if (!vote) {
-      // « COMBAT ! » pendant le dézoom (le riff part avec lui) ; le combat quand chacun a regagné son poste.
-      scene.time.delayedCall(hook.dezoom, () => combat(ctx, []));
-      scene.time.delayedCall(hook.fight, () => ctx.go());
-      return;
-    }
-    scene.time.delayedCall(hook.fight, () => {
-      const { width: w, height: h } = scene.scale;
-      const veil = scene.add.rectangle(0, 0, w, h, 0x000000, VEIL_ALPHA).setOrigin(0).setDepth(ctx.uiDepth + 50).setAlpha(0);
-      scene.tweens.add({ targets: veil, alpha: 1, duration: 200 });
-      revealVote(ctx, vote, [veil]);
-    });
+    // « COMBAT ! » pendant le dézoom (le riff part avec lui), ou la révélation du vote de la veille à sa place ;
+    // le combat quand chacun a regagné son poste.
+    scene.time.delayedCall(hook.dezoom, () => (vote ? revealVote(ctx, vote) : combat(ctx, [])));
+    scene.time.delayedCall(hook.fight, () => ctx.go());
     return;
   }
   // Face-à-face des héros sous le titre (src/render/faceoff.ts), puis dézoom : le combat ou la révélation suit.
@@ -254,97 +234,61 @@ export function playOpening(ctx: OpeningContext): void {
     scene.tweens.add({ targets: titleItems, alpha: 0, delay: Math.max(0, fo.titleMs - 250), duration: 250, onComplete: () => titleItems.forEach((o) => o.destroy()) });
     const end = fo.titleMs + span;
     scene.time.delayedCall(end, () => ctx.faceoffEnd?.());
-    if (!vote) {
-      // « COMBAT ! » et la musique pendant le dézoom ; le combat part quand les héros ont regagné leur poste.
-      scene.time.delayedCall(end + Math.round(fo.returnMs * 0.5), () => combat(ctx, []));
-      scene.time.delayedCall(end + fo.returnMs, () => ctx.go());
-      return;
-    }
-    scene.time.delayedCall(end + fo.returnMs, () => {
-      // Révélation sur un voile neuf : le titre de la première image s'est déjà effacé.
-      const { width: w, height: h } = scene.scale;
-      const veil = scene.add.rectangle(0, 0, w, h, 0x000000, VEIL_ALPHA).setOrigin(0).setDepth(ctx.uiDepth + 50).setAlpha(0);
-      scene.tweens.add({ targets: veil, alpha: 1, duration: 200 });
-      revealVote(ctx, vote, [veil]);
-    });
+    // « COMBAT ! » et la musique pendant le dézoom (ou la révélation du vote de la veille) ; le combat part quand
+    // les héros ont regagné leur poste.
+    scene.time.delayedCall(end + Math.round(fo.returnMs * 0.5), () => (vote ? revealVote(ctx, vote) : combat(ctx, [])));
+    scene.time.delayedCall(end + fo.returnMs, () => ctx.go());
     return;
   }
 
-  if (!vote) {
-    scene.time.delayedCall(QUICK.go, () => combat(ctx, titleItems));
-    scene.time.delayedCall(QUICK.start, () => ctx.go());
-    return;
-  }
-  revealVote(ctx, vote, titleItems);
+  scene.time.delayedCall(QUICK.go, () => (vote ? (titleItems.forEach((o) => o.destroy()), revealVote(ctx, vote)) : combat(ctx, titleItems)));
+  scene.time.delayedCall(QUICK.start, () => ctx.go());
 }
 
 /**
- * Révélation du vote précédent : rouleau (ou cadeau) sur les portraits des héros proposés, arrêt sur celui que le
- * public a choisi, nom de son talent, puis la caméra va le chercher dans l'arène et il scintille. Pas d'accessoire :
- * un talent se voit dans l'animation, pas sur le sprite.
+ * Révélation du vote de la veille, en une ou deux secondes pendant le dézoom : « HIER, LES VILAINS ONT PERDU 2–3. »
+ * puis « VOUS AVEZ CHOISI LE GRUNGE ! », sur une plaque ; le héros choisi scintille dans l'arène (confettis, NOUVEAU).
+ * Son talent est actif dès cette manche.
  */
-function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof resolveVote>>, titleItems: Phaser.GameObjects.GameObject[]): void {
+function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof resolveVote>>): void {
   const { scene } = ctx;
-  const cfg = manifest.staging.reveal;
+  const cfg = manifest.staging.series;
   const d = ctx.uiDepth + 60;
-  // La musique baisse pendant toute la révélation, jusqu'au coup d'envoi.
-  sound.duck(T.go);
-  const hint = scene.add.text(CX, 600, cfg.talentChose, textStyle(46, '#ffe14a')).setOrigin(0.5).setDepth(d).setAlpha(0);
-  scene.tweens.add({ targets: hint, alpha: 1, duration: 200, delay: T.chose });
-
-  const pool = vote.portraits.filter((k) => scene.textures.exists(k));
-  const target = scene.textures.exists(vote.portrait) ? vote.portrait : pool[0];
-  const reel = revealOption(scene, { x: CX, y: 830, size: 300, depth: d, pool, target, frame: 0, delay: T.reel + 150, spins: 13, firstStep: 40, stepGrowth: 9, rarity: 'legendary', tag: false });
-  reel.container.setScale(0);
-  scene.tweens.add({ targets: reel.container, scale: 1, duration: 260, delay: T.reel, ease: 'Back.easeOut' });
-  const stopAt = reel.stopsAt;
-  const after: Phaser.GameObjects.GameObject[] = [];
+  sound.play('gong');
+  sound.startMusic(manifest.staging.combatMusic);
+  sound.duck(REVEAL_MS);
+  const score = vote.pv.score;
+  const loser = vote.pv.team;
+  const winner = loser === 'gnomes' ? 'goblins' : 'gnomes';
+  const lines: Phaser.GameObjects.Text[] = [];
+  if (score) {
+    const lost = fill(cfg.revealLost, { team: TEAM_COLORS[loser].label, lost: score[loser], won: score[winner] });
+    lines.push(scene.add.text(CX, 640, lost, textStyle(40, '#ffffff', { wordWrap: { width: SAFE.centered.w - 60 }, align: 'center' })).setOrigin(0.5, 0).setDepth(d + 1));
+  }
+  const chose = fill(cfg.revealChose, { hero: vote.name });
+  const y2 = lines.length ? lines[0].y + lines[0].height + 14 : 660;
+  lines.push(scene.add.text(CX, y2, chose, textStyle(52, TEAM_COLORS[loser].main, { wordWrap: { width: SAFE.centered.w - 60 }, align: 'center', lineSpacing: 8 })).setOrigin(0.5, 0).setDepth(d + 1));
+  const items: Phaser.GameObjects.GameObject[] = [...lines];
+  backTexts(scene, items, d);
+  items.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0));
+  scene.tweens.add({ targets: items, alpha: 1, duration: 160 });
+  lines.forEach((t, i) => {
+    t.setScale(0.6);
+    scene.tweens.add({ targets: t, scale: 1, duration: 220, delay: i * 260, ease: 'Back.easeOut' });
+  });
+  scene.tweens.add({ targets: items, alpha: 0, delay: REVEAL_MS - 250, duration: 250, onComplete: () => items.forEach((o) => o.destroy()) });
+  // Le héros choisi scintille dans l'arène, une fois la caméra revenue au plan large.
   const unit = vote.unit;
-  scene.time.delayedCall(stopAt, () => {
-    flash(scene, d + 5, 0.35);
-    const label = scene.add.text(CX, 1030, vote.talent.label.toUpperCase(), textStyle(52, '#ffe14a', { wordWrap: { width: SAFE.centered.w - 40 } })).setOrigin(0.5).setDepth(d);
-    label.setScale(0.3);
-    scene.tweens.add({ targets: label, scale: 1, duration: 220, ease: 'Back.easeOut' });
-    after.push(label);
-    if (vote.pct !== undefined) {
-      const share = scene.add.text(CX, 1110, fill(cfg.share, { pct: vote.pct }), textStyle(34, '#ffffff')).setOrigin(0.5).setDepth(d).setAlpha(0);
-      scene.tweens.add({ targets: share, alpha: 1, duration: 200, delay: 120 });
-      after.push(share);
-    }
-  });
-  scene.time.delayedCall(stopAt + T.gets, () => {
-    hint.setText(fill(cfg.talentGets, { hero: vote.name, talent: vote.talent.label.toUpperCase() }));
-    hint.setStyle(textStyle(44, TEAM_COLORS[vote.pv.team].main, { wordWrap: { width: SAFE.centered.w - 40 }, lineSpacing: 10, align: 'center' }));
-    scene.tweens.add({ targets: hint, scale: { from: 1.25, to: 1 }, duration: 200, ease: 'Back.easeOut' });
-  });
-
-  // La caméra va chercher le héros dans l'arène : il scintille, confettis, étiquette au-dessus de lui.
-  scene.time.delayedCall(stopAt + T.fly, () => {
-    scene.tweens.add({ targets: [...titleItems, ...after, reel.container], alpha: 0, duration: 260 });
-    const sprite = unit ? ctx.spriteOf(unit.index) : undefined;
-    if (!sprite) return;
-    const half = scene.scale.width / (2 * FRAME_ZOOM);
-    ctx.frame?.(() => ({ x: Phaser.Math.Clamp(sprite.x, half, scene.scale.width - half), y: sprite.y - sprite.displayHeight * 0.4 }), FRAME_ZOOM);
-    scene.time.delayedCall(T.flight, () => {
-      const cam = scene.cameras.main;
-      const sx = (sprite.x - cam.worldView.x) * cam.zoom;
-      const sy = (sprite.y - sprite.displayHeight * 0.5 - cam.worldView.y) * cam.zoom;
-      sound.play('ding');
-      flash(scene, d + 5, 0.5);
-      confetti(scene, sx, sy, d + 3);
-      scene.tweens.add({ targets: sprite, scaleY: { from: sprite.scaleY * 0.7, to: sprite.scaleY }, duration: 260, ease: 'Back.easeOut' });
-      newTag(ctx, unit!, sprite);
-      scene.time.delayedCall(T.land, () => ctx.frame?.(null, 1));
-    });
-  });
-  scene.time.delayedCall(T.go, () => {
-    combat(ctx, [hint]);
-    scene.time.delayedCall(T.start - T.go, () => {
-      titleItems.forEach((o) => o.destroy());
-      after.forEach((o) => o.destroy());
-      reel.container.destroy();
-      ctx.go();
-    });
+  const sprite = unit ? ctx.spriteOf(unit.index) : undefined;
+  if (!unit || !sprite) return;
+  scene.time.delayedCall(450, () => {
+    const cam = scene.cameras.main;
+    const sx = (sprite.x - cam.worldView.x) * cam.zoom;
+    const sy = (sprite.y - sprite.displayHeight * 0.5 - cam.worldView.y) * cam.zoom;
+    sound.play('ding');
+    confetti(scene, sx, sy, d + 3);
+    scene.tweens.add({ targets: sprite, scaleY: { from: sprite.scaleY * 0.7, to: sprite.scaleY }, duration: 260, ease: 'Back.easeOut' });
+    newTag(ctx, unit, sprite);
   });
 }
 
@@ -357,13 +301,6 @@ function combat(ctx: OpeningContext, fadeOut: Phaser.GameObjects.GameObject[]): 
   const go = scene.add.text(CX, 760, 'COMBAT !', textStyle(110, '#ffe14a')).setOrigin(0.5).setDepth(ctx.uiDepth + 70).setScale(2.4).setAlpha(0);
   scene.tweens.add({ targets: go, scale: 1, alpha: 1, duration: 220, ease: 'Quad.easeOut' });
   scene.tweens.add({ targets: go, alpha: 0, delay: 520, duration: 220, onComplete: () => go.destroy() });
-}
-
-/** Éclair blanc bref (un seul par moment fort : pas de stroboscope). */
-function flash(scene: Phaser.Scene, depth: number, alpha: number): void {
-  const { width: w, height: h } = scene.scale;
-  const r = scene.add.rectangle(0, 0, w, h, 0xffffff, alpha).setOrigin(0).setDepth(depth);
-  scene.tweens.add({ targets: r, alpha: 0, duration: 220, onComplete: () => r.destroy() });
 }
 
 /** Hachage entier → [0, 1) : confettis identiques d'une lecture à l'autre, sans toucher au flux rand(). */
@@ -394,7 +331,7 @@ function newTag(ctx: OpeningContext, unit: Unit, sprite: Phaser.GameObjects.Spri
   const tag = scene.add.text(sprite.x, sprite.y, cfg.newTag, textStyle(28, '#ffe14a', { backgroundColor: '#d83b3b', padding: { x: 10, y: 6 } })).setOrigin(0.5, 1).setDepth(9805);
   scene.tweens.add({ targets: tag, scale: { from: 0.95, to: 1.12 }, duration: 260, yoyo: true, repeat: -1 });
   // Durée comptée avec le delta des minuteries (cohérente avec le reste de l'ouverture).
-  let left = T.start - T.go + T.flight + cfg.newTagSeconds * 1000;
+  let left = REVEAL_MS + cfg.newTagSeconds * 1000;
   const follow = (_time?: number, delta = 0) => {
     if (!tag.active) return;
     left -= delta;

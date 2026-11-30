@@ -1,27 +1,36 @@
-// Tests du testeur : à copier dans tests/ (imports relatifs à tests/). Ils ÉCHOUENT sur le code actuel.
+// Cas limites du vote relevés par le testeur, repris pour le vote de la journée (noms des héros, plus de numéros).
 import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/data';
-import { countVotes, parseArc, voteWinner } from '../src/data/arc';
+import { countDayVotes, dayAttribution, heroNames, recordDayVote, talentList } from '../src/data/arc';
+import { dayArc, GNOMES_WIN, GOBLINS_WIN, type DaySpec } from './fixtures/days';
 
 const data = loadGameData();
+const roster = ['grok', 'snik'].map((id) => ({ id, names: heroNames(data, id) }));
 
 describe('vote : cas limites (bugs testeur)', () => {
-  it('B1 un vote sans aucune voix est refusé (sinon l’option 1 gagne en silence, sans retour possible)', () => {
-    expect(() => voteWinner(['laser_goggles', 'magic_sword', 'grenades'], [0, 0, 0])).toThrow();
+  it('B1 un vote sans aucune voix ne récompense pas en silence : le départage est signalé', () => {
+    const a = dayArc(data, [{ winners: GNOMES_WIN }]);
+    expect(dayAttribution(a, 1, {}, data).noVotes).toBe(true);
   });
 
-  it('B2 des comptes qui ne correspondent pas aux options sont refusés (sinon upgrade undefined)', () => {
-    expect(() => voteWinner(['a', 'b'], [0, 0, 5])).toThrow();
+  it('B2 des voix pour un héros hors de l’arc, ou négatives, sont refusées', () => {
+    const a = dayArc(data, [{ winners: GNOMES_WIN }]);
+    expect(() => recordDayVote(a, 1, { morva: 3 }, data)).toThrow(/inconnu/);
+    expect(() => recordDayVote(a, 1, { grok: -1 }, data)).toThrow(/invalides/);
   });
 
-  it('B3 export multi-colonnes : le nombre de likes après le texte ne compte pas comme un vote', () => {
-    expect(countVotes('alice\ttrop bien la vidéo\t3\n', 3)).toEqual([0, 0, 0]);
+  it('B3 export multi-colonnes : seule la colonne du texte compte (pas le pseudo ni les likes)', () => {
+    expect(countDayVotes([{ platform: 'yt', text: 'alice\ttrop bien la vidéo\t3\n' }], roster).recognized).toBe(0);
+    expect(countDayVotes([{ platform: 'yt', text: 'grok_fan\tbravo\t12\n' }], roster).recognized).toBe(0);
+    expect(countDayVotes([{ platform: 'yt', text: 'alice\tsnik\t3\n' }], roster).totals).toEqual({ grok: 0, snik: 1 });
   });
 
-  it('B4 un héros à qui il ne reste qu’un talent peut encore le débloquer (plan ne doit pas planter)', () => {
-    const n = data.talents.bob.talents.length + data.talents.bob.reserve.length;
-    const episodes = Array.from({ length: n - 1 }, (_, i) => ({ number: i + 1, seed: String(i), winner: 'goblins', duration: 40, candidates: ['bob'], unlocked: 'bob' }));
-    episodes.push({ number: n, seed: 'x', winner: 'goblins', duration: 40, candidates: ['bob'], unlocked: null as never });
-    expect(() => parseArc({ id: 't', title: 't', heroes: ['bob', 'kevin', 'grok', 'snik'], episodes }, data)).not.toThrow();
+  it('B4 un héros à qui il ne reste qu’un talent peut encore le débloquer', () => {
+    const n = talentList(data, 'bob').length;
+    const days: DaySpec[] = [];
+    for (let k = 0; k < n - 1; k++) days.push({ winners: GOBLINS_WIN, unlocked: 'bob' }, { winners: GOBLINS_WIN, unlocked: 'kevin' });
+    days.push({ winners: GOBLINS_WIN });
+    const a = dayArc(data, days);
+    expect(dayAttribution(a, a.days.length, { bob: 4 }, data).winner).toBe('bob');
   });
 });

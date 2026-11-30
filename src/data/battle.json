@@ -192,7 +192,10 @@
     "launchDepth": 20,
     "densestCandidates": 6,
     "densestRadius": 20,
-    "pointMargin": 0.1
+    "pointMargin": 0.1,
+    "highlightGap": 8.5,
+    "quietBelow": 12,
+    "maxPending": 3
   },
   "ending": {
     "shrinkStart": 31,

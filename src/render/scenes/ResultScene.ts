@@ -1,23 +1,20 @@
-// Fin de vidéo (brief du 30/11/2026, plus d'écran MVP) : victoire et célébration courte dans l'arène (ArenaScene,
-// 2 s au plus), le rideau en pain d'épice se ferme sur « VOTE EN COMMENTAIRE » incrusté dans son pan haut (temps de
-// lecture), puis se rouvre directement sur la carte de vote « QUI DOIT RECEVOIR SON TALENT CACHÉ ? »,
-// toute dans la zone sûre des réseaux sociaux :
-//   0 - ≈ 3,5 s  trois cadeaux numérotés s'ouvrent l'un après l'autre sur les héros du camp perdant (nom, « 12 K.O. ») ;
-//   ensuite      « VOTE 1, 2 OU 3 EN COMMENTAIRE. » et « CELUI QUI A LE PLUS DE VOTES AURA SON AMÉLIORATION DEMAIN ! »,
-//                avec un long temps de lecture ;
-//   fin          un rideau nu se ferme puis se rouvre sur la première image de la vidéo : elle boucle.
-// Vidéos satellites (entraînement, replay, gag) : pas de vote, renvoi vers l'épisode du jour.
-// Pas de boutons : rejouer ou changer de seed se fait depuis la régie. En enregistrement, la fin du fondu clôt la vidéo.
+// Fin de manche (journée en 5 manches) : victoire et célébration courte dans l'arène (ArenaScene, le point s'ajoute au
+// compteur de la série), le rideau en pain d'épice se ferme sur « VOTE EN COMMENTAIRE » incrusté dans son pan haut
+// (temps de lecture), puis se rouvre sur la carte de vote de la journée, toute dans la zone sûre des réseaux sociaux :
+//   « QUEL HÉROS MÉRITE SON TALENT CACHÉ ? », le score de la série, les héros de l'arc (portrait, nom en grand) qui
+//   sautillent à tour de rôle, une seule ligne d'instruction « ÉCRIS LE NOM DE TON HÉROS ! » et l'heure de clôture ;
+//   fin : un rideau se ferme puis se rouvre sur la première image de la vidéo : elle boucle.
+// Le vote se fait par nom, sur les cinq vidéos de la journée ; c'est la défaite de la série qui décide quel camp reçoit
+// le talent caché (src/data/arc.ts). Pas de boutons : rejouer ou changer de seed se fait depuis la régie.
 import Phaser from 'phaser';
 import type { TeamId } from '../../data/schema';
 import { sound } from '../audio';
 import { closeCurtain, type CurtainPortrait, heroPortrait, openCurtain } from '../curtain';
-import { badgeText } from '../badge';
 import { FRAME_INSET, FRAME_SCALE, goldFrame, hasGoldFrame } from '../frame';
 import { manifest } from '../manifest';
 import { drawOpeningTitle, fill, lastOpeningTitle, OPENING_FRAME } from '../reveal';
 import { SAFE } from '../safeZone';
-import { fitIcon, revealOption } from '../slotMachine';
+import { fitIcon } from '../slotMachine';
 import { TEAM_COLORS, textStyle } from '../text';
 import type { ArenaParams } from './ArenaScene';
 
@@ -35,16 +32,16 @@ export interface ResultData {
   mvpName?: string;
   /** Arrivée depuis le rideau : il se rouvre sur l'écran. */
   curtain?: boolean;
-  /** Vidéo satellite (entraînement, replay, gag) : renvoi vers l'épisode du jour, jamais de vote. */
-  satellite?: boolean;
+  /** Score de la série une fois cette manche comptée (journée en 5 manches). */
+  series?: { gnomes: number; goblins: number };
 }
 
-/** Carte de vote : cadeaux qui s'ouvrent sur les héros (≈ 3,5 s), appel au vote, temps de lecture (ms). */
-const VOTE_MS = 11500;
+/** Carte de vote : les héros arrivent, puis long temps de lecture (ms). */
+const VOTE_MS = 9500;
 /** Réouverture du rideau sur l'écran de fin (ms). */
 const OPEN_MS = 800;
-/** Satellite : renvoi vers l'épisode du jour (ms). */
-const SATELLITE_MS = 4500;
+/** Sans carte de vote (match nul) : titre seul (ms). */
+const NO_VOTE_MS = 4500;
 /** Rideau de boucle : fermeture, pause fermée, réouverture sur la première image (ms). */
 const LOOP_CLOSE_MS = 900;
 const LOOP_HOLD_MS = 500;
@@ -52,8 +49,8 @@ const LOOP_OPEN_MS = 800;
 const LOOP_MS = LOOP_CLOSE_MS + LOOP_HOLD_MS + 120 + LOOP_OPEN_MS;
 /** Durée de l'écran de fin jusqu'à la dernière image (ms), avec carte de vote. */
 export const RESULT_HOLD_MS = VOTE_MS + LOOP_MS;
-/** Sans carte de vote (match nul, plus aucun héros à proposer) ou satellite. */
-export const RESULT_HOLD_NO_VOTE_MS = SATELLITE_MS + LOOP_MS;
+/** Sans carte de vote (match nul). */
+export const RESULT_HOLD_NO_VOTE_MS = NO_VOTE_MS + LOOP_MS;
 
 const CX = SAFE.centered.x + SAFE.centered.w / 2;
 
@@ -80,19 +77,17 @@ export class ResultScene extends Phaser.Scene {
   }
 
   create(r: ResultData): void {
-    // Match nul : pas de camp perdant, le vote est reporté (pas de carte). Sans vote préparé (aperçu sans arc, épisode
-    // pas encore figé), on propose d'office les héros du camp perdant. Un vrai épisode d'arc garde ses héros figés.
-    const vote = r.satellite || r.winner === 'draw' ? undefined : (r.params.episode?.vote ?? this.autoVote(r));
+    // Match nul : pas de vainqueur de manche, pas de carte. Sans arc, tous les héros engagés sont sur la carte.
+    const vote = r.winner === 'draw' ? undefined : (r.params.episode?.vote ?? this.autoVote(r));
     this.background(r.winner);
-    if (r.satellite) this.satelliteCard(r);
-    else if (vote?.candidates.length) this.voteCard(vote, r);
+    if (vote?.heroes.length) this.voteCard(vote, r);
     else this.noVote(r);
     // Même rideau que celui qui a fermé l'arène (« VOTE EN COMMENTAIRE » incrusté), qui se rouvre.
-    const engraved = !r.satellite && r.winner !== 'draw' ? manifest.staging.reveal.curtainVote : undefined;
+    const engraved = r.winner !== 'draw' ? manifest.staging.reveal.curtainVote : undefined;
     if (r.curtain) openCurtain(this, 150, OPEN_MS, { title: null, frame: false, engraved });
-    const hold = vote?.candidates.length ? RESULT_HOLD_MS : RESULT_HOLD_NO_VOTE_MS;
-    // Rideau de boucle : le premier héros proposé au vote dans le cadre, en couleurs.
-    const loopPortrait = heroPortrait(r.params, vote?.candidates[0]?.name);
+    const hold = vote?.heroes.length ? RESULT_HOLD_MS : RESULT_HOLD_NO_VOTE_MS;
+    // Rideau de boucle : un héros du camp vainqueur de la manche dans le cadre, en couleurs.
+    const loopPortrait = heroPortrait(r.params, vote?.heroes.find((h) => h.team === r.winner)?.name ?? vote?.heroes[0]?.name);
     this.time.delayedCall(hold - LOOP_MS, () => this.loopToFirstFrame(loopPortrait));
     // Boucle terminée : hors enregistrement, la page relance le combat (main.ts).
     if (!r.params.record) this.time.delayedCall(hold + 400, () => this.game.events.emit('episode-looped'));
@@ -143,18 +138,14 @@ export class ResultScene extends Phaser.Scene {
     }
   }
 
-  /** Vote d'aperçu : les héros du camp perdant, dans l'ordre du roster (pas d'exclusion sans arc). */
+  /** Vote d'aperçu (sans arc) : tous les héros engagés dans le combat. */
   private autoVote(r: ResultData): Vote | undefined {
-    if (r.winner === 'draw') return undefined;
     const roster = r.params.heroes ?? r.params.data.heroes;
-    const candidates = r.heroes
-      .filter((h) => h.team !== r.winner)
-      .flatMap((h) => {
-        const def = roster.find((e) => e.name === h.name);
-        return def ? [{ id: def.id, name: def.name, portrait: `unit_${def.visual}` }] : [];
-      })
-      .slice(0, 3);
-    return candidates.length ? { team: r.winner === 'gnomes' ? 'goblins' : 'gnomes', candidates } : undefined;
+    const heroes = r.heroes.flatMap((h) => {
+      const def = roster.find((e) => e.name === h.name);
+      return def ? [{ id: def.id, name: def.name, portrait: `unit_${def.visual}`, team: h.team }] : [];
+    });
+    return heroes.length ? { heroes } : undefined;
   }
 
   /** Plaque de titre en haut de la zone sûre (cadre du thème), texte réduit pour tenir dans la bande. */
@@ -168,82 +159,72 @@ export class ResultScene extends Phaser.Scene {
   }
 
   /**
-   * Carte de vote « Qui doit recevoir son talent caché ? », toute dans la zone sûre :
-   *   y 250 - 450   le titre dans sa plaque ;
-   *   y 480 - 1040  une carte par héros du camp perdant : numéro en haut à droite, cadeau qui s'ouvre sur son portrait,
-   *                 son nom et une ligne pour le mettre en avant (« 12 K.O. ») ;
-   *   y 1070 - 1240 l'appel au vote en commentaire, avec sa bulle, et la promesse (« … aura son amélioration demain ! »).
+   * Carte de vote de la journée, toute dans la zone sûre :
+   *   y 250 - 440   « QUEL HÉROS MÉRITE SON TALENT CACHÉ ? » dans sa plaque ;
+   *   y 470         le score de la série (« LUTINS 3 – 1 VILAINS · MANCHE 4/5 ») ;
+   *   y 520 - 1130  les héros, un rang par camp (vilains en haut, comme dans l'arène) : portrait et nom en grand,
+   *                 ils sautillent à tour de rôle ;
+   *   y 1160 - 1235 une seule ligne d'instruction (« ÉCRIS LE NOM DE TON HÉROS ! ») et l'heure de clôture.
    */
   private voteCard(vote: Vote, r: ResultData): void {
     const cfg = manifest.staging.reveal;
     const band = SAFE.centered;
-    this.titlePlaque(cfg.talentTitle, 350);
+    this.titlePlaque(cfg.talentTitle, 345, '#ffe14a', 52);
 
-    const n = vote.candidates.length;
-    const cardGap = 14;
-    const cardW = (band.w - cardGap * (n - 1)) / n;
-    const top = 480;
-    const cardH = 560;
-    const inner = cardW - 2 * FRAME_INSET.x;
-    let lastStop = 0;
-    vote.candidates.forEach((c, i) => {
-      const x = band.x + cardW / 2 + i * (cardW + cardGap);
-      const y = top + cardH / 2;
-      const card = this.add.container(x, y).setScale(0);
-      card.add(goldFrame(this, 0, 0, cardW, cardH) ?? this.add.rectangle(0, 0, cardW, cardH, 0x3d3555).setStrokeStyle(6, 0x000000));
-      if (n > 1) card.add(this.add.text(cardW / 2 - FRAME_INSET.x - 8, -cardH / 2 + FRAME_INSET.y + 4, String(i + 1), textStyle(66, '#ffe14a')).setOrigin(1, 0));
-      const hero = r.heroes.find((h) => h.name === c.name);
-      // Nom (couleur du camp) et la ligne qui le met en avant, en bas de la carte.
-      // La ligne tout en bas, le nom posé juste au-dessus (deux lignes au plus, réduit sinon) : jamais l'un sur l'autre.
-      const line = this.add.text(0, cardH / 2 - FRAME_INSET.y - 36, fill(cfg.talentLine, { hero: c.name.toUpperCase(), kills: hero?.kills ?? 0 }), textStyle(n > 2 ? 26 : 32, '#ffffff')).setOrigin(0.5);
-      this.fitWidth(line, inner - 12);
-      const name = this.add.text(0, line.y - line.displayHeight / 2 - 14, c.name.toUpperCase(), textStyle(n > 2 ? 30 : 40, TEAM_COLORS[vote.team].main, { align: 'center', lineSpacing: 10, wordWrap: { width: inner - 12 } })).setOrigin(0.5, 1);
-      this.fitWidth(name, inner - 12);
-      const maxH = 96;
-      if (name.displayHeight > maxH) name.setScale(Math.min(name.scaleX, maxH / name.height));
-      card.add([name, line]);
-      const delay = 150 + i * 150;
-      this.tweens.add({ targets: card, scale: 1, duration: 320, delay, ease: 'Back.easeOut' });
-      this.time.delayedCall(delay, () => sound.play('vote_pop'));
-      if (!this.textures.exists(c.portrait)) return;
-      // Cadeau (thème) qui s'ouvre sur le héros, l'un après l'autre ; sinon rouleau qui s'arrête sur lui.
-      const reveal = revealOption(this, {
-        x,
-        y: y - 90,
-        size: Math.min(280, inner + 20),
-        depth: 1,
-        pool: vote.candidates.map((o) => o.portrait).filter((k) => this.textures.exists(k)),
-        target: c.portrait,
-        frame: 0,
-        delay: 500 + i * 750,
-        spins: 6 + i * 2,
-        firstStep: 35,
-        stepGrowth: 7,
-        offset: i,
-        rarity: 'legendary',
-        tag: false,
+    // Score de la série, toujours visible.
+    const round = r.params.episode?.round;
+    const series = r.series;
+    if (series) {
+      const text = `${TEAM_COLORS.gnomes.label} ${series.gnomes} – ${series.goblins} ${TEAM_COLORS.goblins.label}${round ? `  ·  ${fill(manifest.staging.series.round, { n: `${round.round}/5` })}` : ''}`;
+      const t = this.add.text(CX, 478, text, textStyle(34, '#ffffff')).setOrigin(0.5);
+      this.fitWidth(t, band.w - 40);
+      const back = this.backing(CX, 478, Math.min(band.w, t.displayWidth + 60), t.displayHeight + 26);
+      back.setDepth(-1);
+      [t, back].forEach((o) => o.setAlpha(0));
+      this.tweens.add({ targets: [t, back], alpha: 1, duration: 250, delay: 200 });
+    }
+
+    // Un rang par camp : vilains en haut, lutins en bas (comme dans l'arène).
+    const rows = (['goblins', 'gnomes'] as const).map((team) => vote.heroes.filter((h) => h.team === team)).filter((row) => row.length);
+    const top = 530;
+    const rowH = 300;
+    const gap = 14;
+    const tiles: Phaser.GameObjects.Container[] = [];
+    rows.forEach((row, ri) => {
+      const n = row.length;
+      const w = Math.min(260, (band.w - gap * (n - 1)) / n);
+      const y = top + ri * (rowH + 10) + rowH / 2;
+      row.forEach((h, i) => {
+        const x = CX + (i - (n - 1) / 2) * (w + gap);
+        const tile = this.add.container(x, y).setScale(0);
+        tile.add(goldFrame(this, 0, 0, w, rowH) ?? this.add.rectangle(0, 0, w, rowH, 0x3d3555).setStrokeStyle(6, 0x000000));
+        if (this.textures.exists(h.portrait)) {
+          const pic = this.add.image(0, -40, h.portrait, 0);
+          fitIcon(pic, Math.min(170, w - 50));
+          tile.add(pic);
+          // Ils sautillent à tour de rôle (même rythme à chaque lecture).
+          const k = tiles.length;
+          this.tweens.add({ targets: pic, y: -64, duration: 220, yoyo: true, ease: 'Quad.easeOut', delay: 900 + k * 420, repeat: -1, repeatDelay: vote.heroes.length * 420 - 440 });
+        }
+        const name = this.add.text(0, rowH / 2 - FRAME_INSET.y - 40, h.name.toUpperCase(), textStyle(34, TEAM_COLORS[h.team].main, { align: 'center', wordWrap: { width: w - 2 * FRAME_INSET.x - 8 }, lineSpacing: 4 })).setOrigin(0.5);
+        this.fitWidth(name, w - 2 * FRAME_INSET.x - 8);
+        if (name.displayHeight > 92) name.setScale(Math.min(name.scaleX, 92 / name.height));
+        tile.add(name);
+        const delay = 150 + tiles.length * 110;
+        this.tweens.add({ targets: tile, scale: 1, duration: 300, delay, ease: 'Back.easeOut' });
+        this.time.delayedCall(delay, () => sound.play('vote_pop'));
+        tiles.push(tile);
       });
-      lastStop = Math.max(lastStop, reveal.stopsAt);
-      reveal.container.setScale(0);
-      this.tweens.add({ targets: reveal.container, scale: 1, duration: 320, delay, ease: 'Back.easeOut' });
-      this.time.delayedCall(reveal.stopsAt, () => this.tweens.add({ targets: card, scale: { from: 1.08, to: 1 }, duration: 180, ease: 'Back.easeOut' }));
     });
 
-    // Appel au vote, sous les cartes, dans le même cadre, avec sa bulle de commentaire à gauche et l'heure de clôture.
-    const numbers = n === 1 ? '1' : `${vote.candidates.slice(0, -1).map((_, i) => i + 1).join(', ')} OU ${n}`;
-    const callText = n === 1 ? fill(cfg.talentGets, { hero: vote.candidates[0].name.toUpperCase() }) : fill(cfg.talentCall, { numbers }).replace('1, 2 OU 3', numbers);
-    const close =
-      n > 1 && cfg.talentPromise
-        ? cfg.talentPromise
-        : r.params.publish?.voteClose && n > 1 && cfg.voteCloses
-          ? fill(cfg.voteCloses, { time: r.params.publish.voteClose.replace(':', ' H ') })
-          : '';
-    const callY = 1158;
-    const bubbleSize = this.textures.exists('ui_bubble') ? 84 : 0;
+    // Une seule ligne d'instruction, avec la bulle de commentaire, et l'heure de clôture du vote.
+    const callY = 1182;
+    const close = vote.close && cfg.voteCloses ? fill(cfg.voteCloses, { time: vote.close.replace(':', ' H ') }) : '';
+    const bubbleSize = this.textures.exists('ui_bubble') ? 72 : 0;
     const callW = band.w - 2 * FRAME_INSET.x - 24 - bubbleSize - (bubbleSize ? 16 : 0);
-    const call = this.add.text(0, callY - (close ? 34 : 0), callText, textStyle(30, '#ffe14a', { wordWrap: { width: callW - 20 }, lineSpacing: 14, align: 'center' })).setOrigin(0.5);
+    const call = this.add.text(0, callY - (close ? 20 : 0), cfg.talentCall, textStyle(38, '#ffe14a', { align: 'center' })).setOrigin(0.5);
     this.fitWidth(call, callW - 20);
-    const sub = close ? this.add.text(0, callY + 34, close, textStyle(26, '#ffffff', { align: 'center', lineSpacing: 8 })).setOrigin(0.5) : undefined;
+    const sub = close ? this.add.text(0, callY + 30, close, textStyle(24, '#ffffff', { align: 'center' })).setOrigin(0.5) : undefined;
     if (sub) this.fitWidth(sub, callW - 20);
     const textW = Math.max(call.displayWidth, sub?.displayWidth ?? 0);
     const groupW = bubbleSize + (bubbleSize ? 16 : 0) + textW;
@@ -257,30 +238,15 @@ export class ResultScene extends Phaser.Scene {
       callItems.push(bubble);
       this.tweens.add({ targets: bubble, y: callY - 8, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
-    const callH = Math.min(190, Math.max(call.displayHeight + (sub ? sub.displayHeight + 12 : 0), bubbleSize) + 2 * FRAME_INSET.y + 20);
+    const callH = Math.min(120, Math.max(call.displayHeight + (sub ? sub.displayHeight + 8 : 0), bubbleSize) + 2 * FRAME_INSET.y + 8);
     const callFrame = goldFrame(this, CX, callY, band.w, callH);
     if (callFrame) callItems.unshift(callFrame.setDepth(-1));
     else if (cfg.textBacking) callItems.unshift(this.backing(CX, callY, band.w, callH));
     callItems.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0));
     call.setScale(call.scale * 0.4);
-    const at = (lastStop || 500 + (n - 1) * 750 + 600) + 400;
+    const at = 150 + tiles.length * 110 + 350;
     this.tweens.add({ targets: callItems, alpha: 1, duration: 200, delay: at });
     this.tweens.add({ targets: call, scale: call.scale / 0.4, duration: 300, ease: 'Back.easeOut', delay: at });
-  }
-
-  /** Satellite : son badge en haut, puis le renvoi vers l'épisode du jour, avec la bulle de commentaire. */
-  private satelliteCard(r: ResultData): void {
-    const cfg = manifest.staging.reveal;
-    const kind = r.params.publish?.kind ?? 'training';
-    this.titlePlaque(badgeText(kind, r.params.publish?.day), 350, '#d8d0e8', 44);
-    const items = this.titlePlaque(cfg.satelliteCall, 720, '#ffe14a', 66);
-    if (this.textures.exists('ui_bubble')) {
-      const bubble = this.add.image(CX, 960, 'ui_bubble').setAlpha(0);
-      fitIcon(bubble, 160);
-      this.tweens.add({ targets: bubble, alpha: 1, duration: 200, delay: 300 });
-      this.tweens.add({ targets: bubble, y: 948, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      items.push(bubble);
-    }
   }
 
   /** Pas de vote : match nul (vote reporté) ou plus aucun héros à proposer. */
@@ -288,10 +254,7 @@ export class ResultScene extends Phaser.Scene {
     const cfg = manifest.staging.reveal;
     const title = r.winner === 'draw' ? cfg.draw : fill(cfg.victory, { team: TEAM_COLORS[r.winner].label });
     this.titlePlaque(title, 420, r.winner === 'draw' ? '#ffffff' : TEAM_COLORS[r.winner].main, 66);
-    if (r.params.episode) {
-      const p = this.add.text(CX, 700, cfg.postponed, textStyle(40, '#ffe14a', { wordWrap: { width: SAFE.centered.w - 40 } })).setOrigin(0.5).setAlpha(0);
-      this.tweens.add({ targets: p, alpha: 1, duration: 250, delay: 600 });
-    }
+
     this.celebrate(r);
   }
 
@@ -324,7 +287,7 @@ export class ResultScene extends Phaser.Scene {
    */
   private loopToFirstFrame(portrait?: CurtainPortrait): void {
     const { width: w, height: h } = this.scale;
-    // Sans héros à montrer (satellite, nul) : rideau sans cadre plutôt qu'un cadre vide.
+    // Sans héros à montrer (match nul) : rideau sans cadre plutôt qu'un cadre vide.
     const look = portrait ? { title: null, portrait } : { title: null, frame: false };
     closeCurtain(
       this,

@@ -14,6 +14,8 @@ export interface BattleSummary {
   heroKills: Record<string, number>;
   /** Dernier héros debout, seul contre tous à un moment ? */
   lastStand: boolean;
+  /** Plus long moment sans temps fort (signature, talent, incident, retournement de jauge), en s. */
+  maxQuiet: number;
 }
 
 export interface BenchReport {
@@ -33,11 +35,20 @@ export interface BenchReport {
 export const COMEBACK_LEAD = 0.2;
 export const TARGET_WINDOW: [number, number] = [35, 45];
 
+/** Au-delà de ce temps sans temps fort (s), le scout pénalise la seed (audit de rétention). */
+export const MAX_QUIET = 12;
+
 export function simulate(data: GameData, setup: BattleSetup): BattleSummary {
   const battle = new Battle(data, setup);
   let lastStand = false;
+  let lastHighlight = Math.max(0, data.battle.events.firstAt);
+  let maxQuiet = 0;
   while (!battle.result) {
     battle.step();
+    if (battle.lastHighlightAt > lastHighlight) {
+      maxQuiet = Math.max(maxQuiet, battle.lastHighlightAt - lastHighlight);
+      lastHighlight = battle.lastHighlightAt;
+    }
     if (!lastStand && battle.tick % 15 === 0) {
       for (const team of ['gnomes', 'goblins'] as const) {
         const mine = battle.alive(team);
@@ -68,6 +79,7 @@ export function simulate(data: GameData, setup: BattleSetup): BattleSummary {
     comeback: loserMaxLead >= COMEBACK_LEAD,
     heroKills,
     lastStand,
+    maxQuiet: Math.max(maxQuiet, result.duration - lastHighlight),
   };
 }
 
@@ -105,9 +117,12 @@ export function endType(s: BattleSummary): 'lastStand' | 'comeback' | 'timeout' 
 
 export const END_LABEL = { lastStand: 'héros seul contre tous', comeback: 'retournement', timeout: 'aux points', blowout: 'écrasement', close: 'serré' } as const;
 
-/** Score du scout : spectacle, divisé par deux si la fin ressemble à celle de l'épisode précédent. */
+/**
+ * Score du scout : spectacle, divisé par deux si la fin ressemble à celle de la manche précédente, et réduit si le
+ * combat reste plus de 12 s sans temps fort.
+ */
 export function scoutScore(s: BattleSummary, previous?: string): number {
-  return spectacleScore(s) * (previous && endType(s) === previous ? 0.5 : 1);
+  return spectacleScore(s) * (previous && endType(s) === previous ? 0.5 : 1) * (s.maxQuiet > MAX_QUIET ? 0.5 : 1);
 }
 
 /** Note de spectacle : sert à repérer les seeds à rejouer (retournement, héros seul contre tous). */
@@ -132,48 +147,68 @@ export function formatReport(r: BenchReport): string {
   ].join('\n');
 }
 
-/**
- * Meilleur moment d'un combat (s de combat), pour le replay au ralenti : la seconde la plus chargée, où un K.O. de
- * héros vaut 6 morts de troupe et un talent caché ou une signature 4. Avant la fin du combat, jamais dans les 4
- * premières secondes. Même seed, même état : même moment.
- */
-export function bestMoment(data: GameData, setup: BattleSetup): number {
-  const battle = new Battle(data, setup);
-  const score = new Map<number, number>();
-  const add = (t: number, v: number) => score.set(Math.floor(t), (score.get(Math.floor(t)) ?? 0) + v);
-  while (!battle.result) {
-    battle.step();
-    for (const e of battle.events) {
-      if (e.type === 'death') add(battle.time, battle.units[e.unit].hero ? 6 : 1);
-      else if (e.type === 'special' && (e.talent || battle.units[e.unit].abilities.find((a) => a.id === e.ability)?.signature)) add(battle.time + (e.windup ?? 0), 4);
-    }
-  }
-  let best = Math.min(10, battle.time);
-  let top = -1;
-  for (let t = 4; t < battle.time - 1; t++) {
-    // Fenêtre de 3 s centrée sur t : un moment, pas une seconde isolée.
-    const v = (score.get(t - 1) ?? 0) + (score.get(t) ?? 0) * 1.5 + (score.get(t + 1) ?? 0);
-    if (v > top) {
-      top = v;
-      best = t + 0.5;
-    }
-  }
-  return best;
+// ------------------------------------------------------------------ composition d'une journée (scout)
+
+export type ScoutedRow = BattleSummary & { score: number; endType: ReturnType<typeof endType> };
+
+export interface DayPlan {
+  /** Une ligne du scout par manche restante, dans l'ordre. */
+  rows: ScoutedRow[];
+  /** Score de la série après chaque manche (depuis le score de départ). */
+  scores: { gnomes: number; goblins: number }[];
+  /** La série arrive à 2–2 avant la dernière manche. */
+  suspense: boolean;
 }
 
 /**
- * Seeds des satellites d'entraînement : les meilleures après celle de l'épisode officiel, en évitant les fins trop
- * semblables (une fin déjà prise, celle de l'officiel comprise, n'est reprise que s'il ne reste rien d'autre).
+ * Le scout compose la journée : parmi les combats simulés (même état des héros pour les cinq manches, donc chaque
+ * seed vaut pour n'importe quelle manche), il choisit l'ordre des vainqueurs qui garde le plus de suspense (idéalement
+ * 2–2 avant la manche 5, jamais 3–0 après trois manches si on peut l'éviter), puis les plus beaux combats pour chaque
+ * manche, sans deux fins semblables d'affilée. `start` : score déjà acquis (journée commencée) ; `previousEnd` : fin
+ * de la dernière manche jouée.
  */
-export function pickSatellites<T extends BattleSummary & { score: number }>(rows: readonly T[], count: number, officialSeed?: string, officialEnd?: string): T[] {
-  const pool = [...rows].filter((r) => String(r.seed) !== officialSeed && r.winner !== 'draw').sort((a, b) => b.score - a.score);
-  const used = new Set<string>(officialEnd ? [officialEnd] : []);
-  const out: T[] = [];
-  while (out.length < count && pool.length) {
-    const i = pool.findIndex((r) => !used.has(endType(r)));
-    const [row] = pool.splice(i >= 0 ? i : 0, 1);
-    used.add(endType(row));
-    out.push(row);
+export function composeDay(rows: readonly ScoutedRow[], left: number, start = { gnomes: 0, goblins: 0 }, previousEnd?: string): DayPlan | undefined {
+  const pools = {
+    gnomes: rows.filter((r) => r.winner === 'gnomes').sort((a, b) => b.score - a.score),
+    goblins: rows.filter((r) => r.winner === 'goblins').sort((a, b) => b.score - a.score),
+  };
+  const total = start.gnomes + start.goblins + left;
+  let best: { value: number; plan: DayPlan } | undefined;
+  for (let mask = 0; mask < 1 << left; mask++) {
+    const seq = Array.from({ length: left }, (_, i) => ((mask >> i) & 1 ? 'goblins' : 'gnomes') as 'gnomes' | 'goblins');
+    if (seq.filter((t) => t === 'gnomes').length > pools.gnomes.length || seq.filter((t) => t === 'goblins').length > pools.goblins.length) continue;
+    // Suspense : pénalités pour une série jouée d'avance.
+    const score = { ...start };
+    const scores: { gnomes: number; goblins: number }[] = [];
+    let penalty = 0;
+    seq.forEach((t) => {
+      score[t]++;
+      scores.push({ ...score });
+      const played = score.gnomes + score.goblins;
+      const lead = Math.abs(score.gnomes - score.goblins);
+      if (played === 3 && lead === 3) penalty += 6;
+      if (played === total - 1 && lead !== 0) penalty += 3;
+      if (lead > total - played) penalty += 2; // série pliée avant la fin
+    });
+    // Les plus beaux combats, sans deux fins semblables d'affilée.
+    const used = new Set<string>();
+    const picked: ScoutedRow[] = [];
+    let prev = previousEnd;
+    let value = -penalty * 10;
+    for (const t of seq) {
+      const pool = pools[t].filter((r) => !used.has(String(r.seed)));
+      const row = pool.find((r) => r.endType !== prev) ?? pool[0];
+      if (!row) break;
+      if (row.endType === prev) value -= 1;
+      used.add(String(row.seed));
+      picked.push(row);
+      value += row.score;
+      prev = row.endType;
+    }
+    if (picked.length !== left) continue;
+    const beforeLast = scores.length >= 2 ? scores[scores.length - 2] : start;
+    const suspense = beforeLast.gnomes === beforeLast.goblins;
+    if (!best || value > best.value) best = { value, plan: { rows: picked, scores, suspense } };
   }
-  return out;
+  return best?.plan;
 }

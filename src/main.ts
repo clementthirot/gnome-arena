@@ -1,22 +1,21 @@
 // Point d'entrée navigateur.
 //   ?seed=53            rejoue un combat précis
-//   ?arc=arc1&ep=3      épisode 3 de l'arc : seed, héros, talents et événements de l'arc, carte de vote en fin
-//   ?kind=training      type de vidéo (badge dès la première seconde) : official (défaut), training (autre seed, état
-//                       du jour, sans vote), replay (ralenti du meilleur moment de l'épisode officiel), gag (scénette
-//                       et premières secondes) ; les satellites finissent sur « Vote dans l'épisode du jour ! »
-//   ?day=7              jour affiché sur le badge (par défaut : numéro de l'épisode) ; ?close=18:00 heure de clôture du vote
+//   ?arc=arc1&ep=3      épisode 3 de l'arc (manche 3 de la journée 1) : seed, héros, talents et événements de l'arc,
+//                       compteur de la série dans l'arène, carte de vote de la journée en fin
+//   ?round=5&score=2-2  sans arc : manche et score de la série (lutins-vilains) pour essayer le compteur ; ?day=7 la journée
+//   ?close=23:00        heure de clôture du vote affichée sur la carte
 //   ?talents=carl:t_onde+t_colere   talents cachés à la main (essais ; s'ajoutent à ceux de l'arc)
-//   ?record=1           enregistre la vidéo (1080 x 1920) et la télécharge à la fin de l'écran de vote
+//   ?record=1           enregistre la vidéo (1080 x 1920) et la télécharge à la fin de la boucle ; nom de fichier avec la
+//                       journée et la manche (arc1-j03-m2-seed…)
 //   ?up=bob:magic_sword+grenades,snik:laser_goggles   équipe des héros à la main (essais ; s'ajoute aux upgrades de l'arc)
 //   ?speed=2            accélère l'affichage (touches 1, 2, 3, 4, 8 en cours de combat)
 //   (barre du bas)      tête de lecture, au toucher ou à la souris, cachée après 3 s : lecture/pause, vitesse ×1 à ×4, aller à un moment (flèches : ±5 s) ; ?scrub=0 la masque
 //   ?mode=bench         mode accéléré sans rendu (Web Worker) : durée moyenne, victoires, retournements
 //   ?mode=sound         page d'écoute : chaque son du manifeste audio (fichiers et synthé), note, source, liste « à remplacer »
-//   ?intro=0            passe l'intro (face-à-face, titre, révélation du vote)
+//   ?intro=0            passe l'intro (scénette, révélation du vote)
 //   ?intro=slow         intro au ralenti (×0,4) pour l'inspecter ; le combat repart à vitesse normale
 //   ?draft=<json>       réglages d'arc en brouillon, pour un épisode pas encore figé (aperçu de la régie)
-//   ?vote=kevin,snik    héros proposés au vote en brouillon (aperçu de la régie)
-//   ?prev=kevin:t_etoile:120,340,95   talent débloqué au vote précédent, à révéler en ouverture (essais ; talent et voix facultatifs)
+//   ?prev=gobbo:t_onde:2-3   talent débloqué la veille et score de la série perdue, à révéler en ouverture (essais)
 //   ?finale=gifts       fin de combat forcée : blizzard, gifts (cadeaux explosifs), invasion (le public) ; sans paramètre, elles tournent d'une seed à l'autre
 //   ?scene=piles        scénette d'ouverture (src/data/scenettes.json) ; dans un arc : réglages de l'épisode, sinon elle tourne
 //   ?theme=noel         thème visuel (src/render/themes/noel.json) : mêmes règles, autres assets ; Noël par défaut, ?theme=base pour le thème de base
@@ -26,11 +25,10 @@ import Phaser from 'phaser';
 import { startRecording } from './capture/recorder';
 import { sound } from './render/audio';
 import { loadGameData, type GameData } from './data';
-import { episodeSetup, heroTeam, killsBefore, normalizeUpgrades, parseArc, previousVote, talentList, type PreviousVote } from './data/arc';
+import { dayOf, episodeSetup, heroTeam, isDecisive, killsBefore, normalizeUpgrades, parseArc, previousVote, roundOf, ROUNDS_PER_DAY, scoreBefore, talentList, type PreviousVote, type Score } from './data/arc';
 import { Battle } from './sim/battle';
-import type { ArenaParams, VideoKind, VoteCandidate } from './render/scenes/ArenaScene';
+import type { ArenaParams, VoteCandidate } from './render/scenes/ArenaScene';
 import { ArenaScene, battleSetup } from './render/scenes/ArenaScene';
-import { bestMoment } from './tools/metrics';
 import { BootScene } from './render/scenes/BootScene';
 import { ResultScene } from './render/scenes/ResultScene';
 import { startBenchPage } from './tools/benchPage';
@@ -94,8 +92,10 @@ async function main() {
   }
 
   if (arena.record) {
-    game.events.once(Phaser.Core.Events.READY, () => {
-      const name = [params.get('arc'), arena.episode && `ep${String(arena.episode.number).padStart(2, '0')}`, `seed${arena.seed}`].filter(Boolean).join('-');
+    // L'enregistrement démarre avec la scène de combat (sa première image) : pas d'écran noir de chargement.
+    game.events.once('arena-ready', () => {
+      const r = arena.episode?.round;
+      const name = [params.get('arc'), r && `j${String(r.day).padStart(2, '0')}-m${r.round}`, `seed${arena.seed}`].filter(Boolean).join('-');
       const badge = document.createElement('div');
       badge.style.cssText = 'position:fixed;top:8px;left:8px;color:#ff5050;font:12px "Pixelify Sans",monospace;z-index:10';
       document.body.append(badge);
@@ -137,7 +137,6 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
   const manual = parseUpgrades(params.get('up'), data);
   const manualTalents = parseUpgrades(params.get('talents'), data);
   const prev = parsePreviousVote(params.get('prev'), data);
-  const kind = parseKind(params.get('kind'));
   // Réglages de lecture, avec ou sans arc (un enregistrement se joue toujours à vitesse 1, intro comprise).
   const playback = {
     speed: record ? 1 : speed,
@@ -153,7 +152,11 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       return hero;
     });
     const talents = prev ? mergeUpgrades(manualTalents, { [prev.recipient]: [prev.talent] }) : manualTalents;
-    const base: ArenaParams = {
+    const r = Math.min(ROUNDS_PER_DAY, Math.max(1, Number(params.get('round')) || 1));
+    const day = Number(params.get('day')) || 1;
+    const score = parseScore(params.get('score')) ?? { gnomes: 0, goblins: 0 };
+    const roster = heroes ?? data.heroes.filter((h) => h.active);
+    return {
       data,
       heroes,
       seed: params.get('seed') ?? String(Math.floor(Math.random() * 100000)),
@@ -163,10 +166,14 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       biome: params.get('biome') ?? theme.biome,
       // Les fins tournent d'une seed à l'autre (blizzard, cadeaux, public) ; ?finale= en force une.
       finale: finaleParam(params),
-      episode: prev ? { number: Number(params.get('ep')) || 2, previousVote: prev } : undefined,
+      episode: {
+        number: (day - 1) * ROUNDS_PER_DAY + r,
+        previousVote: prev ?? null,
+        round: { day, round: r, score, decisive: r === ROUNDS_PER_DAY && score.gnomes === score.goblins },
+        vote: { heroes: roster.map((h) => voteCandidate(data, h.id)), close: params.get('close') ?? undefined },
+      },
       scenette: params.get('scene') ?? undefined,
     };
-    return withPublishing(base, kind, Number(params.get('day')) || base.episode?.number, params.get('close') ?? undefined);
   }
   // Relais de la régie en développement ; en ligne, version modifiée sur cet appareil ou celle du dépôt.
   const raw = await findArc(arcId);
@@ -180,17 +187,14 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
   }
   const number = Number(params.get('ep') ?? arc.episodes.length + 1);
   const ep = arc.episodes.find((e) => e.number === number);
-  // Aperçu de la régie : réglages et vote pas encore enregistrés (seulement pour un épisode non figé).
+  // Aperçu de la régie : réglages pas encore enregistrés (seulement pour un épisode non figé).
   const draft = params.get('draft');
   if (draft && !ep) arc = parseArc({ ...arc, settings: JSON.parse(draft) }, data);
-  const draftVote = !ep ? params.get('vote')?.split(',').filter(Boolean) : undefined;
-  // Un satellite d'entraînement rejoue l'état du jour sur une autre seed : jamais celle de l'épisode officiel.
-  const seed = params.get('seed') ?? (kind === 'training' ? undefined : ep?.seed) ?? String(Math.floor(Math.random() * 100000));
+  const seed = params.get('seed') ?? ep?.seed ?? String(Math.floor(Math.random() * 100000));
   // Réglages de la régie (copie figée avec l'épisode, sinon réglages courants de l'arc), talents et malus du jour.
   const episode = episodeSetup(arc, number, seed, data);
-  const candidates = ep?.candidates ?? draftVote;
-  const voteTeam = candidates?.length ? heroTeam(data, candidates[0]) : undefined;
-  const base: ArenaParams = {
+  const score = parseScore(params.get('score')) ?? scoreBefore(arc, number);
+  return {
     data: episode.data,
     seed,
     ...playback,
@@ -206,42 +210,26 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       gm: episode.gm,
       arcKills: Object.fromEntries(Object.entries(killsBefore(arc, number)).map(([id, k]) => [data.heroes.find((h) => h.id === id)?.name ?? id, k])),
       expected: ep && params.get('seed') === null && !manual && !manualTalents ? { winner: ep.winner, duration: ep.duration } : undefined,
-      vote: candidates?.length && voteTeam ? { team: voteTeam, candidates: candidates.map((id) => voteCandidate(data, id)) } : undefined,
+      round: { day: dayOf(number), round: roundOf(number), score, decisive: isDecisive(number, score) },
+      vote: { heroes: arc.heroes.map((id) => voteCandidate(data, id)), close: params.get('close') ?? arc.publishing.voteClose },
     },
   };
-  return withPublishing(base, kind, Number(params.get('day')) || number, params.get('close') ?? arc.publishing.voteClose);
 }
 
-function parseKind(value: string | null): VideoKind {
-  if (!value || value === 'official') return 'official';
-  if (value === 'training' || value === 'replay' || value === 'gag') return value;
-  throw new Error(`?kind= : type de vidéo inconnu ${value} (official, training, replay, gag)`);
+/** ?score=2-1 : manches gagnées par les lutins puis par les vilains. */
+function parseScore(value: string | null): Score | undefined {
+  if (!value) return undefined;
+  const m = /^(\d)-(\d)$/.exec(value);
+  if (!m) throw new Error(`?score= : attendu « lutins-vilains », par exemple 2-1 (reçu ${value})`);
+  return { gnomes: Number(m[1]), goblins: Number(m[2]) };
 }
 
-/** Héros de la carte de vote, avec son portrait. */
+/** Héros de la carte de vote, avec son portrait et son camp. */
 function voteCandidate(data: GameData, id: string): VoteCandidate {
   const hero = data.heroes.find((h) => h.id === id);
-  if (!hero) throw new Error(`héros inconnu sur la carte de vote : ${id}`);
-  return { id, name: hero.name, portrait: `unit_${hero.visual}` };
-}
-
-/**
- * Type de vidéo et badge. Un satellite ne porte jamais le vote (pas de carte, renvoi vers l'épisode du jour) ; le
- * replay rejoue l'épisode officiel au ralenti, à partir de son meilleur moment.
- */
-function withPublishing(p: ArenaParams, kind: VideoKind, day: number | undefined, voteClose: string | undefined): ArenaParams {
-  const out: ArenaParams = { ...p, publish: { kind, day, voteClose } };
-  if (kind === 'official') return out;
-  if (out.episode) out.episode = { ...out.episode, vote: undefined, expected: kind === 'replay' ? out.episode.expected : undefined };
-  if (kind === 'replay') {
-    const t = bestMoment(p.data, battleSetup(p));
-    out.replay = { from: Math.max(0, t - 2.5), length: 6, slow: 0.5 };
-    // Rattrapage muet jusqu'au meilleur moment (caché par le rideau « REPLAY »), puis lecture au ralenti.
-    out.seek = out.replay.from;
-    out.speed = out.replay.slow;
-    out.skipIntro = true;
-  }
-  return out;
+  const team = heroTeam(data, id);
+  if (!hero || !team) throw new Error(`héros inconnu sur la carte de vote : ${id}`);
+  return { id, name: hero.name, portrait: `unit_${hero.visual}`, team };
 }
 
 /**
@@ -292,27 +280,16 @@ function mergeUpgrades(a: Record<string, string[]> | undefined, b: Record<string
   return out;
 }
 
-/**
- * ?prev=kevin:t_etoile:120,340,95 : talent débloqué au vote précédent (essais de la révélation). Sans talent : son
- * premier talent caché. Le héros débloqueur occupe la place de la plus grosse voix ; les autres places reviennent aux
- * autres héros de son camp.
- */
+/** ?prev=gobbo:t_onde:2-3 : talent débloqué la veille (sans talent : son premier) et score de la série perdue par son camp. */
 function parsePreviousVote(value: string | null, data: GameData): PreviousVote | undefined {
   if (!value) return undefined;
-  const [recipient = '', asked = '', counts] = value.split(':');
+  const [recipient = '', asked = '', score] = value.split(':');
   const team = heroTeam(data, recipient);
   if (!team) throw new Error(`?prev= : héros inconnu ${recipient} (connus : ${data.heroes.map((h) => h.id).join(', ')})`);
   const talent = asked || talentList(data, recipient)[0];
   if (!talent || !data.equipment.some((e) => e.id === talent && e.talent)) throw new Error(`?prev= : talent inconnu ${talent ?? ''} (src/data/talents.json)`);
-  const votes = counts ? counts.split(',').map(Number) : null;
-  if (votes && (votes.length < 2 || votes.length > 3 || votes.some((v) => !Number.isInteger(v) || v < 0) || !votes.some((v) => v > 0))) {
-    throw new Error(`?prev= : voix invalides ${counts} (2 ou 3 nombres, au moins une voix)`);
-  }
-  const roster = theme.heroes ?? data.heroes.filter((h) => h.active).map((h) => h.id);
-  const others = roster.filter((id) => id !== recipient && heroTeam(data, id) === team);
-  const winnerAt = votes ? votes.indexOf(Math.max(...votes)) : 0;
-  const candidates = votes ? votes.map((_, i) => (i === winnerAt ? recipient : others.shift() ?? recipient)) : [recipient];
-  return { recipient, team, talent, candidates, votes };
+  const s = parseScore(score?.replace(/[–—]/, '-') ?? null);
+  return { recipient, team, talent, ...(s ? { score: s } : { score: team === 'gnomes' ? { gnomes: 2, goblins: 3 } : { gnomes: 3, goblins: 2 } }) };
 }
 
 main().catch((e) => {

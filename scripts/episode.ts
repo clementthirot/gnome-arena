@@ -1,46 +1,60 @@
-// Gestion du feuilleton : npm run episode -- <commande> [options]
+// Gestion du feuilleton, une journée = 5 manches : npm run episode -- <commande> [options]
 //
-//   status                                  état de l'arc, talents des héros, prévisibilité
-//   scout  [--runs 100] [--from 1000]       meilleures seeds pour le prochain épisode officiel
-//   plan   --seed 47 [--candidates kevin,bob]
-//                                           fige le prochain épisode (vérifie le combat) ; sans --candidates,
-//                                           les héros du camp perdant, sans celui qui vient de débloquer un talent
-//   vote   --votes 120,340,95 | --comments officiel.txt,satellite1.txt
-//                                           compte le vote (numéros 1 à 3 ou noms des héros, une voix par auteur)
-//   unvote [--ep 3]                         annule le dernier vote compté (tant que l'épisode suivant n'est pas figé)
-//   gm     --event malediction --hero carl  déclenche un événement maître du jeu sur le prochain épisode
+//   status                                  état de l'arc, talents des héros, journées et séries, prévisibilité
+//   scout  [--runs 60] [--from 2000]        compose les manches restantes de la journée (suspense de la série)
+//   plan   [--seeds 2001,2004,2010,2003,2017] [--runs 60] [--from 2000]
+//                                           fige les manches restantes de la journée (vérifie chaque combat) ;
+//                                           sans --seeds, celles que le scout compose ; écrit les légendes dans
+//                                           publication/<arc>/jour-DD/
+//   vote   --comments tiktok=tt.txt,youtube=yt.txt [--set grunge=12,carl=3]
+//                                           compte le vote de la journée (noms des héros, une voix par personne et
+//                                           par plateforme), affiche voix par héros et par plateforme ; --yes pour
+//                                           valider (sinon rien n'est écrit)
+//   unvote [--day 2]                        annule le dernier vote validé (tant que la journée suivante n'a pas commencé)
+//   gm     --event malediction --hero carl  déclenche un événement maître du jeu sur la prochaine journée
 //   new-arc --id arc2 --title "..." [--heroes bob,kevin,...] [--theme noel]   (refusé tant qu'un arc est ouvert)
 //   close                                   clôt l'arc en cours
 //
 // --arc arc1 choisit l'arc (par défaut : le seul arc ouvert).
 //
 // Règles (src/data/arc.ts, communes avec la régie) :
-//   - le public vote pour un héros du camp perdant, qui débloque son prochain talent (src/data/talents.json) ;
-//   - celui qui vient de débloquer un talent n'est pas proposé au vote suivant ;
-//   - match nul : pas de camp perdant, donc pas de vote : l'épisode ne peut pas être figé ;
-//   - égalité de voix : le plus petit numéro l'emporte ; un vote sans aucune voix est refusé.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+//   - chaque journée compte 5 manches ; le camp qui en gagne le plus gagne la série ; les talents ne changent qu'entre
+//     deux journées ;
+//   - le public cite un héros dans les commentaires des 5 vidéos ; le camp qui a perdu la série reçoit le talent, pour
+//     son héros le plus cité (égalité : le plus de K.O. sur la journée) ;
+//   - celui qui vient de débloquer un talent, ou qui n'en a plus, passe son tour : le suivant de son camp le reçoit ;
+//   - match nul : une manche doit avoir un vainqueur, la seed est refusée.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadGameData } from '../src/data';
 import {
   activeGmEvents,
   arcHeroes,
   cancelVote,
-  countVotes,
+  countDayVotes,
+  dayAttribution,
+  dayEpisodes,
+  dayOf,
   episodeSetup,
+  firstOfDay,
   GM_EVENTS,
+  heroNames,
   heroTeam as teamOf,
   parseArc,
-  recordVote,
+  pendingDay,
+  recordDayVote,
+  roundOf,
+  ROUNDS_PER_DAY,
+  scoreBefore,
   talentList,
   talentsAt,
   triggerGmEvent,
-  voteCandidates,
   type Arc,
-  type Episode,
 } from '../src/data/arc';
-import { freezeEpisode } from '../src/regie/freeze';
-import { aggregate, END_LABEL, endType, scoutScore, simulate, WINNER_LABEL, type BattleSummary } from '../src/tools/metrics';
+import type { TeamId } from '../src/data/schema';
+import { freezeDay } from '../src/regie/freeze';
+import { caption, roundFile, roundTime, scheduleProblems } from '../src/regie/publish';
+import { aggregate, composeDay, END_LABEL, endType, scoutScore, simulate, WINNER_LABEL, type BattleSummary, type ScoutedRow } from '../src/tools/metrics';
 
 const ARCS_DIR = join(import.meta.dirname, '../src/data/arcs');
 const [command = 'status', ...args] = process.argv.slice(2);
@@ -91,109 +105,146 @@ const talentLabel = (id: string) => data.equipment.find((e) => e.id === id)?.lab
 const heroName = (id: string) => data.heroes.find((h) => h.id === id)?.name ?? id;
 const heroTeam = (id: string) => teamOf(data, id);
 const nextNumber = (arc: Arc) => arc.episodes.length + 1;
-const pendingVote = (arc: Arc): Episode | undefined => arc.episodes.find((e) => e.candidates.length > 1 && !e.unlocked);
-const numbered = (heroes: string[]) => heroes.map((h, i) => `${i + 1} ${heroName(h)}`).join(', ');
+/** Noms des camps du thème de l'arc (LUTINS / VILAINS), sinon ceux de la base. */
+function teamNames(arc: Arc): Record<TeamId, string> {
+  const path = arc.theme && join(import.meta.dirname, `../src/render/themes/${arc.theme}.json`);
+  const teams = path && existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { teams?: Partial<Record<TeamId, { label?: string }>> }).teams : undefined;
+  const cap = (x: string) => x.charAt(0) + x.slice(1).toLowerCase();
+  return { gnomes: cap(teams?.gnomes?.label ?? 'GNOMES'), goblins: cap(teams?.goblins?.label ?? 'GOBELINS') };
+}
 
 function status() {
   const arc = loadArc();
   const n = nextNumber(arc);
-  console.log(`${arc.title} (${arc.id}, ${arc.status === 'open' ? 'ouvert' : 'clos'}) — ${arc.episodes.length} épisode(s)\n`);
+  const teams = teamNames(arc);
+  console.log(`${arc.title} (${arc.id}, ${arc.status === 'open' ? 'ouvert' : 'clos'}) — ${arc.days.length} journée(s), ${arc.episodes.length} manche(s)\n`);
   const talents = talentsAt(arc, n, data);
   for (const h of arcHeroes(arc, data)) {
     const list = talents[h.id] ?? [];
     const left = talentList(data, h.id).length - list.length;
     console.log(`  ${h.name.padEnd(22)} ${String(heroTeam(h.id)).padEnd(8)} ${list.length ? list.map(talentLabel).join(', ') : '—'}  (${left} talent(s) cachés restants)`);
   }
-  for (const g of activeGmEvents(arc, n)) console.log(`  ⚡ ${g.event} sur ${heroName(g.target)} (épisodes ${g.episode} à ${g.episode + g.duration - 1})`);
-  for (const ep of arc.episodes) {
-    const vote = ep.unlocked
-      ? `${heroName(ep.unlocked)} débloque un talent${ep.votes ? '' : ' (d’office)'}`
-      : ep.candidates.length
-        ? `vote en attente (${numbered(ep.candidates)})`
-        : 'pas de vote (aucun héros à proposer)';
-    console.log(`\n  Ép. ${ep.number} · seed ${ep.seed} · ${WINNER_LABEL[ep.winner]} en ${ep.duration.toFixed(1)} s · ${vote}`);
-    // Un épisode publié doit se rejouer à l'identique : sinon, une donnée a changé depuis.
-    const replay = run(arc, ep.number, ep.seed);
-    if (replay.winner !== ep.winner || Math.abs(replay.duration - ep.duration) >= 0.2) {
-      console.log(`    ⚠ ne se rejoue plus pareil : ${WINNER_LABEL[replay.winner]} en ${replay.duration.toFixed(1)} s (une donnée a changé depuis la planification)`);
+  for (const g of activeGmEvents(arc, n)) console.log(`  ⚡ ${g.event} sur ${heroName(g.target)} (journées ${g.day} à ${g.day + g.duration - 1})`);
+  for (const day of arc.days) {
+    const vote = day.closed ? (day.unlocked ? `${heroName(day.unlocked)} débloque un talent` : 'personne à récompenser') : day.winner ? 'vote à compter' : 'en cours';
+    console.log(`\n  Jour ${day.number} · ${teams.gnomes} ${day.score.gnomes} – ${day.score.goblins} ${teams.goblins} · ${vote}`);
+    for (const ep of dayEpisodes(arc, day.number)) {
+      console.log(`    manche ${roundOf(ep.number)} · seed ${ep.seed} · ${WINNER_LABEL[ep.winner]} en ${ep.duration.toFixed(1)} s`);
+      // Une manche publiée doit se rejouer à l'identique : sinon, une donnée a changé depuis.
+      const replay = run(arc, ep.number, ep.seed);
+      if (replay.winner !== ep.winner || Math.abs(replay.duration - ep.duration) >= 0.2) {
+        console.log(`      ⚠ ne se rejoue plus pareil : ${WINNER_LABEL[replay.winner]} en ${replay.duration.toFixed(1)} s (une donnée a changé depuis)`);
+      }
     }
   }
   const report = aggregate(Array.from({ length: 60 }, (_, i) => run(arc, n, String(90_000 + i))));
   const top = Math.max(report.winRate.gnomes, report.winRate.goblins);
   console.log(
-    `\nRapport de force pour l'épisode ${n} (60 seeds) : gnomes ${(report.winRate.gnomes * 100).toFixed(0)} % · gobelins ${(report.winRate.goblins * 100).toFixed(0)} % · retournements ${(report.comebackRate * 100).toFixed(0)} %`,
+    `\nRapport de force pour la journée ${dayOf(n)} (60 seeds) : gnomes ${(report.winRate.gnomes * 100).toFixed(0)} % · gobelins ${(report.winRate.goblins * 100).toFixed(0)} % · retournements ${(report.comebackRate * 100).toFixed(0)} %`,
   );
   if (top > 0.8) console.log(`⚠ Combats devenus prévisibles (${(top * 100).toFixed(0)} % pour un camp) : envisager de clore l'arc.`);
-  const pending = pendingVote(arc);
-  if (pending) console.log(`\nÀ faire : compter le vote de l'épisode ${pending.number} (npm run episode -- vote --votes ${pending.candidates.map(() => 'n').join(',')}).`);
+  const pending = pendingDay(arc);
+  if (pending) console.log(`\nÀ faire : compter le vote du jour ${pending.number} (npm run episode -- vote --comments tiktok=fichier.txt,...).`);
+  for (const p of scheduleProblems(arc.publishing.times, arc.publishing.voteClose)) console.log(`⚠ Horaires : ${p}`);
+}
+
+/** Simule les seeds de la prochaine manche (même état pour toute la journée) et compose les manches restantes. */
+function composeRest(arc: Arc) {
+  const n = nextNumber(arc);
+  const pending = pendingDay(arc);
+  if (roundOf(n) === 1 && pending) throw new Error(`valider d'abord le vote du jour ${pending.number} (npm run episode -- vote)`);
+  const runs = Number(opt('runs') ?? 60);
+  const from = Number(opt('from') ?? dayOf(n) * 1000);
+  const previous = arc.episodes.at(-1)?.endType;
+  const rows: ScoutedRow[] = Array.from({ length: runs }, (_, i) => {
+    const s = run(arc, n, String(from + i));
+    return { ...s, endType: endType(s), score: scoutScore(s, previous) };
+  });
+  const left = ROUNDS_PER_DAY - roundOf(n) + 1;
+  const plan = composeDay(rows, left, scoreBefore(arc, n), previous);
+  if (!plan) throw new Error(`pas assez de victoires de chaque camp parmi ${runs} seeds pour composer la journée : relancer avec --runs plus grand`);
+  return { n, plan, runs, from };
 }
 
 function scout() {
   const arc = loadArc();
-  const n = nextNumber(arc);
-  const runs = Number(opt('runs') ?? 100);
-  const from = Number(opt('from') ?? n * 1000);
-  const list: BattleSummary[] = Array.from({ length: runs }, (_, i) => run(arc, n, String(from + i)));
-  const previous = arc.episodes.at(-1)?.endType;
-  console.log(`Épisode ${n} : ${runs} seeds simulées (${from} à ${from + runs - 1})${previous ? ` · fin précédente : ${END_LABEL[previous]} (pénalisée)` : ''}\n`);
-  for (const s of [...list].sort((a, b) => scoutScore(b, previous) - scoutScore(a, previous)).slice(0, Number(opt('top') ?? 8))) {
-    console.log(`  seed ${String(s.seed).padEnd(6)} ${WINNER_LABEL[s.winner].padEnd(9)} ${s.duration.toFixed(1)} s · ${END_LABEL[endType(s)]} · perdant +${(s.loserMaxLead * 100).toFixed(0)} %`);
+  const { n, plan, runs, from } = composeRest(arc);
+  console.log(`Journée ${dayOf(n)} : ${runs} seeds simulées (${from} à ${from + runs - 1})${plan.suspense ? ' · 2–2 avant la dernière manche' : ''}\n`);
+  plan.rows.forEach((r, i) => {
+    const sc = plan.scores[i];
+    console.log(`  manche ${roundOf(n + i)} · seed ${String(r.seed).padEnd(6)} ${WINNER_LABEL[r.winner].padEnd(9)} ${r.duration.toFixed(1)} s · ${END_LABEL[r.endType]} · temps mort ${r.maxQuiet.toFixed(0)} s · série ${sc.gnomes}–${sc.goblins}`);
+  });
+  console.log(`\nFiger : npm run episode -- plan --seeds ${plan.rows.map((r) => r.seed).join(',')}`);
+  console.log(`Revoir : http://localhost:5173/?arc=${arc.id}&ep=${n}&seed=<seed>`);
+}
+
+/** Légendes de la journée d, prêtes à coller, dans publication/<arc>/jour-DD/. */
+function writeCaptions(arc: Arc, d: number): string {
+  const dir = join(import.meta.dirname, '../publication', arc.id, `jour-${String(d).padStart(2, '0')}`);
+  mkdirSync(dir, { recursive: true });
+  const teams = teamNames(arc);
+  for (const ep of dayEpisodes(arc, d)) {
+    const url = `http://localhost:5173/?arc=${arc.id}&ep=${ep.number}&record=1`;
+    writeFileSync(join(dir, `${roundFile(arc.id, ep.number, ep.seed)}.txt`), `Publication : ${roundTime(arc, ep.number)}\nEnregistrer : ${url}\n\n${caption(arc, ep.number, teams)}\n`);
   }
-  console.log(`\nRevoir : http://localhost:5173/?arc=${arc.id}&ep=${n}&seed=<seed>  (ajouter &record=1 pour enregistrer)`);
+  return dir;
 }
 
 function plan() {
   const arc = loadArc();
-  const seed = opt('seed');
-  if (!seed) throw new Error('--seed requis (voir npm run episode -- scout)');
   const n = nextNumber(arc);
-  const asked = opt('candidates')?.split(',').filter(Boolean);
-  for (const c of asked ?? []) if (!arc.heroes.includes(c)) throw new Error(`${c} n'est pas un héros de l'arc (${arc.heroes.join(', ')})`);
-  const { arc: next, summary } = freezeEpisode(arc, n, seed, asked, data);
+  const seeds = opt('seeds')?.split(',').filter(Boolean) ?? composeRest(arc).plan.rows.map((r) => String(r.seed));
+  const { arc: next, summaries } = freezeDay(arc, seeds, data);
   saveArc(next);
-  const ep = next.episodes.at(-1)!;
-  console.log(`Épisode ${n} figé : seed ${seed}, victoire des ${WINNER_LABEL[summary.winner]} en ${summary.duration.toFixed(1)} s.`);
-  const all = voteCandidates(arc, n, summary.winner, data);
-  for (const c of all.filter((c) => c.excluded && !ep.candidates.includes(c.hero))) {
-    console.log(`  ${heroName(c.hero)} n'est pas proposé : ${c.excluded === 'justUnlocked' ? 'il vient de débloquer un talent' : 'il n’a plus de talent caché'}.`);
-  }
-  if (ep.unlocked) console.log(`${heroName(ep.unlocked)} débloque d'office son prochain talent (un seul héros à proposer).`);
-  else if (ep.candidates.length) console.log(`Débloque le talent caché de… votez : ${numbered(ep.candidates)}`);
-  else console.log('Aucun héros à proposer : pas de vote pour cet épisode.');
-  console.log(`\nEnregistrer : http://localhost:5173/?arc=${arc.id}&ep=${n}&record=1`);
+  const d = dayOf(n);
+  summaries.forEach((s, i) => console.log(`Manche ${roundOf(n + i)} figée : seed ${seeds[i]}, victoire des ${WINNER_LABEL[s.winner]} en ${s.duration.toFixed(1)} s.`));
+  const day = next.days.find((x) => x.number === d)!;
+  const teams = teamNames(next);
+  console.log(`\nSérie du jour ${d} : ${teams.gnomes} ${day.score.gnomes} – ${day.score.goblins} ${teams.goblins}.`);
+  const dir = writeCaptions(next, d);
+  console.log(`Légendes et liens d'enregistrement : ${dir}`);
 }
 
 function vote() {
   const arc = loadArc();
-  const ep = pendingVote(arc);
-  if (!ep) throw new Error('aucun vote en attente');
-  const files = opt('comments')?.split(',').filter(Boolean);
-  const names = ep.candidates.map((h) => [heroName(h), h]);
-  const votes = files ? countVotes(files.map((f) => readFileSync(f, 'utf8')).join('\n'), ep.candidates.length, names) : opt('votes')?.split(',').map(Number);
-  if (!votes || votes.length !== ep.candidates.length || votes.some((v) => !Number.isInteger(v) || v < 0)) {
-    throw new Error(`--votes attend ${ep.candidates.length} nombres (ex. ${ep.candidates.map((_, i) => [120, 340, 95][i]).join(',')}) ou --comments <fichiers>`);
+  const day = pendingDay(arc);
+  if (!day) throw new Error('aucun vote en attente (une journée doit avoir ses 5 manches)');
+  const sources = (opt('comments') ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((x) => {
+      const [platform, file] = x.includes('=') ? x.split('=') : ['autre', x];
+      return { platform, text: readFileSync(file, 'utf8') };
+    });
+  const count = countDayVotes(sources, arc.heroes.map((id) => ({ id, names: heroNames(data, id) })));
+  const votes = { ...count.totals };
+  for (const pair of (opt('set') ?? '').split(',').filter(Boolean)) {
+    const [hero, v] = pair.split('=');
+    if (!arc.heroes.includes(hero)) throw new Error(`--set : ${hero} n'est pas un héros de l'arc (${arc.heroes.join(', ')})`);
+    votes[hero] = Number(v);
   }
-  if (!votes.some((v) => v > 0)) throw new Error(files ? `aucun numéro ni nom de héros reconnu dans ${files.join(', ')} : vote refusé` : 'aucune voix (tous les comptes à 0) : vote refusé');
-  const { arc: next, winner } = recordVote(arc, ep.number, votes);
-  saveArc(parseArc(next, data));
-  const best = Math.max(...votes);
-  console.log(`Vote de l'épisode ${ep.number} : ${ep.candidates.map((h, i) => `${heroName(h)} ${votes[i]}`).join(' · ')}`);
-  if (votes.filter((v) => v === best).length > 1) console.log('Égalité de voix : le plus petit numéro l’emporte.');
-  const talent = talentList(data, winner)[(talentsAt(next, ep.number + 1, data)[winner]?.length ?? 1) - 1];
-  console.log(`${heroName(winner)} débloque à l'épisode ${ep.number + 1} : ${talent ? talentLabel(talent) : '?'}.`);
-  console.log(`(Erreur de saisie ? npm run episode -- unvote, tant que l'épisode ${ep.number + 1} n'est pas figé.)`);
+  console.log(`Vote du jour ${day.number} : ${count.comments} commentaire(s), ${count.recognized} citent un héros.\n`);
+  const platforms = Object.keys(count.byPlatform);
+  for (const id of arc.heroes) console.log(`  ${heroName(id).padEnd(22)} ${platforms.map((p) => `${p} ${count.byPlatform[p][id] ?? 0}`).join(' · ')}  → total ${votes[id] ?? 0}`);
+  const att = dayAttribution(arc, day.number, votes, data);
+  console.log(`\nCamp perdant : ${att.team}. ${att.ranking.map((c) => `${heroName(c.hero)} ${c.votes} voix / ${c.kills} K.O.${c.excluded ? ' (exclu)' : ''}`).join(' · ')}`);
+  console.log(att.winner ? `→ ${heroName(att.winner)} débloque son talent caché.` : '→ personne à récompenser (tous exclus).');
+  if (!args.includes('--yes')) {
+    console.log('\nRien n’est écrit : relancer avec --yes pour valider.');
+    return;
+  }
+  saveArc(parseArc(recordDayVote(arc, day.number, votes, data, count.byPlatform).arc, data));
+  console.log(`Vote validé. (Erreur ? npm run episode -- unvote, tant que la journée ${day.number + 1} n'a pas commencé.)`);
 }
 
 function unvote() {
   const arc = loadArc();
-  const asked = opt('ep');
-  const ep = asked ? arc.episodes.find((e) => e.number === Number(asked)) : arc.episodes.filter((e) => e.unlocked).at(-1);
-  if (!ep) throw new Error(asked ? `épisode ${asked} introuvable` : 'aucun vote compté dans cet arc');
-  if (ep.unlocked && !ep.votes) throw new Error(`le talent de l'épisode ${ep.number} a été débloqué d'office (pas de vote à annuler)`);
-  const before = ep.unlocked;
-  saveArc(parseArc(cancelVote(arc, ep.number), data));
-  console.log(`Vote de l'épisode ${ep.number} annulé : ${heroName(before ?? '')} ne débloque plus de talent.`);
-  console.log(`Recompter : npm run episode -- vote --votes ${ep.candidates.map(() => 'n').join(',')}`);
+  const asked = opt('day');
+  const day = asked ? arc.days.find((x) => x.number === Number(asked)) : arc.days.filter((x) => x.closed).at(-1);
+  if (!day) throw new Error(asked ? `journée ${asked} introuvable` : 'aucun vote validé dans cet arc');
+  const before = day.unlocked;
+  saveArc(parseArc(cancelVote(arc, day.number), data));
+  console.log(`Vote du jour ${day.number} annulé${before ? ` : ${heroName(before)} ne débloque plus de talent` : ''}.`);
 }
 
 function gm() {
@@ -204,7 +255,7 @@ function gm() {
   const next = triggerGmEvent(arc, event, hero, data);
   saveArc(parseArc(next, data));
   const g = next.gmEvents.at(-1)!;
-  console.log(`${GM_EVENTS.find((d) => d.id === event)!.label} sur ${heroName(hero)} à partir de l'épisode ${g.episode} (${g.duration} épisode(s)).`);
+  console.log(`${GM_EVENTS.find((d) => d.id === event)!.label} sur ${heroName(hero)} à partir de la journée ${g.day} (${g.duration} journée(s), manches ${firstOfDay(g.day)} et suivantes).`);
 }
 
 function newArc() {
@@ -220,7 +271,7 @@ function newArc() {
   const theme = themePath ? (JSON.parse(readFileSync(themePath, 'utf8')) as { heroes?: string[]; biome?: string }) : {};
   const heroes = opt('heroes')?.split(',') ?? theme.heroes ?? data.heroes.filter((h) => h.active).map((h) => h.id);
   const pack = themeId ? { theme: themeId, ...(theme.biome ? { settings: { biome: theme.biome } } : {}) } : {};
-  saveArc(parseArc({ id, title: opt('title') ?? id, heroes, status: 'open', ...pack, episodes: [] }, data));
+  saveArc(parseArc({ id, title: opt('title') ?? id, heroes, status: 'open', ...pack, episodes: [], days: [] }, data));
   console.log(`Arc ${id} créé avec ${heroes.map(heroName).join(', ')}${themeId ? ` (thème ${themeId})` : ''}.`);
 }
 
@@ -228,7 +279,7 @@ function close() {
   const arc = loadArc();
   arc.status = 'closed';
   saveArc(arc);
-  console.log(`Arc ${arc.id} clos après ${arc.episodes.length} épisode(s).`);
+  console.log(`Arc ${arc.id} clos après ${arc.days.length} journée(s) (${arc.episodes.length} manches).`);
 }
 
 const commands: Record<string, () => void> = { status, scout, plan, vote, unvote, gm, 'new-arc': newArc, close };

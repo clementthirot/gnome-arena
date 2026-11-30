@@ -1,10 +1,12 @@
 // Scénette d'ouverture, le hook (brief « Lot hook, DA et lisibilité », chantier 3).
 //
-// 1. Plan serré : seuls deux personnages à l'image, titre « L'Arène de l'Avent — Partie N ».
-// 2. Une ou deux répliques (≈ 3 s) sur la disparition du Père Noël, sur une petite boîte à musique.
-// 3. Un projectile arrive du hors-champ et met l'un d'eux K.O. façon cartoon (vrille, étoiles) : coupure nette du son.
-// 4. Silence total 1 à 2 s.
-// 5. Dézoom sur toute l'arène, riff de combat calé pile dessus : la bagarre éclate.
+// Ramenée à ≈ 4 s (audit de rétention du 30/11/2026) :
+// 1. Plan serré : les deux personnages prennent plus de la moitié de la largeur, titre discret « L'Arène de l'Avent — Jour N ».
+// 2. Deux répliques d'environ 1,2 s, enchaînées sans pause, sur une petite boîte à musique.
+// 3. L'ombre du projectile grandit au sol pendant la deuxième réplique ; il tombe sur l'un d'eux, K.O. cartoon (vrille,
+//    étoiles), coupure nette du son.
+// 4. Court silence.
+// 5. Dézoom sur toute l'arène (déjà en place, compteur compris), riff de combat calé pile dessus : la bagarre éclate.
 // Les scénettes sont des données (src/data/scenettes.json) : en ajouter une ne demande aucun code.
 // Uniquement visuel : les deux personnages sont des unités du combat déplacées par leurs décalages d'affichage,
 // la simulation ne bouge pas (le K.O. du hook est un gag, l'unité retombe dans son camp et se bat normalement).
@@ -66,7 +68,7 @@ export interface HookLine {
 /** Calendrier des répliques. */
 export function planLines(s: Scenette, cfg: Staging['hook']): HookLine[] {
   let at = 0;
-  return s.lines.map((l) => {
+  return s.lines.slice(0, cfg.maxLines).map((l) => {
     // Espace insécable devant ! ? : ; (sinon le retour à la ligne peut laisser un « ! » seul).
     const text = l.text.replace(/ ([!?:;])/g, ' $1');
     const ms = Math.round(cfg.lineMs + cfg.perCharMs * text.length);
