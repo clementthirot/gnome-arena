@@ -1,0 +1,444 @@
+// Avant le coup d'envoi : intro classique (titre, héros, pronostic, compte à rebours), ouverture rapide avec
+// révélation du vote (reveal.ts), face-à-face des héros (faceoff.ts) et scénette d'ouverture (hook.ts).
+import type Phaser from 'phaser';
+import { TEAMS } from '../../sim/battle';
+import { directionOf } from '../animations';
+import { sound } from '../audio';
+import { faceoffCenter, faceoffSpan, lineup, planFaceoff, speechBubble } from '../faceoff';
+import { castActors, hookTimeline, pickScenette, planLines, PROJECTILES, scenettesFor } from '../hook';
+import { manifest } from '../manifest';
+import { playOpening } from '../reveal';
+import { TEAM_COLORS, textStyle } from '../text';
+import { themeId } from '../themes';
+import type { ArenaScene } from '../scenes/ArenaScene';
+import { SCALE, UI_DEPTH } from './constants';
+
+/** Titre « gnomes contre gobelins », puis « COMBAT ! » (ms). La présentation des héros s'insère entre les deux. */
+const TITLE_MS = 1700;
+const GO_MS = 900;
+
+/** Petite étoile jaune de dessin animé (7 × 7, contour noir). */
+function starCanvas(): HTMLCanvasElement {
+  const rows = ['...#...', '..#y#..', '##yyy##', '#yyyyy#', '.#yyy#.', '#y#.#y#', '#.....#'];
+  const canvas = document.createElement('canvas');
+  canvas.width = 7;
+  canvas.height = 7;
+  const ctx = canvas.getContext('2d')!;
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      ctx.fillStyle = ch === '#' ? '#000000' : '#ffe14a';
+      ctx.fillRect(x, y, 1, 1);
+    }),
+  );
+  return canvas;
+}
+
+export class ArenaIntro {
+  /** Face-à-face (ou scénette) en cours : noms des héros à taille d'écran, barres de vie cachées. */
+  faceoffOn = false;
+  /** Scénette d'ouverture en cours : les unités hors du plan serré sont cachées (seuls deux personnages à l'image). */
+  hookHidden = false;
+  private faceoffPlayed = false;
+
+  constructor(private readonly s: ArenaScene) {}
+
+  /** Intro choisie par le manifeste (classique, ou ouverture rapide), sauf si le combat démarre tout de suite. */
+  play(): void {
+    const s = this.s;
+    if (manifest.staging.intro === 'classic') this.playClassic();
+    else {
+      s.time.timeScale = s.tweens.timeScale = s.params.introSlow ? 0.4 : 1;
+      this.playOpening();
+    }
+  }
+
+  private playClassic(): void {
+    const s = this.s;
+    const { width: w, height: h } = s.scale;
+    const veil = s.add.rectangle(0, 0, w, h, 0x000000, 0.55).setOrigin(0).setDepth(9950);
+    const gnomes = s.add.text(w / 2, h * 0.4, TEAM_COLORS.gnomes.label, textStyle(84, TEAM_COLORS.gnomes.main)).setOrigin(0.5).setDepth(9951);
+    const vs = s.add.text(w / 2, h * 0.47, 'contre', textStyle(40)).setOrigin(0.5).setDepth(9951);
+    const goblins = s.add.text(w / 2, h * 0.54, TEAM_COLORS.goblins.label, textStyle(84, TEAM_COLORS.goblins.main)).setOrigin(0.5).setDepth(9951);
+    const title = [gnomes, vs, goblins];
+    if (s.params.episode) {
+      title.push(s.add.text(w / 2, h * 0.3, `ÉPISODE ${s.params.episode.number}`, textStyle(44, '#ffe14a')).setOrigin(0.5).setDepth(9951));
+    }
+    sound.fanfare();
+    // Le titre tombe du ciel et rebondit.
+    gnomes.y = -200;
+    goblins.y = -200;
+    vs.setScale(0);
+    s.tweens.add({ targets: gnomes, y: h * 0.4, duration: 650, ease: 'Bounce.easeOut' });
+    s.tweens.add({ targets: goblins, y: h * 0.54, duration: 650, delay: 180, ease: 'Bounce.easeOut' });
+    s.tweens.add({ targets: vs, scale: 1, duration: 300, delay: 650, ease: 'Back.easeOut' });
+
+    const heroesMs = s.battle.units.some((u) => u.hero) && manifest.staging.heroIntro.enabled ? manifest.staging.heroIntro.duration * 1000 : 0;
+    const show = manifest.staging.show;
+    const pronoMs = show.prono.duration * 1000;
+    const countMs = show.countdown ? 3 * 550 : 0;
+    const goAt = TITLE_MS + heroesMs + pronoMs + countMs;
+    s.time.delayedCall(TITLE_MS + heroesMs, () => {
+      s.tweens.add({ targets: title, alpha: 0, duration: 200 });
+      this.prono(pronoMs);
+    });
+    if (countMs) {
+      ['3', '2', '1'].forEach((n, i) =>
+        s.time.delayedCall(TITLE_MS + heroesMs + pronoMs + i * 550, () => {
+          sound.play('beep');
+          const t = s.add.text(w / 2, h / 2, n, textStyle(160, '#ffffff')).setOrigin(0.5).setDepth(9952).setScale(2);
+          s.tweens.add({ targets: t, scale: 0.9, duration: 260, ease: 'Back.easeOut' });
+          s.tweens.add({ targets: t, alpha: 0, delay: 380, duration: 150, onComplete: () => t.destroy() });
+        }),
+      );
+    }
+    if (heroesMs) {
+      s.time.delayedCall(TITLE_MS, () => {
+        s.tweens.add({ targets: title, alpha: 0, duration: 200 });
+        this.heroRoster(heroesMs, veil);
+      });
+    }
+    s.time.delayedCall(goAt, () => {
+      s.tweens.add({ targets: title, alpha: 0, duration: 200 });
+      sound.play('gong');
+      sound.startMusic(manifest.staging.combatMusic);
+      const go = s.add.text(w / 2, h / 2, 'COMBAT !', textStyle(110, '#ffe14a')).setOrigin(0.5).setDepth(9951).setScale(2.5).setAlpha(0);
+      s.tweens.add({ targets: go, scale: 1, alpha: 1, duration: 260, ease: 'Quad.easeOut' });
+      s.tweens.add({ targets: [go, veil], alpha: 0, delay: 650, duration: 250, onComplete: () => go.destroy() });
+    });
+    s.time.delayedCall(goAt + GO_MS, () => {
+      title.forEach((t) => t.destroy());
+      veil.destroy();
+      s.running = true;
+      s.show.start();
+    });
+  }
+
+  /** Ouverture rapide et révélation du vote précédent (src/render/reveal.ts). */
+  private playOpening(): void {
+    const s = this.s;
+    playOpening({
+      scene: s,
+      data: s.params.data,
+      units: s.battle.units,
+      episode: s.params.episode,
+      uiDepth: UI_DEPTH,
+      spriteOf: (i) => s.views[i]?.sprite,
+      accessoryOf: (i, visual) => s.overlays.accessoryOf(i, visual),
+      focus: (target, hold) => s.director.request('heroDuel', target, s.battle.time, hold),
+      frame: (target, zoom) => (target && manifest.staging.camera.triggers.reveal ? s.director.cinema(target, s.battle.time, 60, zoom) : s.director.release(s.battle.time)),
+      emperorSays: (text, ms) => s.show.emperorSays(text, ms, 'raise'),
+      faceoff: (maxLines, delayMs) => this.startFaceoff(maxLines, delayMs),
+      faceoffEnd: () => this.endFaceoff(),
+      hook: () => this.startHook(),
+      go: () => {
+        s.time.timeScale = s.tweens.timeScale = 1;
+        s.running = true;
+        s.show.start(!this.faceoffPlayed);
+      },
+    });
+  }
+
+  /**
+   * Face-à-face d'avant-combat (src/render/faceoff.ts) : héros alignés au centre par leurs décalages d'affichage,
+   * caméra cadrée dessus dès la première image, répliques planifiées. Rend la durée des répliques (ms), 0 sans face-à-face.
+   */
+  private startFaceoff(maxLines: number, delayMs: number): number {
+    const s = this.s;
+    const cfg = manifest.staging.faceoff;
+    const heroes = s.battle.units.filter((u) => u.hero && u.state !== 'dead');
+    if (!cfg.enabled || !TEAMS.every((t) => heroes.some((u) => u.team === t))) return 0;
+    const lines = planFaceoff(heroes, cfg, maxLines);
+    if (!lines.length) return 0;
+    const spots = lineup(heroes, s.battle.field, cfg);
+    for (const u of heroes) {
+      const v = s.views[u.index];
+      const spot = spots.get(u.index)!;
+      v.offX = spot.x - u.x;
+      v.offY = spot.y - u.y;
+      // Ils se regardent : les lutins (en bas) vers le haut, les vilains (en haut) vers la caméra.
+      if (v.dir !== undefined) v.poseDir = u.team === 'gnomes' ? 4 : 0;
+    }
+    this.faceoffOn = true;
+    this.faceoffPlayed = true;
+    const c = faceoffCenter(s.battle.field);
+    s.director.snap(() => ({ x: c.x * SCALE, y: c.y * SCALE }), s.battle.time, 3600, cfg.zoom);
+    for (const l of lines) {
+      s.time.delayedCall(delayMs + l.at, () => {
+        const i = l.unit.index;
+        const v = s.views[i];
+        // Vilains en haut : bulle au-dessus du nom ; lutins en bas : bulle sous les pieds.
+        const below = l.unit.team === 'gnomes';
+        speechBubble(
+          s,
+          l.text,
+          () => {
+            const cam = s.cameras.main;
+            const b = s.overlays.bodyRect(i);
+            const sx = (v.sprite.x - cam.worldView.x) * cam.zoom;
+            return below ? { x: sx, y: (b.bottom - cam.worldView.y) * cam.zoom + 8, below } : { x: sx, y: (b.top - cam.worldView.y) * cam.zoom - 84, below };
+          },
+          UI_DEPTH + 40,
+          l.ms,
+        );
+        sound.play('beep');
+        s.tweens.add({ targets: v, squash: 0.85, duration: 90, yoyo: true, repeat: 1 });
+      });
+    }
+    return faceoffSpan(lines);
+  }
+
+  /**
+   * Scénette d'ouverture (src/render/hook.ts) : deux unités au centre, plan serré, répliques sur une boîte à musique,
+   * projectile du hors-champ, K.O. cartoon, silence, puis dézoom et riff. Rend les repères, undefined sans scénette.
+   */
+  private startHook(): { impact: number; dezoom: number; fight: number; title: string; part: string } | undefined {
+    const s = this.s;
+    const cfg = manifest.staging.hook;
+    const scenette = pickScenette(scenettesFor(themeId), s.params.scenette, s.params.episode?.number);
+    if (!scenette) return undefined;
+    const field = s.battle.field;
+    const actors = castActors(scenette, s.battle.units, field);
+    if (!actors) return undefined;
+    const lines = planLines(scenette, cfg);
+    const tl = hookTimeline(lines, cfg);
+    const c = faceoffCenter(field);
+    // Les deux personnages face à face au centre, de profil.
+    actors.forEach((u, k) => {
+      const v = s.views[u.index];
+      const side = k === 0 ? -1 : 1;
+      v.offX = c.x + side * cfg.spread - u.x;
+      v.offY = c.y - u.y;
+      if (v.dir !== undefined) v.poseDir = directionOf(-side, 0);
+      else v.poseFlip = side > 0;
+    });
+    this.faceoffOn = true;
+    // Plan serré : seuls les deux personnages à l'image ; les autres réapparaissent pendant le dézoom.
+    this.hookHidden = true;
+    const extras = s.battle.units.filter((u) => u !== actors[0] && u !== actors[1]);
+    for (const u of extras) {
+      s.views[u.index].sprite.setAlpha(0);
+      s.overlays.hide(u.index);
+    }
+    for (const u of actors) s.overlays.hide(u.index, true);
+    // Cadre un peu au-dessus des pieds : les bulles tiennent au-dessus des têtes.
+    s.director.snap(() => ({ x: c.x * SCALE, y: (c.y - 3) * SCALE }), s.battle.time, tl.fight + 1000, cfg.zoom);
+    sound.musicBox();
+    const bubbleAt = (i: number) => () => {
+      const cam = s.cameras.main;
+      const v = s.views[i];
+      const b = s.overlays.bodyRect(i);
+      return { x: (v.sprite.x - cam.worldView.x) * cam.zoom, y: (b.top - cam.worldView.y) * cam.zoom - 12, below: false };
+    };
+    for (const l of lines) {
+      s.time.delayedCall(l.at, () => {
+        const u = actors[l.by];
+        speechBubble(s, l.text, bubbleAt(u.index), UI_DEPTH + 40, l.ms, 40);
+        s.tweens.add({ targets: s.views[u.index], squash: 0.85, duration: 90, yoyo: true, repeat: 1 });
+      });
+    }
+    // Le projectile part du hors-champ (côté de la scénette) et file sur la tête de la cible.
+    const victim = actors[scenette.gag.target];
+    const survivor = actors[1 - scenette.gag.target];
+    const vv = s.views[victim.index];
+    s.time.delayedCall(tl.launch, () => {
+      const key = `fx_img_${PROJECTILES[scenette.gag.projectile] ?? scenette.gag.projectile}`;
+      const half = s.scale.width / (2 * cfg.zoom);
+      const head = () => {
+        const b = s.overlays.bodyRect(victim.index);
+        return { x: vv.sprite.x, y: (b.top + b.bottom) / 2 - 2 * SCALE };
+      };
+      const h0 = head();
+      const from = scenette.gag.from;
+      const start = from === 'top' ? { x: h0.x + 6 * SCALE, y: h0.y - s.scale.height / (2 * cfg.zoom) - 20 } : { x: h0.x + (from === 'left' ? -1 : 1) * (half + 24), y: h0.y - 8 * SCALE };
+      const p = s.textures.exists(key) ? s.add.image(start.x, start.y, key).setScale(SCALE * 0.9) : s.add.circle(start.x, start.y, 2.5 * SCALE, 0x1a1a1a).setStrokeStyle(SCALE, 0x000000);
+      p.setDepth(UI_DEPTH - 10);
+      sound.play('whoosh');
+      s.tweens.add({ targets: p, x: h0.x, y: h0.y, angle: 720, duration: cfg.flightMs, ease: 'Quad.easeIn', onComplete: () => p.destroy() });
+    });
+    s.time.delayedCall(tl.impact, () => {
+      // Coupure nette : la boîte à musique s'arrête sur le choc, puis silence total.
+      sound.cutMusicBox();
+      sound.play('bonk');
+      s.cameras.main.shake(120, 0.01);
+      this.hookKnockout(victim.index, scenette.gag.from, cfg.silenceMs);
+      // Le survivant sursaute, puis regarde la caméra, interdit.
+      const sv = s.views[survivor.index];
+      sv.squash = 0.6;
+      s.tweens.add({ targets: sv, squash: 1, duration: 260, ease: 'Back.easeOut' });
+      s.time.delayedCall(450, () => {
+        if (sv.dir !== undefined) sv.poseDir = 0;
+      });
+    });
+    s.time.delayedCall(tl.dezoom, () => {
+      s.director.release(s.battle.time);
+      sound.play('whoosh');
+      sound.startMusic(manifest.staging.combatMusic);
+      // Toute l'arène réapparaît pendant le dézoom.
+      const back: Phaser.GameObjects.GameObject[] = [];
+      const auras: Phaser.GameObjects.Image[] = [];
+      for (const u of s.battle.units) {
+        back.push(s.views[u.index].sprite);
+        const aura = s.overlays.revealTargets(u.index, back);
+        if (aura) auras.push(aura);
+      }
+      s.tweens.add({ targets: back, alpha: 1, duration: Math.round(cfg.returnMs * 0.7) });
+      for (const aura of auras) s.tweens.add({ targets: aura, alpha: 0.85, duration: Math.round(cfg.returnMs * 0.7) });
+      s.time.delayedCall(cfg.returnMs, () => (this.hookHidden = false));
+      for (const u of actors) {
+        const v = s.views[u.index];
+        const ox = v.offX;
+        const oy = v.offY;
+        const a0 = v.poseAngle ?? 0;
+        s.tweens.addCounter({
+          from: 0,
+          to: 1,
+          duration: cfg.returnMs,
+          ease: 'Sine.easeInOut',
+          onUpdate: (tw) => {
+            const k = tw.getValue() ?? 0;
+            v.offX = ox * (1 - k);
+            v.offY = oy * (1 - k) - Math.sin(Math.PI * k) * 14;
+            if (v.poseAngle !== undefined) v.poseAngle = a0 * (1 - k);
+          },
+          onComplete: () => {
+            v.offX = 0;
+            v.offY = 0;
+            v.poseDir = undefined;
+            v.poseFlip = undefined;
+            v.poseAngle = undefined;
+            v.sprite.setVisible(true);
+          },
+        });
+      }
+      s.time.delayedCall(cfg.returnMs, () => (this.faceoffOn = false));
+    });
+    const n = s.params.episode?.number ?? 1;
+    return { impact: tl.impact, dezoom: tl.dezoom, fight: tl.fight, title: cfg.title, part: cfg.part.replace('{n}', String(n)) };
+  }
+
+  /** K.O. cartoon du hook : la victime s'envole en vrille hors du cadre, des étoiles tournent autour de sa tête. */
+  private hookKnockout(i: number, from: 'left' | 'right' | 'top', silenceMs: number): void {
+    const s = this.s;
+    const v = s.views[i];
+    const away = from === 'left' ? 1 : from === 'right' ? -1 : (v.offX >= 0 ? 1 : -1);
+    const ox = v.offX;
+    const oy = v.offY;
+    const spin = away * 1080;
+    s.comic(v.sprite.x / SCALE, (v.sprite.y - v.sprite.displayHeight) / SCALE, 'BONK !', '#ffffff');
+    s.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: Math.min(900, silenceMs * 0.6),
+      ease: 'Quad.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue() ?? 0;
+        v.offX = ox + away * 70 * k;
+        v.offY = oy - 110 * k + 40 * k * k;
+        v.poseAngle = spin * k;
+      },
+    });
+    // Étoiles de dessin animé autour de la tête.
+    if (!s.textures.exists('ko_star')) s.textures.addCanvas('ko_star', starCanvas());
+    const stars = [0, 1, 2, 3].map(() => s.add.image(v.sprite.x, v.sprite.y, 'ko_star').setScale(SCALE * 0.75).setDepth(UI_DEPTH - 9));
+    const t0 = s.time.now;
+    const orbit = () => {
+      const t = (s.time.now - t0) / 1000;
+      const top = v.sprite.y - v.sprite.displayHeight * 0.6;
+      stars.forEach((star, k) => {
+        const a = t * 9 + (k * Math.PI) / 2;
+        star.setPosition(v.sprite.x + Math.cos(a) * 9 * SCALE, top + Math.sin(a) * 3 * SCALE);
+      });
+    };
+    s.events.on('update', orbit);
+    s.time.delayedCall(Math.min(1100, silenceMs * 0.8), () => {
+      s.events.off('update', orbit);
+      s.tweens.add({ targets: stars, alpha: 0, duration: 150, onComplete: () => stars.forEach((star) => star.destroy()) });
+    });
+  }
+
+  /** Fin du face-à-face : retour au plan large, les héros bondissent jusqu'à leur poste. */
+  private endFaceoff(): void {
+    if (!this.faceoffOn) return;
+    const s = this.s;
+    const cfg = manifest.staging.faceoff;
+    s.director.release(s.battle.time);
+    sound.play('whoosh');
+    for (const u of s.battle.units) {
+      const v = s.views[u.index];
+      if (!u.hero || (v.offX === 0 && v.offY === 0)) continue;
+      const ox = v.offX;
+      const oy = v.offY;
+      s.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: cfg.returnMs,
+        ease: 'Sine.easeInOut',
+        onUpdate: (tw) => {
+          const k = tw.getValue() ?? 0;
+          v.offX = ox * (1 - k);
+          v.offY = oy * (1 - k) - Math.sin(Math.PI * k) * 14;
+        },
+        onComplete: () => {
+          v.offX = 0;
+          v.offY = 0;
+          v.poseDir = undefined;
+        },
+      });
+    }
+    // Les noms reprennent leur taille de combat une fois le dézoom fini.
+    s.time.delayedCall(cfg.returnMs, () => (this.faceoffOn = false));
+  }
+
+  /** « Qui va gagner ? Dis-le en commentaire ! » */
+  private prono(durationMs: number): void {
+    const s = this.s;
+    const { width: w, height: h } = s.scale;
+    const p = manifest.staging.show.prono;
+    const items = [
+      s.add.text(w / 2, h * 0.38, p.title, textStyle(64, '#ffe14a')).setOrigin(0.5).setDepth(9951),
+      s.add.text(w * 0.27, h * 0.48, TEAM_COLORS.gnomes.label, textStyle(44, TEAM_COLORS.gnomes.main)).setOrigin(0.5).setDepth(9951),
+      s.add.text(w / 2, h * 0.48, 'ou', textStyle(32)).setOrigin(0.5).setDepth(9951),
+      s.add.text(w * 0.73, h * 0.48, TEAM_COLORS.goblins.label, textStyle(44, TEAM_COLORS.goblins.main)).setOrigin(0.5).setDepth(9951),
+      s.add.text(w / 2, h * 0.57, p.subtitle, textStyle(30)).setOrigin(0.5).setDepth(9951),
+    ];
+    items.forEach((t, i) => {
+      t.setScale(0.3).setAlpha(0);
+      s.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 240, delay: i * 90, ease: 'Back.easeOut' });
+    });
+    s.time.delayedCall(durationMs - 200, () => s.tweens.add({ targets: items, alpha: 0, duration: 180, onComplete: () => items.forEach((t) => t.destroy()) }));
+  }
+
+  /** Présentation des héros et de leurs upgrades : le public retrouve « ses » personnages. */
+  private heroRoster(durationMs: number, veil: Phaser.GameObjects.Rectangle): void {
+    const s = this.s;
+    const { width: w, height: h } = s.scale;
+    // Fond plus sombre le temps du carton : le terrain ne doit pas gêner la lecture.
+    s.tweens.add({ targets: veil, fillAlpha: 0.9, duration: 200 });
+    const items: Phaser.GameObjects.GameObject[] = [];
+    const head = s.add.text(w / 2, h * 0.2, 'LES HÉROS', textStyle(56, '#ffe14a')).setOrigin(0.5).setDepth(9951);
+    items.push(head);
+    (['gnomes', 'goblins'] as const).forEach((team, col) => {
+      const heroes = s.battle.units.filter((u) => u.hero && u.team === team);
+      const x = w * (col === 0 ? 0.27 : 0.73);
+      items.push(s.add.text(x, h * 0.29, TEAM_COLORS[team].label, textStyle(34, TEAM_COLORS[team].main)).setOrigin(0.5).setDepth(9951));
+      heroes.forEach((u, i) => {
+        const y = h * 0.36 + i * 230;
+        const view = s.views[u.index];
+        const portrait = s.add.sprite(x, y + 40, view.sprite.texture.key, 0).setScale(view.baseScale * 1.6).setDepth(9951).setFlipX(team === 'goblins');
+        const name = s.add.text(x, y + 110, u.hero!.name.toUpperCase(), textStyle(34, TEAM_COLORS[team].main)).setOrigin(0.5).setDepth(9951);
+        const label = s.add.text(x, y + 150, u.hero!.label, textStyle(20)).setOrigin(0.5).setDepth(9951);
+        const gear = u.equipment.filter((e) => !e.innate).map((e) => e.short).join(' + ');
+        const upgrades = s.add.text(x, y + 182, gear || '—', textStyle(18, gear ? '#ffe14a' : '#a098b0')).setOrigin(0.5).setDepth(9951);
+        const group = [portrait, name, label, upgrades];
+        group.forEach((o) => o.setAlpha(0));
+        s.tweens.add({ targets: group, alpha: 1, duration: 250, delay: 150 + i * 220 + col * 110 });
+        items.push(...group);
+      });
+    });
+    s.time.delayedCall(durationMs - 250, () => {
+      s.tweens.add({ targets: veil, fillAlpha: 0.55, duration: 220 });
+      s.tweens.add({ targets: items, alpha: 0, duration: 220, onComplete: () => items.forEach((o) => o.destroy()) });
+    });
+  }
+}
