@@ -33,7 +33,16 @@ export interface BenchReport {
 
 /** Avance relative du futur perdant à partir de laquelle on parle de retournement (0.2 = 20 % plus fort). */
 export const COMEBACK_LEAD = 0.2;
-export const TARGET_WINDOW: [number, number] = [35, 45];
+/**
+ * Durée d'une vidéo hors combat (s) : scénette d'ouverture (≈ 4 s), fin du combat et rideau (≈ 6 s), carte de vote et
+ * rideau de boucle (≈ 12 s). Voir src/render/hook.ts, ArenaScene.finish et ResultScene (VOTE_MS, LOOP_MS).
+ */
+export const VIDEO_OVERHEAD = 23;
+/** Une vidéo (scénette + manche + crédits de fin) dure au moins une minute, et quelques secondes de plus (Clément, 01/12/2026). */
+export const MIN_VIDEO = 61;
+/** Combat le plus court qui tient la minute. */
+export const MIN_FIGHT = MIN_VIDEO - VIDEO_OVERHEAD;
+export const TARGET_WINDOW: [number, number] = [MIN_FIGHT, 45];
 
 /** Au-delà de ce temps sans temps fort (s), le scout pénalise la seed (audit de rétention). */
 export const MAX_QUIET = 12;
@@ -168,9 +177,11 @@ export interface DayPlan {
  * de la dernière manche jouée.
  */
 export function composeDay(rows: readonly ScoutedRow[], left: number, start = { gnomes: 0, goblins: 0 }, previousEnd?: string): DayPlan | undefined {
+  // Vidéo d'au moins une minute : les combats trop courts sont écartés.
+  const long = rows.filter((r) => r.duration >= MIN_FIGHT);
   const pools = {
-    gnomes: rows.filter((r) => r.winner === 'gnomes').sort((a, b) => b.score - a.score),
-    goblins: rows.filter((r) => r.winner === 'goblins').sort((a, b) => b.score - a.score),
+    gnomes: long.filter((r) => r.winner === 'gnomes').sort((a, b) => b.score - a.score),
+    goblins: long.filter((r) => r.winner === 'goblins').sort((a, b) => b.score - a.score),
   };
   const total = start.gnomes + start.goblins + left;
   let best: { value: number; plan: DayPlan } | undefined;

@@ -61,7 +61,8 @@ avec l'arène toujours visible à droite (séparation à glisser, ou boutons 2/3
    récompensé. Rien n'est écrit avant « Valider le vote ».
 2. **Prochaine journée** : « Composer la journée » lance le scout (Web Worker) et choisit les 5 combats : suspense de
    la série (idéalement 2–2 avant la manche 5, jamais 3–0 après trois), pas deux fins semblables d'affilée, combats
-   sans temps mort de plus de 12 s favorisés. Aperçu de chaque manche, puis « Figer la journée » (tout ou rien).
+   sans temps mort de plus de 12 s favorisés, et jamais une vidéo de moins d'une minute (scénette + manche + crédits
+   de fin ≥ 61 s : combat d'au moins `MIN_FIGHT` s, voir `src/tools/metrics.ts`). Une série à 3–0 se joue comme les autres. Aperçu de chaque manche, puis « Figer la journée » (tout ou rien).
 3. **Publication du jour** : pour chaque manche, son heure, son lien d'enregistrement (fichier `arc-jDD-mR-seedX`),
    sa légende prête à copier ou à télécharger (jamais le vainqueur). À programmer ensuite dans Buffer.
 4. **Maître du jeu** : un héros et un événement (`src/data/gmEvents.json`), sur toute la prochaine journée, annoncé

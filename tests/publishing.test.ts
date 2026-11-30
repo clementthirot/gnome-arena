@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/data';
 import { caption, roundFile, scheduleProblems } from '../src/regie/publish';
 import { Battle, type BattleEvent } from '../src/sim';
-import { composeDay, MAX_QUIET, scoutScore, simulate, type ScoutedRow } from '../src/tools/metrics';
+import { composeDay, MAX_QUIET, MIN_FIGHT, VIDEO_OVERHEAD, scoutScore, simulate, type ScoutedRow } from '../src/tools/metrics';
 import { dayArc, GNOMES_WIN } from './fixtures/days';
 
 const data = loadGameData();
@@ -44,8 +44,8 @@ describe('talents à l’écran', () => {
 });
 
 /** Ligne de scout factice : seul ce qui sert à composer la journée compte. */
-const row = (seed: number, winner: 'gnomes' | 'goblins', score: number, end: ScoutedRow['endType'] = 'close'): ScoutedRow =>
-  ({ seed, winner, score, endType: end, duration: 40, maxQuiet: 8 }) as unknown as ScoutedRow;
+const row = (seed: number, winner: 'gnomes' | 'goblins', score: number, end: ScoutedRow['endType'] = 'close', duration = 40): ScoutedRow =>
+  ({ seed, winner, score, endType: end, duration, maxQuiet: 8 }) as unknown as ScoutedRow;
 
 describe('journée composée par le scout', () => {
   it('ordre des vainqueurs pour le suspense : 2–2 avant la dernière manche, jamais 3–0 après trois', () => {
@@ -65,6 +65,13 @@ describe('journée composée par le scout', () => {
     expect(plan.scores.at(-1)!.gnomes + plan.scores.at(-1)!.goblins).toBe(5);
     for (let i = 1; i < plan.rows.length; i++) expect(plan.rows[i].endType).not.toBe(plan.rows[i - 1].endType);
     expect(plan.rows[0].endType).not.toBe('comeback');
+  });
+
+  it('vidéo d’au moins une minute : un combat trop court n’est jamais retenu', () => {
+    expect(MIN_FIGHT + VIDEO_OVERHEAD).toBeGreaterThanOrEqual(60);
+    const rows = [row(1, 'gnomes', 99, 'close', MIN_FIGHT - 1), row(2, 'gnomes', 1), row(3, 'gnomes', 1), row(4, 'goblins', 1), row(5, 'goblins', 1), row(6, 'goblins', 1)];
+    const plan = composeDay(rows, 5)!;
+    expect(plan.rows.map((r) => r.seed)).not.toContain(1);
   });
 
   it('impossible sans assez de victoires de chaque camp', () => {
