@@ -62,13 +62,6 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 const RARITY_COLOR: Record<Rarity, number> = { common: 0xc8c8d4, rare: 0x4aa8ff, epic: 0xb45cff, legendary: 0xffb02e };
 const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
 
-/** Durée totale du défilement (ms), du premier pas à l'arrêt. */
-export function reelDuration(spins: number, firstStep = 45, stepGrowth = 11): number {
-  let total = 0;
-  for (let n = 0; n < spins; n++) total += firstStep + n * stepGrowth;
-  return total;
-}
-
 export interface Reel {
   container: Phaser.GameObjects.Container;
   icon: Phaser.GameObjects.Image;

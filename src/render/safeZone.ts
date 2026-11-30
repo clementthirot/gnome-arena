@@ -34,14 +34,6 @@ export function overlayRects(width = 1080, height = 1920): { x: number; y: numbe
   ];
 }
 
-/** Vrai si un rectangle écran (bornes d'un texte, d'une carte) mord sur une zone d'overlay. */
-export function hitsOverlay(r: { x: number; y: number; width: number; height: number }, width = 1080, height = 1920): string | null {
-  for (const o of overlayRects(width, height)) {
-    if (r.x < o.x + o.w && r.x + r.width > o.x && r.y < o.y + o.h && r.y + r.height > o.y) return o.name;
-  }
-  return null;
-}
-
 /**
  * Overlays par plateforme (px sur 1080 × 1920), relevés le 29/11/2026 dans le guide
  * https://postplanify.com/blog/social-media-safe-zones-2026-complete-guide (non officiel, à recouper sur un vrai envoi) :

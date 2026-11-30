@@ -35,11 +35,6 @@ export function pixelScale(size: number): number {
   return Math.max(2, Math.round((size * CHARTE.font.boost) / CHARTE.font.grid));
 }
 
-/** Taille réelle (px écran) d'un texte demandé à `size` : toujours un multiple de la grille de la police. */
-export function snappedSize(size: number): number {
-  return pixelScale(size) * CHARTE.font.grid;
-}
-
 export function textStyle(size: number, color = '#ffffff', extra: Phaser.Types.GameObjects.Text.TextStyle = {}): Phaser.Types.GameObjects.Text.TextStyle {
   const k = pixelScale(size);
   return {

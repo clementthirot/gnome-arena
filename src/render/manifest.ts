@@ -702,7 +702,6 @@ export const ManifestSchema = z.object({
     .default({}),
 });
 
-export type AccessoryEntry = z.infer<typeof AccessorySchema>;
 export type EffectVisual = z.infer<typeof EffectVisualSchema>;
 
 export type PlaceholderAsset = z.infer<typeof PlaceholderSchema>;

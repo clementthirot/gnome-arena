@@ -3,8 +3,6 @@
 import type { PlaceholderAsset } from './manifest';
 import { accessoryPixels, placeholderPixels, type PixelGrid } from './pixels';
 
-export { PLACEHOLDER_PAD } from './pixels';
-
 export function gridToCanvas(grid: PixelGrid): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.height = grid.length;
