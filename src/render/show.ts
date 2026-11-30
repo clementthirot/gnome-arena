@@ -337,8 +337,6 @@ export class Show {
     if (this.battle.result || this.battle.time < this.nextCheck) return;
     this.nextCheck = this.battle.time + 0.5;
 
-    // Plus de carton « DUEL : X contre Y » quand deux rivaux se croisent (demande de Clément, 29/11/2026).
-
     // Retournement : le camp qui a été nettement mené repasse devant.
     const sg = this.battle.strength('gnomes');
     const sb = this.battle.strength('goblins');

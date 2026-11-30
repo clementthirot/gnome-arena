@@ -196,7 +196,6 @@ Les effets de zone peuvent se centrer sur le lanceur (`"at": "self"`, le tourbil
 - **Intro** : fanfare, titre qui tombe en rebondissant, « Épisode N », héros, prono « Qui va gagner ? », 3-2-1 COMBAT.
 - **Empereur** dans sa loge : lance le combat, porte les annonces du commentateur (premier sang, triple K.O.,
   héros en feu, retournement), pouce levé vers le vainqueur, présente la roulette des upgrades.
-- **Répliques des héros** en bulles selon leur personnalité (`heroes.json > quotes`), carton **DUEL** entre rivaux (`rival`).
 - **Juice** : arrêt sur image aux gros impacts, étirement au décollage, étoiles au-dessus des étourdis, sueur des fuyards,
   débris (dents, mottes), bonnets et casques perdus, flèches plantées, flaques qui sèchent et virent au brun.
 - **Barre de rapport de force** en haut de l'écran (PV restants de chaque camp).
