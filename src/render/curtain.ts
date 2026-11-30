@@ -4,6 +4,7 @@
 import type Phaser from 'phaser';
 import type { ArenaParams } from './scenes/ArenaScene';
 import { goldFrame } from './frame';
+import { doughTexture, GINGER_SCALE, icingEdgeTexture, icingZigzagTexture } from './gingerbread';
 import { manifest } from './manifest';
 import { drawAccessory } from './placeholders';
 import { fitIcon, giftTexture } from './slotMachine';
@@ -73,9 +74,36 @@ function border(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top
   return band;
 }
 
+/**
+ * Pan en pain d'épice (art.menu.curtainStyle « gingerbread ») : pâte cuite, bordures en glaçage. Le pan haut finit sur
+ * un glaçage qui coule par-dessus le bord, le pan bas commence par un glaçage en bosses puis la bande de guirlande
+ * bordée de deux traits de glaçage en zigzag (au lieu des liserés dorés).
+ */
+function gingerPanel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait): Phaser.GameObjects.GameObject[] {
+  const S = GINGER_SCALE;
+  const tile = (ty: number, th: number, key: string, depth = DEPTH) => scene.add.tileSprite(0, ty, w, th, key).setOrigin(0).setTileScale(S).setDepth(depth);
+  const parts: Phaser.GameObjects.GameObject[] = [scene.add.rectangle(0, y, w, h, 0x000000).setOrigin(0).setDepth(DEPTH), tile(y, h, doughTexture(scene))];
+  if (side === 'top') {
+    // Le glaçage déborde de 6 px d'art sous le bord : il recouvre le haut du pan bas une fois le rideau fermé.
+    const drip = y + h - 6 * S;
+    parts.push(tile(drip - 11 * S, 7 * S, icingZigzagTexture(scene)), tile(drip, 12 * S, icingEdgeTexture(scene, 'drip'), DEPTH + 0.2));
+    return [...parts, ...border(scene, y, w, h, side, portrait)];
+  }
+  const cap = 12 * S;
+  parts.push(tile(y, cap, icingEdgeTexture(scene, 'cap')));
+  const bandTop = y + cap + 2 * S;
+  parts.push(tile(bandTop, 7 * S, icingZigzagTexture(scene)));
+  if (scene.textures.exists('ui_curtainGarland')) {
+    parts.push(scene.add.tileSprite(0, bandTop + 7 * S + 12 * S, w, 24 * S, 'ui_curtainGarland').setOrigin(0, 0.5).setTileScale(S).setDepth(DEPTH));
+  }
+  parts.push(tile(bandTop + 7 * S + 24 * S, 7 * S, icingZigzagTexture(scene)));
+  return parts;
+}
+
 /** Un pan du rideau : fond sombre, motif PixelLab qui défile en diagonale, liseré doré, bordure du croquis. */
 function panel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait): Phaser.GameObjects.GameObject[] {
   const menu = manifest.art.menu;
+  if (menu.curtainStyle === 'gingerbread') return gingerPanel(scene, y, w, h, side, portrait);
   const bg = scene.add.rectangle(0, y, w, h, 0x1c1826).setOrigin(0).setDepth(DEPTH).setStrokeStyle(8, 0xffe14a);
   if (!scene.textures.exists('ui_pattern')) return [bg.setFillStyle(0x3a1a4a), ...border(scene, y, w, h, side, portrait)];
   const tile = scene.add.tileSprite(0, y, w, h, 'ui_pattern').setOrigin(0).setTileScale(4).setAlpha(menu.patternAlpha).setDepth(DEPTH);

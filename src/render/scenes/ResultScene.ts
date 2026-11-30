@@ -92,7 +92,6 @@ export class ResultScene extends Phaser.Scene {
     // les cadeaux du pire. Un vrai épisode d'arc garde ses options figées.
     const vote = r.winner === 'draw' ? undefined : (r.params.episode?.vote ?? this.autoVote(r));
     this.background(r.winner);
-    this.bottomDecor();
 
     const verdict = this.duel(r, vote, !vote);
     if (vote) {
@@ -117,31 +116,6 @@ export class ResultScene extends Phaser.Scene {
     // Marge après la réouverture du rideau : l'enregistreur rend ses dernières images avec un peu de retard,
     // et la vidéo doit finir sur la première image, rideau ouvert.
     if (r.params.record) this.time.delayedCall(hold + 1500, () => this.game.events.emit('episode-finished'));
-  }
-
-  /**
-   * Règle « occuper tout l'écran » (brief du 29/11) : la bande du bas, couverte par la légende des réseaux, ne reste
-   * pas vide ; elle montre le bas de l'arène (neige, muret, gradins), en décor seulement : aucune information dessous.
-   */
-  private bottomDecor(): void {
-    const key = this.textures.getTextureKeys().find((k) => k.startsWith('arena_bg_'));
-    if (!key) return;
-    const { width: w, height: h } = this.scale;
-    const src = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
-    const scale = w / src.width;
-    // Muret et gradins du bas de l'arène (sous le terrain), empilés jusqu'à remplir la bande.
-    const field = this.registry.get('arenaField') as { y: number; height: number } | undefined;
-    const rows = Math.max(16, src.height - (field ? field.y + field.height : src.height - 60));
-    const top = SAFE.captionTop + 40;
-    for (let y = h; y > top; y -= rows * scale) {
-      const img = this.add.image(0, y, key).setOrigin(0, 1).setScale(scale).setDepth(-18);
-      img.setCrop(0, src.height - rows, src.width, rows);
-    }
-    // Liseré noir (contour unique de la charte) et léger voile : le décor reste derrière les cartes.
-    this.add.rectangle(0, top, w, 6, 0x000000).setOrigin(0, 0.5).setDepth(-16);
-    this.add.rectangle(0, top, w, h - top, 0x000000, 0.18).setOrigin(0).setDepth(-17);
-    // Le motif du vainqueur s'arrête au-dessus du décor.
-    this.pattern?.setSize(w, top);
   }
 
   /**

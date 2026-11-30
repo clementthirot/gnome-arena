@@ -684,6 +684,11 @@ export const ManifestSchema = z.object({
           curtainPortrait: z.string().optional(),
           /** Guirlande répétée dans la bande à double liseré du pan bas du rideau, sinon bande unie. */
           curtainGarland: z.string().optional(),
+          /**
+           * Matière du rideau : « pattern » (fond sombre, motif du thème qui défile, liserés dorés) ou « gingerbread »
+           * (pâte de pain d'épice dessinée en pixels, bordures en glaçage blanc, demande de Clément du 30/11/2026).
+           */
+          curtainStyle: z.enum(['pattern', 'gingerbread']).default('pattern'),
           /** Ce qui tombe du nuage du pire : pluie (gouttes bleues) ou neige (flocons blancs). */
           cloudFall: z.enum(['rain', 'snow']).default('rain'),
           /** Bords non étirés du cadre (px de l'image) : gauche, droite, haut, bas. */

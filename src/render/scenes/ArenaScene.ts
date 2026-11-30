@@ -220,7 +220,6 @@ export class ArenaScene extends Phaser.Scene {
           wallStripes: manifest.art.wallStripes,
         }));
     this.add.image(0, 0, bgKey).setOrigin(0).setScale(SCALE).setDepth(-1000);
-    this.registry.set('arenaField', field);
     this.createTrample(field, groundTile);
     this.crowd.create();
 

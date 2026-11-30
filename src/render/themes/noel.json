@@ -3583,6 +3583,7 @@
         "bubble": "sprites/themes/noel/ui/comment_bubble.png",
         "curtainPortrait": "sprites/themes/noel/ui/curtain_frame.png",
         "curtainGarland": "sprites/themes/noel/ui/curtain_garland.png",
+        "curtainStyle": "gingerbread",
         "cloudFall": "snow",
         "slice": [
           18,
