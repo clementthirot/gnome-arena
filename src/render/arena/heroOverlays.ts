@@ -82,6 +82,8 @@ export class HeroOverlays {
   /** Aura et couronne des mini-boss. */
   private readonly bossFx = new Map<number, BossFx>();
   private mvpLabel?: { text: Phaser.GameObjects.Text; index: number };
+  /** Barre d'énergie d'un talent qui dure (part restante, 0 à 1), sous la barre de vie ; réglée par TalentFx. */
+  readonly energy = new Map<number, number>();
   /** Tampons réutilisés à chaque image (pas d'allocation dans la boucle de dessin). */
   private readonly rect = { top: 0, bottom: 0, left: 0, right: 0 };
   private readonly names: Phaser.GameObjects.Text[] = [];
@@ -197,6 +199,14 @@ export class HeroOverlays {
     // Graduations : la barre se lit aussi par sa longueur, pas seulement par sa couleur.
     hud.bar.fillStyle(0x000000, 0.6);
     for (let k = 1; k < 4; k++) hud.bar.fillRect(bx + Math.round((bw * k) / 4) - 1, by, 2, bh);
+    // Talent qui dure : barre d'énergie dorée sous la barre de vie, qui se vide avec le temps restant.
+    const energy = this.energy.get(u.index);
+    if (energy === undefined) return;
+    const ey = by + bh + 4;
+    const eh = 10;
+    hud.bar.fillStyle(0x000000, 1).fillRect(bx - 4, ey, bw + 8, eh + 4);
+    hud.bar.fillStyle(0x3a2a10, 1).fillRect(bx, ey, bw, eh);
+    hud.bar.fillStyle(0xffe14a, 1).fillRect(bx, ey, Math.round(bw * Math.max(0, Math.min(1, energy))), eh);
   }
 
   /**

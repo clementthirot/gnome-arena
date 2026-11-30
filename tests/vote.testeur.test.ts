@@ -18,13 +18,10 @@ describe('vote : cas limites (bugs testeur)', () => {
     expect(countVotes('alice\ttrop bien la vidéo\t3\n', 3)).toEqual([0, 0, 0]);
   });
 
-  it('B4 un héros qui possède 5 upgrades sur 6 peut encore recevoir la dernière (plan ne doit pas planter)', () => {
-    const eqs = ['laser_goggles', 'magic_sword', 'grenades', 'glue_bomb', 'chicken_launcher', 'iron_pot'];
-    const episodes = eqs.slice(0, 5).map((up, i) => ({
-      number: i + 1, seed: String(i), winner: 'goblins', duration: 40, recipient: 'bob',
-      options: [up, ...eqs.filter((e) => !eqs.slice(0, i + 1).includes(e))].slice(0, 2), votes: [1, 0], upgrade: up,
-    }));
-    episodes.push({ number: 6, seed: '6', winner: 'goblins', duration: 40, recipient: 'bob', options: ['iron_pot'], votes: null as never, upgrade: null as never });
+  it('B4 un héros à qui il ne reste qu’un talent peut encore le débloquer (plan ne doit pas planter)', () => {
+    const n = data.talents.bob.talents.length + data.talents.bob.reserve.length;
+    const episodes = Array.from({ length: n - 1 }, (_, i) => ({ number: i + 1, seed: String(i), winner: 'goblins', duration: 40, candidates: ['bob'], unlocked: 'bob' }));
+    episodes.push({ number: n, seed: 'x', winner: 'goblins', duration: 40, candidates: ['bob'], unlocked: null as never });
     expect(() => parseArc({ id: 't', title: 't', heroes: ['bob', 'kevin', 'grok', 'snik'], episodes }, data)).not.toThrow();
   });
 });

@@ -450,6 +450,11 @@ export const EquipmentSchema = z.object({
    * (docs/upgrades-fin-de-partie.md). Purement informatif.
    */
   graft: z.string().optional(),
+  /**
+   * Talent caché (src/data/talents.json) : débloqué par le vote, jamais proposé comme upgrade ni dessiné en accessoire.
+   * Posé par le chargeur sur les entrées du catalogue des talents.
+   */
+  talent: z.boolean().default(false),
 });
 export type EquipmentDef = z.infer<typeof EquipmentSchema>;
 
@@ -522,6 +527,11 @@ const TuningSchema = z
     specialStartCooldown: range.default([1, 3]),
     /** Écart entre deux signatures de héros (capacités innées), tous héros confondus : une à la fois. */
     signatureGap: range.default([6, 8]),
+    /**
+     * Préparation minimale d'un talent caché (s) : le héros s'arrête et brille avant le déclenchement, le temps que la
+     * caméra zoome sur lui (brief du 30/11/2026). Déterministe comme le reste.
+     */
+    talentWindup: z.number().min(0).default(1),
     /** Quand le créneau s'ouvre, le camp qui n'a pas joué la dernière signature a la main pendant ce temps (s). */
     signatureTurn: z.number().min(0).default(3),
     /** Durée d'une ruée téméraire. */
@@ -864,8 +874,17 @@ export const BattleConfigSchema = z.object({
 export type FinaleId = BattleConfig['ending']['finales'][number]['id'];
 export type BattleConfig = z.infer<typeof BattleConfigSchema>;
 
+/** Talents cachés d'un héros : liste ordonnée (débloquée dans l'ordre), puis réserve pour les héros chouchoutés. */
+export const HeroTalentsSchema = z.object({
+  talents: z.array(id).min(1),
+  reserve: z.array(id).default([]),
+});
+export type HeroTalents = z.infer<typeof HeroTalentsSchema>;
+
 export const GameDataSchema = z
   .object({
+    /** Listes de talents par héros (src/data/talents.json) ; les talents eux-mêmes sont dans equipment (talent: true). */
+    talents: z.record(id, HeroTalentsSchema).default({}),
     roles: z.array(RoleSchema),
     equipment: z.array(EquipmentSchema),
     biomes: z.array(BiomeSchema).min(1),
@@ -910,6 +929,14 @@ export const GameDataSchema = z
         if (!equipment.has(up)) issue(['heroes', i, 'upgrades', j], `équipement inconnu : ${up}`);
       });
     });
+    for (const [hero, list] of Object.entries(data.talents)) {
+      if (!data.heroes.some((h) => h.id === hero)) issue(['talents', hero], `héros inconnu : ${hero}`);
+      [...list.talents, ...list.reserve].forEach((t, j) => {
+        const eq = data.equipment.find((e) => e.id === t);
+        if (!eq?.talent) issue(['talents', hero, j], `talent inconnu : ${t}`);
+      });
+      if (new Set([...list.talents, ...list.reserve]).size !== list.talents.length + list.reserve.length) issue(['talents', hero], 'talent en double');
+    }
     data.heroes.forEach((h, i) => {
       if (!units.has(h.base)) issue(['heroes', i, 'base'], `unité de base inconnue : ${h.base}`);
       if (!personalities.has(h.personality)) issue(['heroes', i, 'personality'], `personnalité inconnue : ${h.personality}`);

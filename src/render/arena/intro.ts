@@ -428,7 +428,7 @@ export class ArenaIntro {
         const portrait = s.add.sprite(x, y + 40, view.sprite.texture.key, 0).setScale(view.baseScale * 1.6).setDepth(9951).setFlipX(team === 'goblins');
         const name = s.add.text(x, y + 110, u.hero!.name.toUpperCase(), textStyle(34, TEAM_COLORS[team].main)).setOrigin(0.5).setDepth(9951);
         const label = s.add.text(x, y + 150, u.hero!.label, textStyle(20)).setOrigin(0.5).setDepth(9951);
-        const gear = u.equipment.filter((e) => !e.innate).map((e) => e.short).join(' + ');
+        const gear = u.equipment.filter((e) => !e.innate && !e.talent).map((e) => e.short).join(' + ');
         const upgrades = s.add.text(x, y + 182, gear || '—', textStyle(18, gear ? '#ffe14a' : '#a098b0')).setOrigin(0.5).setDepth(9951);
         const group = [portrait, name, label, upgrades];
         group.forEach((o) => o.setAlpha(0));

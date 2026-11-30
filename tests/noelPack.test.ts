@@ -187,7 +187,9 @@ describe('pack Noël : upgrades votables', () => {
     expect(ids.every((id) => !data.equipment.find((e) => e.id === id)!.innate)).toBe(true);
   });
 
-  it('un arc refuse une capacité innée dans son pool', () => {
-    expect(() => parseArc({ id: 'x', title: 'X', heroes: noel.heroes, upgrades: ['giga_mode', 'grenades'], episodes: [] }, data)).toThrow();
+  it('un arc refuse une capacité innée à la place d’un talent', () => {
+    const [a, b] = noel.heroes;
+    const ep = { number: 1, seed: '1', winner: 'gnomes', duration: 40, candidates: [], talents: { [a]: ['giga_mode'] } };
+    expect(() => parseArc({ id: 'x', title: 'X', heroes: [a, b], episodes: [ep] }, data)).toThrow(/talent inconnu/);
   });
 });

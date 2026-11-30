@@ -1,6 +1,6 @@
 # Gnomes vs Gobelins — l'arène feuilleton
 
-Une mêlée autonome de 2 × 50 unités au format vertical 9:16, avec des héros nommés, des upgrades
+Une mêlée autonome de 2 × 50 unités au format vertical 9:16, avec des héros nommés, des talents cachés
 votées par le public et des incidents d'arène. Les personnages sont des sprite sheets animées de
 remplacement, générées à partir de silhouettes, en attendant les sprites PixelLab
 (voir [docs/sprites.md](docs/sprites.md) : `npm run sprites -- check` puis `import`).
@@ -25,7 +25,10 @@ npm run audit        # assets utilisés / orphelins / doublons (--write : docs/a
 | URL | Effet |
 | --- | --- |
 | `?seed=53` | rejoue exactement le combat 53 |
-| `?arc=arc1&ep=3` | épisode 3 de l'arc : sa seed, ses héros, leurs upgrades, et la carte de vote en fin |
+| `?arc=arc1&ep=3` | épisode 3 de l'arc : sa seed, ses héros, leurs talents, les événements maître du jeu, et la carte de vote en fin |
+| `?kind=official&day=7` | type de vidéo et badge : `official` (« ÉPISODE OFFICIEL — JOUR 7 — VOTE », porte le vote), `training` (autre seed, sans vote), `replay` (ralenti du meilleur moment), `gag` (extrait court) ; `?close=18:00` heure de clôture affichée |
+| `?talents=carl:t_onde+t_colere` | donne des talents cachés à la main (essais) ; liste par héros dans `src/data/talents.json` |
+| `?vote=kevin,snik` | héros proposés sur la carte de vote (aperçu sans arc) |
 | `?record=1` | un clic lance l'enregistrement (vidéo 1080 × 1920 avec le son, webm), téléchargé à la fin de l'écran de vote |
 | `?biome=neige` | biome de l'arène : `sable`, `foret`, `neige` (glissante), `volcan` |
 | `?up=bob:magic_sword+grenades,snik:laser_goggles` | équipe des héros à la main (essais) |
@@ -33,7 +36,7 @@ npm run audit        # assets utilisés / orphelins / doublons (--write : docs/a
 | `?theme=noel` | thème visuel (mêmes règles, autres assets) : voir docs/sprites.md, « Thèmes ». Noël par défaut ; `?theme=base` pour Gnomes vs Gobelins |
 | `?scene=piles` | scénette d'ouverture (hook) : id dans `src/data/scenettes.json` ; dans un arc, choisie dans la régie (réglages, « Scénette d'ouverture »), sinon elle tourne avec l'épisode |
 | `?intro=slow` | intro (titre, face-à-face, révélation) au ralenti ×0,4 pour l'inspecter ; `?intro=0` la passe |
-| `?prev=kevin:laser_goggles:120,340,95` | simule le vote de l'épisode précédent (héros, upgrade gagnante, voix) pour voir la révélation d'ouverture sans arc |
+| `?prev=kevin:t_etoile:120` | simule le vote de l'épisode précédent (héros, talent débloqué, voix) pour voir la révélation d'ouverture sans arc |
 | `?safe=1` | dessine la zone sûre retenue (union prudente TikTok / Reels / Shorts) ; `?safe=tiktok`, `reels`, `shorts` ou `all` : masques de chaque plateforme (voir `src/render/safeZone.ts`) |
 | `?eggs=1` | force les easter eggs (public qui explose, ola, empereur qui tombe…) pour les vérifier |
 | `?mode=bench&runs=100&from=1` | mode accéléré dans un Web Worker, avec liens « voir » et « enregistrer » vers les meilleures seeds |
@@ -52,14 +55,21 @@ directeur artistique UI, game designer, relecteur (bloque ce qui sort de la char
 
 `http://localhost:5173/regie.html` (serveur de dev lancé) prépare un épisode sans ligne de commande, avec l'arène toujours visible à droite
 (séparation à glisser, ou boutons 2/3, 3/4, 4/5). L'aperçu suit le formulaire en direct : réglages, seed choisie,
-héros et options de vote, même avant d'enregistrer (case « sans intro » pour aller vite).
+héros proposés au vote, même avant d'enregistrer (case « sans intro » pour aller vite).
 
-
+0. **Journée de publication** : heure de clôture du vote et nombre de satellites. Une fois l'épisode officiel figé,
+   liens d'enregistrement pour l'officiel, le replay, les entraînements (seeds choisies par le scout, fins variées) et
+   le gag. Les satellites ne touchent jamais à l'arc et finissent sur « Vote dans l'épisode du jour ! ».
 1. **Prochain épisode** : lancer le scout (Web Worker), cliquer une seed dans le tableau. Les seeds qui
    finissent comme l'épisode précédent (retournement, héros seul contre tous, écrasement…) sont pénalisées.
-2. Choisir le héros du camp perdant qui recevra l'upgrade (le moins équipé est proposé) et les 3 options.
-3. **Aperçu** ouvre le combat ; **Figer l'épisode** l'écrit dans l'arc et ouvre la page d'enregistrement.
-4. Après publication, saisir les voix ou coller un export de commentaires, puis valider.
+2. Cocher les héros du camp perdant proposés au vote (1, 2, 3) : celui qui vient de débloquer un talent et ceux qui
+   n'en ont plus sont décochés d'office, on peut les remettre à la main. Un seul héros : talent débloqué sans vote.
+3. **Aperçu** ouvre le combat ; **Figer l'épisode** l'écrit dans l'arc (avec la copie des talents actifs) et ouvre la page d'enregistrement.
+4. Après publication, saisir les voix ou coller les exports de commentaires (officiel et satellites, numéros ou noms
+   des héros, une voix par auteur), puis valider.
+4 bis. **Maître du jeu** : choisir un héros et un événement (`src/data/gmEvents.json` : malédiction qui retire son
+   dernier talent, gros rhume…), confirmer. Il touche le prochain épisode, est annoncé dans le bandeau au début du
+   combat et enregistré dans l'arc. La régie ne déclenche jamais rien seule.
 5. **Réglages de l'arc** : biome, effectifs par camp, incidents par minute et poids de chaque incident,
    probabilités des gags. Ils s'appliquent au prochain épisode ; chaque épisode figé garde sa copie, donc les
    épisodes publiés restent rejouables à l'identique.
@@ -71,32 +81,39 @@ Les fichiers d'arc sont lus et écrits par un petit relais du serveur Vite (`vit
 
 ```bash
 npm run episode -- scout                 # 1. simule 100 seeds avec l'état actuel des héros, classe les plus spectaculaires
-npm run episode -- plan --seed 3047      # 2. fige l'épisode : vainqueur vérifié, héros perdant qui recevra l'upgrade, 3 options
-                                         #    (--recipient kevin --options laser_goggles,magic_sword,grenades pour choisir)
+npm run episode -- plan --seed 3047      # 2. fige l'épisode : vainqueur vérifié, héros du camp perdant proposés au vote
+                                         #    (--candidates kevin,bob pour choisir à la main)
 # 3. ouvrir l'URL affichée avec &record=1 : la vidéo se télécharge à la fin de la carte de vote
 # 4. publier, laisser voter en commentaire
 npm run episode -- vote --votes 120,340,95          # 5a. saisir les comptes
 npm run episode -- vote --comments export.txt       # 5b. ou compter un export de commentaires (une voix par auteur)
 npm run episode -- unvote               # annule le dernier vote compté (tant que l'épisode suivant n'est pas figé)
+npm run episode -- gm --event malediction --hero kevin   # événement maître du jeu sur le prochain épisode
 npm run episode -- status                # état des héros, rapport de force, alerte si l'arc devient prévisible
 npm run episode -- close                 # fin d'arc ; new-arc --id arc2 pour la suite
 ```
 
-Les 3 options sont tirées au sort de façon déterministe (`proposeOptions` dans `src/data/arc.ts`), parmi les upgrades que
-le héros n'a pas encore et qui conviennent à son rôle (`roles` dans `equipment.json`) ; s'il n'en reste que 2, on en propose 2.
-Le héros suggéré est le moins équipé du camp perdant (un héros saturé est exclu). Un vote 0/0/0 est refusé ; à égalité de voix,
-le plus petit numéro gagne. Un match nul ne donne pas d'upgrade : choisir une autre seed.
+**Talents cachés** (brief du 30/11/2026). Le vote porte sur un héros du camp perdant (« Débloque le talent caché
+de… ») : le gagnant débloque son talent suivant à l'épisode d'après. Chaque héros a une liste ordonnée de 4 talents
+et 1 ou 2 en réserve (`src/data/talents.json`), débloqués dans l'ordre ; un talent est un équipement ordinaire fait
+de briques d'effets existantes, sans accessoire : il se voit dans son animation. Un héros qui vient de débloquer un
+talent n'est pas proposé au vote suivant. Un vote 0/0/0 est refusé ; à égalité de voix, le plus petit numéro gagne.
+Un match nul n'a pas de vote : choisir une autre seed.
 
-Dans la vidéo de l'épisode N, l'ouverture révèle le vote de l'épisode N-1 (machine à sous qui s'arrête sur l'upgrade gagnante,
-pourcentage des voix, l'accessoire qui vole jusqu'au héros, étiquette « NOUVEAU »), puis le combat démarre vers 4 s.
-La fin en 4 temps : (1) victoire et célébration des survivants dans l'arène ; le rideau se ferme (« LE MEILLEUR ET LE
-PIRE... ») et se rouvre sur (2) le MVP à gauche, qui saute sous les confettis, et le pire à droite (le héros qui recevra le
-cadeau), qui boude sous un nuage ; (3) « LES CADEAUX DU PUBLIC » (`staging.reveal.giftsTitle`) puis la carte de vote du pire,
-cadeaux ouverts un à un et appel au vote, avec le temps de lire les upgrades ; (4) un rideau se ferme et se rouvre sur la
-première image : la vidéo boucle. L'ancienne intro longue reste disponible avec `staging.intro: "classic"` dans le manifeste.
+À l'écran, un talent se prépare au moins 1 s (`tuning.talentWindup`, déterministe) : zoom sur le héros, aura
+scintillante pendant la préparation et toute la durée du talent, barre d'énergie sous la barre de vie s'il dure.
+Deux talents en même temps : un seul zoom, sur le plus avancé dans la liste du héros, et jamais deux zooms à moins
+de `staging.talent.minGap` secondes.
 
-Les arcs sont des fichiers JSON dans `src/data/arcs/` : l'état des héros à l'épisode N se reconstruit à
-partir des votes précédents, donc chaque épisode publié reste rejouable à l'identique.
+Déroulé de la vidéo : badge dès la première seconde, scénette d'ouverture (et révélation du talent débloqué au vote
+précédent), combat, célébration courte (1 à 2 s), puis la carte de vote : cadeaux qui s'ouvrent sur les héros du
+camp perdant, numérotés, une ligne par héros (« 12 K.O. »), appel au vote en commentaire et heure de clôture. Un
+rideau se ferme et se rouvre sur la première image : la vidéo boucle. L'ancienne intro longue reste disponible avec
+`staging.intro: "classic"` dans le manifeste.
+
+Les arcs sont des fichiers JSON dans `src/data/arcs/` : les talents à l'épisode N se reconstruisent à partir des votes
+précédents et des événements maître du jeu, et chaque épisode figé en garde une copie, donc chaque épisode publié reste
+rejouable à l'identique. Les arcs à l'ancien format (vote pour une upgrade) sont refusés : repartir d'un arc sans épisode.
 
 ### Pack Noël « Calendrier de l'Avent »
 
@@ -111,7 +128,7 @@ traîneau), arène enneigée, cadeaux qui s'ouvrent à la place des rouleaux. Gn
 
 ```bash
 npm run episode -- close                                  # un seul arc ouvert à la fois
-npm run episode -- new-arc --id noel --theme noel         # roster, biome et pool d'upgrades du thème
+npm run episode -- new-arc --id noel --theme noel         # roster et biome du thème
 npm run bench -- --heroes carl,triple_t,pain_epices,mimic,glacon,gobbo --biome noel   # équilibre du pack
 ```
 

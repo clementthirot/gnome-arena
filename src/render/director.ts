@@ -56,6 +56,16 @@ export class Director {
   }
 
   /**
+   * Zoom de talent caché (brief du 30/11/2026) : toujours tourné, même quand les gros plans ordinaires sont coupés,
+   * sauf pendant un plan de cinéma ou un dernier carré. Rend vrai si le plan est pris.
+   */
+  talent(target: () => { x: number; y: number }, now: number, hold: number, zoom: number): boolean {
+    if (this.shot && this.shot.priority >= PRIORITY.lastStand) return false;
+    this.shot = { target, until: now + hold, priority: PRIORITY.heroDeath + 0.5, zoom };
+    return true;
+  }
+
+  /**
    * Contrechamp bref (l'empereur qui tombe dans sa loge) : passe outre le temps de repos et les
    * gros plans ordinaires, jamais un plan de cinéma ni un dernier carré.
    */

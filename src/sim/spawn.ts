@@ -83,7 +83,7 @@ export function placeArmy(b: Battle, team: TeamId, roster: { def: UnitDef; hero?
 export function createUnit(b: Battle, team: TeamId, def: UnitDef, x: number, y: number, hero?: HeroDef): void {
   const s = hero?.stats;
   const equipment: EquipmentDef[] = hero
-    ? [...hero.upgrades, ...(b.extraUpgrades[hero.id] ?? [])].map((id) => b.data.equipment.find((e) => e.id === id)!).filter(Boolean)
+    ? [...hero.upgrades, ...(b.extraUpgrades[hero.id] ?? []), ...(b.talents[hero.id] ?? [])].map((id) => b.data.equipment.find((e) => e.id === id)!).filter(Boolean)
     : [];
   const gear = (key: GearStat) => gearStat(equipment, key);
   const bonuses = gearBonuses(equipment);
@@ -96,7 +96,7 @@ export function createUnit(b: Battle, team: TeamId, def: UnitDef, x: number, y: 
   const maxHp = def.hp * (s?.hp ?? 1) * gear('hp');
   // Les upgrades d'abord, puis le sort éventuel du rôle.
   const abilities: Ability[] = [
-    ...equipment.map((e) => ({ id: e.id, short: e.short, special: e.special, signature: e.innate })),
+    ...equipment.map((e) => ({ id: e.id, short: e.short, special: e.special, signature: e.innate, talent: e.talent })),
     ...(spell ? [{ id: `${role.id}_sort`, short: spell.label, special: spell }] : []),
   ];
   const unit: Unit = {

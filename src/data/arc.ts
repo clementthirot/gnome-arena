@@ -1,8 +1,10 @@
-// Arcs et épisodes : l'état du feuilleton. Un arc est un fichier JSON versionné ;
-// l'état des héros à l'épisode N se déduit des upgrades votées aux épisodes précédents.
+// Arcs et épisodes : l'état du feuilleton. Un arc est un fichier JSON versionné.
+// Talents cachés (brief du 30/11/2026) : à chaque épisode officiel, le public vote pour un héros du camp perdant,
+// qui débloque son prochain talent (src/data/talents.json, dans l'ordre) à l'épisode suivant. L'état des talents
+// de chaque épisode figé est recopié dans l'arc, avec les événements maître du jeu, pour rejouer à l'identique.
 import { z } from 'zod';
-import { hashSeed, Rng } from '../sim/rng';
-import type { GameData } from './schema';
+import gmCatalog from './gmEvents.json';
+import type { EquipmentDef, GameData } from './schema';
 import { TeamId } from './schema';
 
 const id = z.string().regex(/^[a-z0-9_-]+$/);
@@ -28,28 +30,70 @@ export type ArcSettings = z.infer<typeof ArcSettingsSchema>;
 export const EndType = z.enum(['lastStand', 'comeback', 'timeout', 'blowout', 'close']);
 export type EndType = z.infer<typeof EndType>;
 
+// ------------------------------------------------------------------ événements maître du jeu
+
+/** Effet d'un événement maître du jeu : retirer des talents, ou affaiblir le héros (multiplicateurs de stats). */
+export const GmEffectSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('removeTalent'), count: z.number().int().positive().default(1) }),
+  z.object({
+    kind: z.literal('stats'),
+    hp: z.number().positive().default(1),
+    damage: z.number().positive().default(1),
+    speed: z.number().positive().default(1),
+  }),
+]);
+export type GmEffect = z.infer<typeof GmEffectSchema>;
+
+/** Catalogue (src/data/gmEvents.json) : ce que la régie peut proposer. */
+export const GmEventDefSchema = z.object({
+  id,
+  label: z.string(),
+  /** Annonce dans la vidéo ({hero}, {talent}). */
+  announce: z.string(),
+  effect: GmEffectSchema,
+  /** Durée en épisodes. */
+  duration: z.number().int().positive(),
+});
+export type GmEventDef = z.infer<typeof GmEventDefSchema>;
+export const GM_EVENTS: GmEventDef[] = z.array(GmEventDefSchema).parse(gmCatalog);
+
+/**
+ * Événement déclenché par l'auteur, enregistré dans l'arc : copie de l'effet, de l'annonce et de la durée au moment
+ * du déclenchement, pour que l'épisode reste rejouable même si le catalogue change ensuite.
+ */
+export const GmEventSchema = z.object({
+  event: id,
+  target: id,
+  /** Premier épisode touché. */
+  episode: z.number().int().positive(),
+  duration: z.number().int().positive(),
+  effect: GmEffectSchema,
+  announce: z.string(),
+});
+export type GmEvent = z.infer<typeof GmEventSchema>;
+
+// ------------------------------------------------------------------ épisodes et arcs
+
 export const EpisodeSchema = z.object({
   number: z.number().int().positive(),
   seed: z.string(),
   /**
    * Résultat attendu, vérifié à la planification (même seed + même état = même combat).
-   * Match nul : il n'y a pas de camp perdant, donc pas d'upgrade ; un tel épisode ne peut pas être
-   * figé (parseArc le refuse), il faut choisir une autre seed. En vidéo, l'écran de fin annonce un
-   * « MATCH NUL » et le vote est reporté (même règle dans la CLI, la régie et l'arène).
+   * Match nul : pas de camp perdant, donc pas de vote ; un tel épisode ne peut pas être figé (choisir une autre seed).
    */
   winner: z.union([TeamId, z.literal('draw')]),
   duration: z.number().positive(),
-  /** Héros de l'équipe perdante qui recevra l'upgrade votée. */
-  recipient: id,
   /**
-   * Options proposées au vote, dans l'ordre des numéros : 3 en général, 2 s'il n'en reste que 2.
-   * Une seule option (dernière upgrade d'un héros, choisie à la main) : attribuée d'office, sans vote.
+   * Héros proposés au vote, numérotés 1, 2, 3 dans cet ordre : ceux du camp perdant, sans celui qui vient de
+   * débloquer un talent ni ceux qui n'en ont plus. Un seul : talent débloqué d'office ; aucun : pas de vote.
    */
-  options: z.array(id).min(1).max(4),
-  /** Voix par option (même ordre), une fois le vote compté. */
+  candidates: z.array(id).max(3),
+  /** Voix par héros (même ordre), une fois le vote compté. */
   votes: z.array(z.number().int().min(0)).nullable().default(null),
-  /** Upgrade gagnante, attribuée à recipient pour les épisodes suivants. */
-  upgrade: id.nullable().default(null),
+  /** Héros qui débloque son prochain talent à l'épisode suivant. */
+  unlocked: id.nullable().default(null),
+  /** Talents actifs de chaque héros pendant ce combat (ids), malédictions comprises : copie pour rejouer à l'identique. */
+  talents: z.record(id, z.array(id)).default({}),
   publishedAt: z.string().optional(),
   /** K.O. de chaque héros dans ce combat (statistiques cumulées de l'arc). */
   heroKills: z.record(z.string(), z.number().int().min(0)).optional(),
@@ -58,6 +102,15 @@ export const EpisodeSchema = z.object({
   settings: ArcSettingsSchema.optional(),
 });
 export type Episode = z.infer<typeof EpisodeSchema>;
+
+/** Réglages de publication : une journée = un épisode officiel (le vote) et ses satellites. */
+export const PublishingSchema = z.object({
+  /** Heure de clôture du vote quotidien (HH:MM, heure de l'auteur). */
+  voteClose: z.string().regex(/^\d{2}:\d{2}$/).default('18:00'),
+  /** Vidéos satellites par jour (entraînement, replay, gag). */
+  satellites: z.number().int().min(0).max(10).default(2),
+});
+export type Publishing = z.infer<typeof PublishingSchema>;
 
 export const ArcSchema = z.object({
   id,
@@ -69,31 +122,28 @@ export const ArcSchema = z.object({
   biome: id.optional(),
   /** Thème visuel de l'arc (src/render/themes/<id>.json) : l'arène et la régie l'ouvrent dans ce thème. */
   theme: id.optional(),
-  /**
-   * Upgrades que l'arc peut proposer au vote (pool). Absent : toutes les upgrades de base (sans pack).
-   * Un pack de thème cite ici ses reskins et ses upgrades propres.
-   */
-  upgrades: z.array(id).min(2).optional(),
   /** Réglages courants de la régie, appliqués au prochain épisode. */
   settings: ArcSettingsSchema.default({}),
+  publishing: PublishingSchema.default({}),
+  /** Événements maître du jeu déclenchés par l'auteur. */
+  gmEvents: z.array(GmEventSchema).default([]),
   episodes: z.array(EpisodeSchema).default([]),
 });
 export type Arc = z.infer<typeof ArcSchema>;
 
 export function parseArc(raw: unknown, data: GameData): Arc {
+  const legacy = (raw as { episodes?: { options?: unknown }[] } | undefined)?.episodes?.some((e) => e && 'options' in e && !('candidates' in e));
+  if (legacy) throw new Error('Arc à l’ancien format (vote pour une upgrade) : les arcs votent désormais pour un héros (talents cachés). Repartir d’un arc sans épisode.');
   const result = ArcSchema.safeParse(raw);
   if (!result.success) {
     throw new Error(`Arc invalide :\n${result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n')}`);
   }
   const arc = result.data;
   const heroIds = new Set(data.heroes.map((h) => h.id));
-  const equipment = new Set(data.equipment.map((e) => e.id));
   const problems: string[] = [];
-  for (const h of arc.heroes) if (!heroIds.has(h)) problems.push(`héros inconnu : ${h}`);
-  for (const up of arc.upgrades ?? []) {
-    const eq = data.equipment.find((e) => e.id === up);
-    if (!eq) problems.push(`upgrade inconnue dans le pool : ${up}`);
-    else if (eq.innate) problems.push(`${up} est une capacité propre de héros, pas une upgrade votable`);
+  for (const h of arc.heroes) {
+    if (!heroIds.has(h)) problems.push(`héros inconnu : ${h}`);
+    else if (!data.talents[h]) problems.push(`${h} n'a pas de liste de talents (src/data/talents.json)`);
   }
   const checkSettings = (s: ArcSettings | undefined, where: string) => {
     if (!s) return;
@@ -107,30 +157,102 @@ export function parseArc(raw: unknown, data: GameData): Arc {
   };
   checkSettings(arc.settings, 'réglages');
   arc.episodes.forEach((ep) => checkSettings(ep.settings, `épisode ${ep.number}`));
+  for (const g of arc.gmEvents) if (!arc.heroes.includes(g.target)) problems.push(`événement ${g.event} : ${g.target} n'est pas dans l'arc`);
   arc.episodes.forEach((ep, i) => {
     if (ep.number !== i + 1) problems.push(`épisode ${i + 1} numéroté ${ep.number}`);
-    if (ep.winner === 'draw') problems.push(`épisode ${ep.number} : match nul, pas de camp perdant pour recevoir l'upgrade (choisir une autre seed)`);
-    if (!arc.heroes.includes(ep.recipient)) problems.push(`épisode ${ep.number} : ${ep.recipient} n'est pas dans l'arc`);
-    for (const o of ep.options) if (!equipment.has(o)) problems.push(`épisode ${ep.number} : équipement inconnu ${o}`);
-    if (ep.upgrade && !ep.options.includes(ep.upgrade)) problems.push(`épisode ${ep.number} : l'upgrade ${ep.upgrade} ne faisait pas partie des options`);
-    if (new Set(ep.options).size !== ep.options.length) problems.push(`épisode ${ep.number} : option en double`);
-    const owned = upgradesBefore(arc, ep.number)[ep.recipient] ?? [];
-    for (const o of ep.options) if (owned.includes(o)) problems.push(`épisode ${ep.number} : ${ep.recipient} possède déjà ${o}`);
-    if (ep.votes && ep.votes.length !== ep.options.length) problems.push(`épisode ${ep.number} : ${ep.votes.length} comptes de voix pour ${ep.options.length} options`);
+    if (ep.winner === 'draw') problems.push(`épisode ${ep.number} : match nul, pas de camp perdant pour le vote (choisir une autre seed)`);
+    const loser = loserOf(ep.winner);
+    for (const c of ep.candidates) {
+      if (!arc.heroes.includes(c)) problems.push(`épisode ${ep.number} : ${c} n'est pas dans l'arc`);
+      else if (heroTeam(data, c) !== loser) problems.push(`épisode ${ep.number} : ${c} n'est pas dans le camp perdant`);
+    }
+    if (new Set(ep.candidates).size !== ep.candidates.length) problems.push(`épisode ${ep.number} : héros proposé deux fois`);
+    if (ep.unlocked && !ep.candidates.includes(ep.unlocked)) problems.push(`épisode ${ep.number} : ${ep.unlocked} ne faisait pas partie du vote`);
+    if (ep.votes && ep.votes.length !== ep.candidates.length) problems.push(`épisode ${ep.number} : ${ep.votes.length} comptes de voix pour ${ep.candidates.length} héros`);
+    for (const [hero, list] of Object.entries(ep.talents))
+      for (const t of list) if (!data.equipment.some((e) => e.id === t && e.talent)) problems.push(`épisode ${ep.number} : talent inconnu ${t} (${hero})`);
   });
   if (problems.length) throw new Error(`Arc ${arc.id} incohérent :\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   return arc;
 }
 
-/** Upgrades gagnées par chaque héros avant l'épisode demandé (1 = début d'arc). */
-export function upgradesBefore(arc: Arc, episodeNumber: number): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  for (const ep of arc.episodes) {
-    if (ep.number >= episodeNumber || !ep.upgrade) continue;
-    (out[ep.recipient] ??= []).push(ep.upgrade);
-  }
-  return out;
+// ------------------------------------------------------------------ talents
+
+/** Liste complète d'un héros : ses talents dans l'ordre, puis sa réserve. */
+export function talentList(data: GameData, heroId: string): string[] {
+  const t = data.talents[heroId];
+  return t ? [...t.talents, ...t.reserve] : [];
 }
+
+/** Talents débloqués par chaque héros avant l'épisode n (votes des épisodes précédents), sans les malédictions. */
+export function unlockedBefore(arc: Arc, n: number, data: GameData): Record<string, string[]> {
+  const count: Record<string, number> = {};
+  for (const ep of arc.episodes) if (ep.number < n && ep.unlocked) count[ep.unlocked] = (count[ep.unlocked] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(count).map(([hero, k]) => [hero, talentList(data, hero).slice(0, k)]));
+}
+
+/** Événements maître du jeu en cours à l'épisode n. */
+export function activeGmEvents(arc: Arc, n: number): GmEvent[] {
+  return arc.gmEvents.filter((g) => g.episode <= n && n < g.episode + g.duration);
+}
+
+/** Talents actifs de chaque héros à l'épisode n : copie figée de l'épisode s'il l'est, sinon déblocages moins malédictions. */
+export function talentsAt(arc: Arc, n: number, data: GameData): Record<string, string[]> {
+  const ep = arc.episodes.find((e) => e.number === n);
+  if (ep) return structuredClone(ep.talents);
+  const out = unlockedBefore(arc, n, data);
+  for (const g of activeGmEvents(arc, n)) {
+    if (g.effect.kind !== 'removeTalent' || !out[g.target]) continue;
+    out[g.target] = out[g.target].slice(0, Math.max(0, out[g.target].length - g.effect.count));
+  }
+  return Object.fromEntries(Object.entries(out).filter(([, l]) => l.length));
+}
+
+/** Talent qu'un héros débloquerait en gagnant le vote de l'épisode n ; undefined s'il n'en a plus. */
+export function nextTalent(arc: Arc, n: number, heroId: string, data: GameData): string | undefined {
+  const owned = unlockedBefore(arc, n + 1, data)[heroId]?.length ?? 0;
+  return talentList(data, heroId)[owned];
+}
+
+/** Héros qui vient de débloquer un talent (vote de l'épisode n-1) : il ne peut pas être proposé au vote de l'épisode n. */
+export function excludedFromVote(arc: Arc, n: number): string | undefined {
+  return arc.episodes.find((e) => e.number === n - 1)?.unlocked ?? undefined;
+}
+
+export interface Candidate {
+  hero: string;
+  /** Exclu d'office (vient de débloquer un talent, ou n'en a plus) ; la régie peut le remettre à la main. */
+  excluded?: 'justUnlocked' | 'noTalentLeft';
+  /** Talent qu'il débloquerait. */
+  talent?: string;
+}
+
+/**
+ * Héros du camp perdant pour le vote de l'épisode n, dans l'ordre de l'arc, avec la règle d'exclusion indiquée.
+ * Match nul : aucun.
+ */
+export function voteCandidates(arc: Arc, n: number, winner: TeamId | 'draw', data: GameData): Candidate[] {
+  const loser = loserOf(winner);
+  if (!loser) return [];
+  const just = excludedFromVote(arc, n);
+  return arc.heroes
+    .filter((h) => heroTeam(data, h) === loser)
+    .map((hero) => {
+      const talent = nextTalent(arc, n, hero, data);
+      const excluded = hero === just ? 'justUnlocked' : !talent ? 'noTalentLeft' : undefined;
+      return { hero, talent, ...(excluded ? { excluded } : {}) } as Candidate;
+    });
+}
+
+/** Héros proposés par défaut : les candidats non exclus (au plus 3). */
+export function defaultCandidates(arc: Arc, n: number, winner: TeamId | 'draw', data: GameData): string[] {
+  return voteCandidates(arc, n, winner, data)
+    .filter((c) => !c.excluded)
+    .slice(0, 3)
+    .map((c) => c.hero);
+}
+
+// ------------------------------------------------------------------ réglages et mise en place d'un épisode
 
 /** K.O. cumulés de chaque héros sur les épisodes précédents. */
 export function killsBefore(arc: Arc, episodeNumber: number): Record<string, number> {
@@ -166,14 +288,74 @@ export function withSettings(data: GameData, s: ArcSettings): GameData {
   return d;
 }
 
-/** Tout ce qu'il faut pour simuler l'épisode n d'un arc. */
+/** Équipement caché qui porte un affaiblissement « stats » d'un événement maître du jeu. */
+function gmMalus(g: GmEvent, i: number): EquipmentDef | undefined {
+  if (g.effect.kind !== 'stats') return undefined;
+  const { hp, damage, speed } = g.effect;
+  return {
+    id: `gm_${g.event}_${g.episode}_${i}`,
+    label: g.event,
+    short: g.event.slice(0, 14),
+    visual: 'acc_none',
+    innate: true,
+    talent: false,
+    stats: { hp, damage, speed, mass: 1, size: 1 },
+    lifesteal: 0,
+    thorns: 0,
+  };
+}
+
+/** Tout ce qu'il faut pour simuler l'épisode n d'un arc : réglages, héros, talents, événements maître du jeu. */
 export function episodeSetup(arc: Arc, n: number, seed: string, data: GameData) {
   const settings = settingsFor(arc, n);
+  const d = withSettings(data, settings);
+  const upgrades: Record<string, string[]> = {};
+  activeGmEvents(arc, n).forEach((g, i) => {
+    const malus = gmMalus(g, i);
+    if (!malus) return;
+    d.equipment.push(malus);
+    (upgrades[g.target] ??= []).push(malus.id);
+  });
   return {
-    data: withSettings(data, settings),
-    setup: { seed, heroes: arcHeroes(arc, data), upgrades: upgradesBefore(arc, n), biome: settings.biome },
+    data: d,
+    setup: { seed, heroes: arcHeroes(arc, data), upgrades, talents: talentsAt(arc, n, data), biome: settings.biome },
     settings,
+    gm: gmAnnouncements(arc, n, data),
   };
+}
+
+/** Annonces des événements maître du jeu de l'épisode n, prêtes à afficher. */
+export function gmAnnouncements(arc: Arc, n: number, data: GameData): string[] {
+  const unlocked = unlockedBefore(arc, n, data);
+  return activeGmEvents(arc, n).map((g) => {
+    const hero = data.heroes.find((h) => h.id === g.target)?.name ?? g.target;
+    const lost = g.effect.kind === 'removeTalent' ? unlocked[g.target]?.at(-1) : undefined;
+    const talent = (lost && data.equipment.find((e) => e.id === lost)?.label) ?? '';
+    return g.announce.replace(/\{hero\}/g, hero.toUpperCase()).replace(/\{talent\}/g, talent.toUpperCase());
+  });
+}
+
+/** Copie de l'arc avec un événement maître du jeu déclenché par l'auteur (sur le prochain épisode à figer). */
+export function triggerGmEvent(arc: Arc, eventId: string, target: string, data: GameData): Arc {
+  const def = GM_EVENTS.find((g) => g.id === eventId);
+  if (!def) throw new Error(`événement inconnu : ${eventId}`);
+  if (!arc.heroes.includes(target)) throw new Error(`${target} n'est pas dans l'arc`);
+  const episode = arc.episodes.length + 1;
+  if (def.effect.kind === 'removeTalent' && !(unlockedBefore(arc, episode, data)[target]?.length)) throw new Error(`${target} n'a encore aucun talent à perdre`);
+  if (activeGmEvents(arc, episode).some((g) => g.target === target)) throw new Error(`${target} subit déjà un événement à l'épisode ${episode}`);
+  const next = structuredClone(arc);
+  next.gmEvents.push({ event: def.id, target, episode, duration: def.duration, effect: def.effect, announce: def.announce });
+  return next;
+}
+
+/** Retire un événement pas encore joué (aucun épisode figé ne l'a vu). */
+export function cancelGmEvent(arc: Arc, index: number): Arc {
+  const g = arc.gmEvents[index];
+  if (!g) throw new Error('événement introuvable');
+  if (arc.episodes.some((e) => e.number >= g.episode)) throw new Error('événement déjà joué dans un épisode figé');
+  const next = structuredClone(arc);
+  next.gmEvents.splice(index, 1);
+  return next;
 }
 
 /** Héros de l'arc, avec leur définition (pour lancer un combat). */
@@ -181,10 +363,11 @@ export function arcHeroes(arc: Arc, data: GameData) {
   return data.heroes.filter((h) => arc.heroes.includes(h.id));
 }
 
+// ------------------------------------------------------------------ vote
+
 /**
- * Option gagnante d'un vote. Égalité de voix : l'option au plus petit numéro l'emporte (règle fixe et
- * déterministe). Refuse un vote sans aucune voix (sinon l'option 1 gagnerait en silence) et des
- * comptes qui ne correspondent pas aux options.
+ * Héros gagnant d'un vote. Égalité de voix : le plus petit numéro l'emporte (règle fixe et déterministe). Refuse un
+ * vote sans aucune voix et des comptes qui ne correspondent pas aux héros proposés.
  */
 export function voteWinner(options: readonly string[], votes: readonly number[]): string {
   if (votes.length !== options.length) throw new Error(`${votes.length} comptes de voix pour ${options.length} options`);
@@ -195,15 +378,19 @@ export function voteWinner(options: readonly string[], votes: readonly number[])
   return options[best];
 }
 
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
 /**
- * Compte les votes d'un export de commentaires : un commentaire par ligne, éventuellement
- * précédé de l'auteur ("auteur<TAB>texte", ou "auteur;texte" si l'auteur ne contient ni chiffre
- * ni espace). Une voix par auteur (la dernière), en ne gardant que le premier numéro isolé de 1 à n.
+ * Compte les votes d'un export de commentaires (épisode officiel et satellites mis bout à bout) : un commentaire
+ * par ligne, éventuellement précédé de l'auteur ("auteur<TAB>texte", ou "auteur;texte" si l'auteur ne contient ni
+ * chiffre ni espace). Une voix par auteur (la dernière), toutes vidéos confondues. Un commentaire compte s'il cite
+ * un numéro isolé de 1 à n, ou à défaut le nom d'un des héros proposés (`names[i]` : noms acceptés pour le héros i).
  */
-export function countVotes(text: string, optionCount: number): number[] {
+export function countVotes(text: string, optionCount: number, names: readonly (readonly string[])[] = []): number[] {
   const byAuthor = new Map<string, number>();
   let anonymous = 0;
   const counts = Array<number>(optionCount).fill(0);
+  const patterns = names.map((list) => list.filter(Boolean).map((n) => new RegExp(`(^|[^a-z0-9])${fold(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`)));
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const tab = line.indexOf('\t');
@@ -214,15 +401,20 @@ export function countVotes(text: string, optionCount: number): number[] {
     const rest = sep > 0 ? line.slice(sep + 1) : line;
     const body = sep > 0 && sep === tab ? rest.split('\t')[0] : rest;
     const match = body.match(/(?<![\d])([1-9])(?![\d])/);
-    if (!match) continue;
-    const choice = Number(match[1]);
-    if (choice >= 1 && choice <= optionCount) byAuthor.set(author, choice - 1);
+    if (match) {
+      const choice = Number(match[1]);
+      if (choice >= 1 && choice <= optionCount) byAuthor.set(author, choice - 1);
+      continue;
+    }
+    const folded = fold(body);
+    const hit = patterns.findIndex((list) => list.some((re) => re.test(folded)));
+    if (hit >= 0 && hit < optionCount) byAuthor.set(author, hit);
   }
   for (const choice of byAuthor.values()) counts[choice]++;
   return counts;
 }
 
-// ------------------------------------------------------------ boucle d'upgrade (partagée par la CLI et la régie)
+// ------------------------------------------------------------------ boucle de vote (partagée par la CLI et la régie)
 
 /** Camp d'un héros (celui de son unité de base). */
 export function heroTeam(data: GameData, heroId: string): TeamId | undefined {
@@ -236,117 +428,61 @@ export function heroRole(data: GameData, heroId: string): string | undefined {
   return data.units.find((u) => u.id === hero?.base)?.role;
 }
 
-/** Camp perdant d'un combat ; aucun en cas de match nul (pas d'upgrade, vote reporté). */
+/** Camp perdant d'un combat ; aucun en cas de match nul (pas de vote). */
 export function loserOf(winner: TeamId | 'draw'): TeamId | undefined {
   return winner === 'gnomes' ? 'goblins' : winner === 'goblins' ? 'gnomes' : undefined;
-}
-
-/** Nombre d'options du vote quand il reste assez d'upgrades libres. */
-export const VOTE_OPTIONS = 3;
-
-/** Upgrades que le héros peut encore recevoir à l'épisode n : autorisées pour son rôle et pas encore possédées (ordre du JSON). */
-export function freeUpgrades(arc: Arc, n: number, heroId: string, data: GameData): string[] {
-  const owned = new Set(upgradesBefore(arc, n)[heroId] ?? []);
-  const role = heroRole(data, heroId);
-  return votablePool(arc, data).filter((e) => !owned.has(e.id) && (!e.roles || (role !== undefined && e.roles.includes(role)))).map((e) => e.id);
-}
-
-/** Upgrades votables de l'arc : son pool s'il en a un, sinon toutes les upgrades de base ; jamais une capacité propre. */
-export function votablePool(arc: Pick<Arc, 'upgrades'>, data: GameData) {
-  const pool = arc.upgrades;
-  return data.equipment.filter((e) => !e.innate && (pool ? pool.includes(e.id) : !e.pack));
-}
-
-/** Héros saturé : moins de 2 upgrades libres, donc plus de vrai vote possible pour lui. */
-export function isSaturated(arc: Arc, n: number, heroId: string, data: GameData): boolean {
-  return freeUpgrades(arc, n, heroId, data).length < 2;
-}
-
-export interface OptionProposal {
-  /** Options proposées, dans l'ordre des numéros du vote : 3, ou 2 s'il n'en reste que 2 (1 ou 0 : héros saturé). */
-  options: string[];
-  /** Toutes les upgrades libres du héros (menus de la régie). */
-  free: string[];
-  /** Moins de 2 upgrades libres : le héros ne devrait pas être choisi comme bénéficiaire. */
-  saturated: boolean;
-}
-
-/**
- * Options proposées par défaut pour le vote de l'épisode n : tirage déterministe (id d'arc, numéro
- * d'épisode, seed) parmi les upgrades libres du héros, filtrées par rôle. L'auteur peut toujours les
- * remplacer (--options de la CLI, menus de la régie pré-remplis avec ce tirage).
- */
-export function proposeOptions(arc: Arc, n: number, recipient: string, seed: string, data: GameData): OptionProposal {
-  const free = freeUpgrades(arc, n, recipient, data);
-  const pool = [...free];
-  const rng = new Rng(hashSeed(`${arc.id}|${n}|${seed}`));
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = rng.int(0, i);
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return { options: pool.slice(0, VOTE_OPTIONS), free, saturated: free.length < 2 };
-}
-
-export interface RecipientCandidate {
-  hero: string;
-  upgrades: number;
-  kills: number;
-  saturated: boolean;
-}
-
-/**
- * Bénéficiaires possibles de l'upgrade : les héros de l'arc du camp perdant, du plus au moins indiqué.
- * Règle : le moins équipé d'abord, puis le moins de K.O. dans ce combat, puis l'ordre de l'arc ;
- * les héros saturés passent en dernier. Match nul : aucun candidat.
- */
-export function recipientCandidates(arc: Arc, n: number, winner: TeamId | 'draw', heroKills: Record<string, number>, data: GameData): RecipientCandidate[] {
-  const loser = loserOf(winner);
-  if (!loser) return [];
-  const ups = upgradesBefore(arc, n);
-  return arc.heroes
-    .filter((h) => heroTeam(data, h) === loser)
-    .map((hero) => ({ hero, upgrades: ups[hero]?.length ?? 0, kills: heroKills[hero] ?? 0, saturated: isSaturated(arc, n, hero, data) }))
-    .sort((a, b) => Number(a.saturated) - Number(b.saturated) || a.upgrades - b.upgrades || a.kills - b.kills);
-}
-
-/** Héros suggéré pour recevoir l'upgrade : le premier candidat non saturé (aucun si match nul ou si tous sont saturés). */
-export function suggestRecipient(arc: Arc, n: number, winner: TeamId | 'draw', heroKills: Record<string, number>, data: GameData): string | undefined {
-  return recipientCandidates(arc, n, winner, heroKills, data).find((c) => !c.saturated)?.hero;
 }
 
 /** Le vote de l'épisode n peut être annulé tant qu'aucun épisode suivant n'est figé. */
 export function canCancelVote(arc: Arc, n: number): boolean {
   const ep = arc.episodes.find((e) => e.number === n);
-  return !!ep?.upgrade && !arc.episodes.some((e) => e.number > n);
+  return !!ep?.unlocked && !arc.episodes.some((e) => e.number > n);
 }
 
 /** Copie de l'arc avec le vote de l'épisode n annulé (refusé si un épisode suivant est déjà figé). */
 export function cancelVote(arc: Arc, n: number): Arc {
   const ep = arc.episodes.find((e) => e.number === n);
-  if (!ep?.upgrade) throw new Error(`l'épisode ${n} n'a pas de vote compté`);
-  if (!canCancelVote(arc, n)) throw new Error(`l'épisode ${n + 1} est déjà figé avec l'upgrade de l'épisode ${n} : vote non annulable`);
+  if (!ep?.unlocked) throw new Error(`l'épisode ${n} n'a pas de vote compté`);
+  if (!canCancelVote(arc, n)) throw new Error(`l'épisode ${n + 1} est déjà figé avec le talent de l'épisode ${n} : vote non annulable`);
   const next = structuredClone(arc);
   const target = next.episodes.find((e) => e.number === n)!;
   target.votes = null;
-  target.upgrade = null;
+  target.unlocked = null;
   return next;
 }
 
+/** Copie de l'arc avec le vote de l'épisode n compté. */
+export function recordVote(arc: Arc, n: number, votes: number[]): { arc: Arc; winner: string } {
+  const ep = arc.episodes.find((e) => e.number === n);
+  if (!ep) throw new Error(`épisode ${n} introuvable`);
+  if (arc.episodes.some((e) => e.number > n)) throw new Error(`l'épisode ${n + 1} est déjà figé : vote non modifiable`);
+  const winner = voteWinner(ep.candidates, votes);
+  const next = structuredClone(arc);
+  const target = next.episodes.find((e) => e.number === n)!;
+  target.votes = [...votes];
+  target.unlocked = winner;
+  return { arc: next, winner };
+}
+
 export interface PreviousVote {
+  /** Héros qui a débloqué son talent (id). */
   recipient: string;
   team: TeamId;
-  upgrade: string;
-  options: string[];
-  /** Voix par option (même ordre) ; null pour une upgrade attribuée d'office. */
+  /** Talent débloqué (id d'équipement marqué talent). */
+  talent: string;
+  /** Héros proposés au vote (ids), dans l'ordre des numéros. */
+  candidates: string[];
+  /** Voix par héros (même ordre) ; null pour un talent débloqué d'office. */
   votes: number[] | null;
 }
 
 /** Vote de l'épisode n-1, à révéler au début de l'épisode n ; null s'il n'y en a pas (ép. 1, vote pas encore compté). */
 export function previousVote(arc: Arc, n: number, data: GameData): PreviousVote | null {
   const ep = arc.episodes.find((e) => e.number === n - 1);
-  const team = ep && heroTeam(data, ep.recipient);
-  if (!ep?.upgrade || !team) return null;
-  return { recipient: ep.recipient, team, upgrade: ep.upgrade, options: [...ep.options], votes: ep.votes ? [...ep.votes] : null };
+  const team = ep?.unlocked ? heroTeam(data, ep.unlocked) : undefined;
+  const talent = ep?.unlocked ? unlockedBefore(arc, n, data)[ep.unlocked]?.at(-1) : undefined;
+  if (!ep?.unlocked || !team || !talent) return null;
+  return { recipient: ep.unlocked, team, talent, candidates: [...ep.candidates], votes: ep.votes ? [...ep.votes] : null };
 }
 
 /**
@@ -362,4 +498,10 @@ export function normalizeUpgrades(raw: Record<string, readonly string[]>, data: 
     out[hero] = [...new Set(list)];
   }
   return out;
+}
+
+/** Upgrades votables d'un pool (anciens arcs, aperçus) : jamais une capacité propre ni un talent. */
+export function votablePool(arc: { upgrades?: readonly string[] }, data: GameData) {
+  const pool = arc.upgrades;
+  return data.equipment.filter((e) => !e.innate && !e.talent && (pool ? pool.includes(e.id) : !e.pack));
 }

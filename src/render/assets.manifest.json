@@ -4224,10 +4224,10 @@
         "duration": 1.5
       },
       "countdown": true,
-      "finale": 5.6,
+      "finale": 3.1,
       "slowmo": 0.35,
       "runningGag": true,
-      "curtain": 0.7
+      "curtain": 0.5
     },
     "flight": {
       "heightScale": 1.7,

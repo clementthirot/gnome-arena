@@ -11,7 +11,7 @@ import { sound } from './audio';
 import { CHARTE } from './charte';
 import { manifest } from './manifest';
 import { SAFE } from './safeZone';
-import { accessoryTexture, fitIcon, revealOption } from './slotMachine';
+import { revealOption } from './slotMachine';
 import { TEAM_COLORS, textStyle } from './text';
 
 export type { PreviousVote } from '../data/arc';
@@ -183,20 +183,25 @@ export function lastOpeningTitle(scene: Phaser.Scene): OpeningTitle | undefined 
   return scene.registry.get(REGISTRY_TITLE) as OpeningTitle | undefined;
 }
 
-/** Le vote précédent, résolu en données d'affichage ; undefined s'il est inutilisable. */
+/** Le vote précédent (talent débloqué), résolu en données d'affichage ; undefined s'il est inutilisable. */
 function resolveVote(ctx: OpeningContext) {
   const pv = ctx.episode?.previousVote;
   if (!pv) return undefined;
-  const eq = ctx.data.equipment.find((e) => e.id === pv.upgrade);
+  const talent = ctx.data.equipment.find((e) => e.id === pv.talent);
   const id = pv.recipient.toLowerCase();
   const unit = ctx.units.find((u) => u.hero && (u.hero.id === id || u.hero.name.toLowerCase() === id));
   const def = ctx.data.heroes.find((h) => h.id === id || h.name.toLowerCase() === id);
-  if (!eq) return undefined;
-  const index = pv.options.indexOf(pv.upgrade);
+  if (!talent) return undefined;
+  const index = pv.candidates.indexOf(pv.recipient);
   const total = pv.votes?.reduce((a, b) => a + b, 0) ?? 0;
   const pct = pv.votes && total > 0 && index >= 0 ? Math.round(((pv.votes[index] ?? 0) * 100) / total) : undefined;
-  const options = pv.options.flatMap((o) => ctx.data.equipment.find((e) => e.id === o) ?? []);
-  return { pv, eq, unit, name: (unit?.hero?.name ?? def?.name ?? pv.recipient).toUpperCase(), pct, options };
+  // Portraits des héros proposés (planche, image 0 = vue de face) : le rouleau défile dessus.
+  const portraits = pv.candidates.flatMap((c) => {
+    const h = ctx.data.heroes.find((x) => x.id === c);
+    return h ? [`unit_${h.visual}`] : [];
+  });
+  const portrait = def ? `unit_${def.visual}` : portraits[0];
+  return { pv, talent, unit, name: (unit?.hero?.name ?? def?.name ?? pv.recipient).toUpperCase(), pct, portraits, portrait };
 }
 
 export function playOpening(ctx: OpeningContext): void {
@@ -205,7 +210,7 @@ export function playOpening(ctx: OpeningContext): void {
   const vote = resolveVote(ctx);
   const count = (team: TeamId) => ctx.units.filter((u) => u.team === team).length;
   const title: OpeningTitle = { episode: ctx.episode ? fill(cfg.episode, { n: ctx.episode.number }) : undefined };
-  if (vote) title.hook = fill(cfg.hooks[vote.eq.id] ?? cfg.hook, { hero: vote.name, upgrade: vote.eq.label.toUpperCase() });
+  if (vote) title.hook = fill(cfg.talentHook, { hero: vote.name, talent: vote.talent.label.toUpperCase() });
   else {
     const parts = fill(cfg.hookFirst, { gnomes: count('gnomes'), goblins: count('goblins') }).split(/ (vs|contre) /);
     title.stack = parts.length === 3 ? [parts[0], parts[1], parts[2]] : [parts.join(' '), '', ''];
@@ -271,33 +276,29 @@ export function playOpening(ctx: OpeningContext): void {
   revealVote(ctx, vote, titleItems);
 }
 
-/** Révélation du vote précédent : rouleau, arrêt sur l'upgrade, vol de l'accessoire jusqu'au héros, puis « COMBAT ! ». */
+/**
+ * Révélation du vote précédent : rouleau (ou cadeau) sur les portraits des héros proposés, arrêt sur celui que le
+ * public a choisi, nom de son talent, puis la caméra va le chercher dans l'arène et il scintille. Pas d'accessoire :
+ * un talent se voit dans l'animation, pas sur le sprite.
+ */
 function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof resolveVote>>, titleItems: Phaser.GameObjects.GameObject[]): void {
   const { scene } = ctx;
   const cfg = manifest.staging.reveal;
   const d = ctx.uiDepth + 60;
-  const hint = scene.add.text(CX, 600, cfg.chose, textStyle(46, '#ffe14a')).setOrigin(0.5).setDepth(d).setAlpha(0);
+  const hint = scene.add.text(CX, 600, cfg.talentChose, textStyle(46, '#ffe14a')).setOrigin(0.5).setDepth(d).setAlpha(0);
   scene.tweens.add({ targets: hint, alpha: 1, duration: 200, delay: T.chose });
-  // Pas de bulle de l'empereur ici : « LE PUBLIC A CHOISI… » dit déjà la même chose, et la bulle tomberait sous le titre.
 
-  // Rouleau : défile sur les options de l'épisode précédent et s'arrête sur la gagnante.
-  const pool = vote.options.flatMap((o) => accessoryTexture(scene, o.visual) ?? []);
-  const target = accessoryTexture(scene, vote.eq.visual) ?? pool[0];
-  const reel = revealOption(scene, { x: CX, y: 830, size: 300, depth: d, pool, target, delay: T.reel + 150, spins: 13, firstStep: 40, stepGrowth: 9 });
+  const pool = vote.portraits.filter((k) => scene.textures.exists(k));
+  const target = scene.textures.exists(vote.portrait) ? vote.portrait : pool[0];
+  const reel = revealOption(scene, { x: CX, y: 830, size: 300, depth: d, pool, target, frame: 0, delay: T.reel + 150, spins: 13, firstStep: 40, stepGrowth: 9, rarity: 'legendary', tag: false });
   reel.container.setScale(0);
   scene.tweens.add({ targets: reel.container, scale: 1, duration: 260, delay: T.reel, ease: 'Back.easeOut' });
-  // Le rouleau apparaît, puis défile 150 ms plus tard ; stopsAt compte depuis la première image.
   const stopAt = reel.stopsAt;
   const after: Phaser.GameObjects.GameObject[] = [];
   const unit = vote.unit;
   scene.time.delayedCall(stopAt, () => {
     flash(scene, d + 5, 0.35);
-    // La caméra va chercher le héros (souvent bas dans l'arène, sous la légende des réseaux) avant le vol.
-    const s = unit ? ctx.spriteOf(unit.index) : undefined;
-    // x borné pour que le cadre reste dans le monde (pas de bord noir à droite).
-    const half = scene.scale.width / (2 * FRAME_ZOOM);
-    if (s && ctx.frame) ctx.frame(() => ({ x: Phaser.Math.Clamp(s.x, half, scene.scale.width - half), y: s.y - s.displayHeight * 0.4 }), FRAME_ZOOM);
-    const label = scene.add.text(CX, 1030, vote.eq.label.toUpperCase(), textStyle(52, '#ffe14a', { wordWrap: { width: SAFE.centered.w - 40 } })).setOrigin(0.5).setDepth(d);
+    const label = scene.add.text(CX, 1030, vote.talent.label.toUpperCase(), textStyle(52, '#ffe14a', { wordWrap: { width: SAFE.centered.w - 40 } })).setOrigin(0.5).setDepth(d);
     label.setScale(0.3);
     scene.tweens.add({ targets: label, scale: 1, duration: 220, ease: 'Back.easeOut' });
     after.push(label);
@@ -308,64 +309,28 @@ function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof res
     }
   });
   scene.time.delayedCall(stopAt + T.gets, () => {
-    hint.setText(fill(cfg.gets, { hero: vote.name, upgrade: vote.eq.label.toUpperCase() }));
-    hint.setStyle(textStyle(44, TEAM_COLORS[vote.pv.team].main, { wordWrap: { width: SAFE.centered.w - 40 }, lineSpacing: 10 }));
+    hint.setText(fill(cfg.talentGets, { hero: vote.name, talent: vote.talent.label.toUpperCase() }));
+    hint.setStyle(textStyle(44, TEAM_COLORS[vote.pv.team].main, { wordWrap: { width: SAFE.centered.w - 40 }, lineSpacing: 10, align: 'center' }));
     scene.tweens.add({ targets: hint, scale: { from: 1.25, to: 1 }, duration: 200, ease: 'Back.easeOut' });
   });
 
-  // L'accessoire quitte le rouleau et vole jusqu'au héros dans l'arène.
-  const flyAt = stopAt + T.fly;
-  const worn = unit ? ctx.accessoryOf(unit.index, vote.eq.visual) : undefined;
-  worn?.setAlpha(0);
-  scene.time.delayedCall(flyAt, () => {
-    const veil = titleItems[0];
-    scene.tweens.add({ targets: [veil, ...titleItems.slice(1), ...after, reel.container], alpha: 0, duration: 260 });
+  // La caméra va chercher le héros dans l'arène : il scintille, confettis, étiquette au-dessus de lui.
+  scene.time.delayedCall(stopAt + T.fly, () => {
+    scene.tweens.add({ targets: [...titleItems, ...after, reel.container], alpha: 0, duration: 260 });
     const sprite = unit ? ctx.spriteOf(unit.index) : undefined;
-    if (!sprite || !target) {
-      worn?.setAlpha(1);
-      return;
-    }
-    // L'icône vit sur la caméra fixe de l'interface : la cible (monde) est ramenée en coordonnées écran
-    // à chaque image, puisque la caméra de jeu recadre le héros pendant le vol.
-    const cam = scene.cameras.main;
-    const to: { x: number; y: number } = { x: CX, y: SAFE.centerY };
-    const aim = () => {
-      const wx = worn ? worn.x : sprite.x;
-      const wy = worn ? worn.y : sprite.y - sprite.displayHeight * 0.5;
-      to.x = (wx - cam.worldView.x) * cam.zoom;
-      to.y = (wy - cam.worldView.y) * cam.zoom;
-    };
-    const icon = scene.add.image(CX, 830, target).setDepth(d + 2);
-    fitIcon(icon, 170);
-    const startScale = icon.scale;
-    const endScale = () => (worn ? worn.scale : startScale * 0.3) * cam.zoom * 1.3;
-    sound.play('whoosh');
-    // Vol en cloche : x linéaire, y avec une bosse.
-    const from = { x: CX, y: 830 };
-    scene.tweens.addCounter({
-      from: 0,
-      to: 1,
-      duration: T.flight,
-      ease: 'Sine.easeIn',
-      onUpdate: (tw) => {
-        const k = tw.getValue() ?? 0;
-        aim();
-        const peak = Math.min(from.y, to.y) - 220;
-        icon.setPosition(from.x + (to.x - from.x) * k, (1 - k) * (1 - k) * from.y + 2 * (1 - k) * k * peak + k * k * to.y);
-        icon.setAngle(k * 720);
-        icon.setScale(startScale + (endScale() - startScale) * k);
-      },
-      onComplete: () => {
-        icon.destroy();
-        worn?.setAlpha(1);
-        sound.play('ding');
-        flash(scene, d + 5, 0.5);
-        confetti(scene, to.x, to.y, d + 3);
-        scene.tweens.add({ targets: sprite, scaleY: { from: sprite.scaleY * 0.7, to: sprite.scaleY }, duration: 260, ease: 'Back.easeOut' });
-        newTag(ctx, unit!, sprite);
-        // Un temps sur le héros équipé, puis retour au plan large avant « COMBAT ! ».
-        scene.time.delayedCall(T.land, () => ctx.frame?.(null, 1));
-      },
+    if (!sprite) return;
+    const half = scene.scale.width / (2 * FRAME_ZOOM);
+    ctx.frame?.(() => ({ x: Phaser.Math.Clamp(sprite.x, half, scene.scale.width - half), y: sprite.y - sprite.displayHeight * 0.4 }), FRAME_ZOOM);
+    scene.time.delayedCall(T.flight, () => {
+      const cam = scene.cameras.main;
+      const sx = (sprite.x - cam.worldView.x) * cam.zoom;
+      const sy = (sprite.y - sprite.displayHeight * 0.5 - cam.worldView.y) * cam.zoom;
+      sound.play('ding');
+      flash(scene, d + 5, 0.5);
+      confetti(scene, sx, sy, d + 3);
+      scene.tweens.add({ targets: sprite, scaleY: { from: sprite.scaleY * 0.7, to: sprite.scaleY }, duration: 260, ease: 'Back.easeOut' });
+      newTag(ctx, unit!, sprite);
+      scene.time.delayedCall(T.land, () => ctx.frame?.(null, 1));
     });
   });
   scene.time.delayedCall(T.go, () => {

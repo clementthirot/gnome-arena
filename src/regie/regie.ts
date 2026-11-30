@@ -1,4 +1,5 @@
-// Régie : préparer un épisode (scout, héros bénéficiaire, options de vote), régler l'arc
+// Régie : préparer l'épisode officiel du jour (scout, héros proposés au vote), produire la journée de publication
+// (officiel puis satellites, chacun avec sa seed et son badge), déclencher un événement maître du jeu, régler l'arc
 // (biome, effectifs, incidents, gags), compter les votes, clore un arc. Les arcs sont lus et
 // écrits par le relais du serveur de dev (vite.config.ts), qui les valide avant d'écrire. Sans relais
 // (version en ligne sur GitHub Pages), ils sont gardés dans ce navigateur : voir store.ts.
@@ -6,21 +7,26 @@ import '@fontsource/pixelify-sans/400.css';
 import { loadGameData } from '../data';
 import { applyThemeLabels, BASE_THEME, THEMES, themeId } from '../render/themes';
 import {
+  activeGmEvents,
+  cancelGmEvent,
   cancelVote,
   canCancelVote,
   countVotes,
+  GM_EVENTS,
   killsBefore,
+  nextTalent,
   parseArc,
-  proposeOptions,
-  recipientCandidates,
-  upgradesBefore,
-  voteWinner,
+  recordVote,
+  talentList,
+  talentsAt,
+  triggerGmEvent,
+  voteCandidates,
   type Arc,
   type ArcSettings,
   type Episode,
 } from '../data/arc';
 import type { TeamId } from '../data/schema';
-import { END_LABEL, WINNER_LABEL } from '../tools/metrics';
+import { END_LABEL, pickSatellites, WINNER_LABEL } from '../tools/metrics';
 import { freezeEpisode } from './freeze';
 import { mechanicsSection } from './mechanics';
 import { scenettesFor } from '../render/hook';
@@ -44,8 +50,11 @@ let picked: ScoutRow | undefined;
 let worker: Worker | undefined;
 /** Lecture des réglages tels qu'ils sont dans le formulaire (même non enregistrés). */
 let readSettings: (() => ArcSettings) | undefined;
-/** Carte de vote en cours de préparation (héros et options choisis). */
-let draftVote: { recipient: string; options: string[] } | undefined;
+/** Carte de vote en cours de préparation (héros proposés, dans l'ordre des numéros). */
+let draftVote: string[] | undefined;
+/** Journée de publication : seeds des satellites d'entraînement, tirées par le scout du jour. */
+let dayRows: ScoutRow[] = [];
+let dayWorker: Worker | undefined;
 
 // ------------------------------------------------------------ aperçu de l'arène (colonne de droite)
 
@@ -57,7 +66,9 @@ interface PreviewTarget {
   seed: string;
   /** Réglages et vote en brouillon : seulement pour un épisode pas encore figé. */
   draft?: ArcSettings;
-  vote?: { recipient: string; options: string[] };
+  vote?: string[];
+  /** Type de vidéo (badge, satellites). */
+  kind?: 'official' | 'training' | 'replay' | 'gag';
   label: string;
 }
 let previewTarget: PreviewTarget | undefined;
@@ -65,7 +76,8 @@ let previewTarget: PreviewTarget | undefined;
 function previewUrl(t: PreviewTarget): string {
   const q = new URLSearchParams({ arc: arc!.id, ep: String(t.episode), seed: t.seed });
   if (t.draft) q.set('draft', JSON.stringify(t.draft));
-  if (t.vote) q.set('vote', `${t.vote.recipient}:${t.vote.options.join(',')}`);
+  if (t.vote) q.set('vote', t.vote.join(','));
+  if (t.kind && t.kind !== 'official') q.set('kind', t.kind);
   // L'intro (face-à-face d'avant-combat) fait partie de la vidéo : l'aperçu la joue aussi.
   // Thème de l'arc (pack), sinon celui de la régie (Noël par défaut, ?theme=base pour le thème de base).
   q.set('theme', arc!.theme ?? themeId ?? BASE_THEME);
@@ -198,6 +210,8 @@ splitter.onpointerdown = (e) => {
 const heroName = (id: string) => data.heroes.find((h) => h.id === id)?.name ?? id;
 const heroTeam = (id: string): TeamId | undefined => data.units.find((u) => u.id === data.heroes.find((h) => h.id === id)?.base)?.team;
 const eqLabel = (id: string) => data.equipment.find((e) => e.id === id)?.label ?? id;
+/** Épisode dont le vote n'est pas encore compté (plusieurs héros proposés, aucun déblocage). */
+const pendingOf = (a: Arc) => a.episodes.find((e) => e.candidates.length > 1 && !e.unlocked);
 
 // ------------------------------------------------------------ petits outils DOM
 
@@ -317,33 +331,46 @@ async function saveArc(next: Arc, status: HTMLElement, okText: string): Promise<
 function arcSection(a: Arc): HTMLElement {
   const s = el('section', {}, el('h2', {}, 'ARC'));
   const n = a.episodes.length + 1;
-  const ups = upgradesBefore(a, n);
+  const talents = talentsAt(a, n, data);
   const kills = killsBefore(a, n);
-  const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Héros'), el('th', {}, 'Upgrades'), el('th', {}, 'K.O. arc'))));
+  const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Héros'), el('th', {}, 'Talents débloqués'), el('th', {}, 'Prochain'), el('th', {}, 'K.O. arc'))));
   const tbody = el('tbody');
   for (const id of a.heroes) {
     const team = heroTeam(id) ?? 'gnomes';
-    tbody.append(el('tr', {}, el('td', { class: team }, heroName(id)), el('td', {}, (ups[id] ?? []).map(eqLabel).join(', ') || '—'), el('td', {}, String(kills[id] ?? 0))));
+    const next = nextTalent(a, n, id, data);
+    const left = talentList(data, id).length - (talents[id]?.length ?? 0);
+    tbody.append(
+      el(
+        'tr',
+        {},
+        el('td', { class: team }, heroName(id)),
+        el('td', {}, (talents[id] ?? []).map(eqLabel).join(', ') || '—'),
+        el('td', { class: 'muted' }, next ? `${eqLabel(next)} (${left} restant(s))` : 'plus de talent'),
+        el('td', {}, String(kills[id] ?? 0)),
+      ),
+    );
   }
   table.append(tbody);
   s.append(table);
+  for (const g of activeGmEvents(a, n)) s.append(el('p', { class: 'muted' }, `⚡ ${GM_EVENTS.find((d) => d.id === g.event)?.label ?? g.event} sur ${heroName(g.target)} à l'épisode ${n}.`));
 
   for (const ep of a.episodes) {
     const line = `Ép. ${ep.number} · seed ${ep.seed} · ${WINNER_LABEL[ep.winner]} en ${ep.duration} s${ep.endType ? ` · ${END_LABEL[ep.endType]}` : ''}`;
     const block = el('div', { class: 'row' }, el('span', {}, line));
-    if (ep.upgrade) {
+    if (ep.unlocked) {
       const votes = ep.votes ? ` (${ep.votes.join(' / ')})` : ' (d’office)';
-      block.append(el('span', { class: 'muted' }, `→ ${heroName(ep.recipient)} reçoit ${eqLabel(ep.upgrade)}${votes}`));
+      block.append(el('span', { class: 'muted' }, `→ ${heroName(ep.unlocked)} débloque un talent${votes}`));
       // Erreur de saisie : le vote reste annulable tant que l'épisode suivant n'est pas figé.
       if (ep.votes && canCancelVote(a, ep.number)) {
         const undo = button('Annuler le vote', async () => {
-          if (!confirm(`Annuler le vote de l'épisode ${ep.number} (${eqLabel(ep.upgrade!)} pour ${heroName(ep.recipient)}) ?`)) return;
+          if (!confirm(`Annuler le vote de l'épisode ${ep.number} (talent de ${heroName(ep.unlocked!)}) ?`)) return;
           await saveArc(cancelVote(a, ep.number), block, `Vote de l'épisode ${ep.number} annulé : à recompter.`);
         });
         undo.classList.add('small');
         block.append(undo);
       }
-    } else block.append(voteForm(a, ep));
+    } else if (ep.candidates.length) block.append(voteForm(a, ep));
+    else block.append(el('span', { class: 'muted' }, '→ pas de vote (aucun héros à proposer)'));
     block.append(button('Revoir', () => preview({ episode: ep.number, seed: ep.seed, label: `Épisode ${ep.number} · seed ${ep.seed} · figé` })));
     s.append(block);
   }
@@ -351,33 +378,146 @@ function arcSection(a: Arc): HTMLElement {
   return s;
 }
 
+/**
+ * Vote « Débloque le talent caché de… » : voix saisies à la main, ou exports de commentaires de l'épisode officiel et
+ * des satellites mis bout à bout (numéro ou nom du héros, une voix par auteur, arrivés avant la clôture).
+ */
 function voteForm(a: Arc, ep: Episode): HTMLElement {
   const box = el('div', {});
-  box.append(el('div', { class: 'muted' }, `Vote en attente pour ${heroName(ep.recipient)} :`));
-  const inputs = ep.options.map(() => numberInput(0));
+  box.append(el('div', { class: 'muted' }, `Vote en attente (clôture ${a.publishing.voteClose}) :`));
+  const inputs = ep.candidates.map(() => numberInput(0));
   const row = el('div', { class: 'row' });
-  ep.options.forEach((o, i) => row.append(el('label', {}, `${i + 1}. ${eqLabel(o)}`, inputs[i])));
-  const comments = el('textarea', { rows: '3', placeholder: 'ou coller un export de commentaires (auteur<TAB>texte, une ligne par commentaire)' });
+  ep.candidates.forEach((h, i) => row.append(el('label', {}, `${i + 1}. ${heroName(h)}`, inputs[i])));
+  const comments = el('textarea', { rows: '3', placeholder: 'ou coller les exports de commentaires de toutes les vidéos du jour (auteur<TAB>texte, une ligne par commentaire, jusqu’à la clôture)' });
   comments.style.width = '100%';
   const apply = button(
     'Valider le vote',
     async () => {
       const fromComments = !!comments.value.trim();
-      const votes = fromComments ? countVotes(comments.value, ep.options.length) : inputs.map((i) => Math.max(0, Math.round(Number(i.value) || 0)));
+      const names = ep.candidates.map((h) => [heroName(h), h]);
+      const votes = fromComments ? countVotes(comments.value, ep.candidates.length, names) : inputs.map((i) => Math.max(0, Math.round(Number(i.value) || 0)));
       if (!votes.some((v) => v > 0)) {
-        return message(box, fromComments ? `Aucun numéro de 1 à ${ep.options.length} reconnu dans les commentaires : vote refusé.` : 'Aucune voix saisie : vote refusé.', false);
+        return message(box, fromComments ? `Aucun numéro de 1 à ${ep.candidates.length} ni nom de héros reconnu : vote refusé.` : 'Aucune voix saisie : vote refusé.', false);
       }
-      const next = structuredClone(a);
-      const target = next.episodes.find((e) => e.number === ep.number)!;
-      target.votes = votes;
-      target.upgrade = voteWinner(ep.options, votes);
+      const { arc: next, winner } = recordVote(a, ep.number, votes);
       const tie = votes.filter((v) => v === Math.max(...votes)).length > 1 ? ' Égalité de voix : le plus petit numéro l’emporte.' : '';
-      await saveArc(next, box, `Vote compté (${votes.join(' / ')}) : ${heroName(ep.recipient)} reçoit ${eqLabel(target.upgrade)}.${tie}`);
+      await saveArc(next, box, `Vote compté (${votes.join(' / ')}) : ${heroName(winner)} débloque son prochain talent.${tie}`);
     },
     'ok',
   );
   box.append(row, comments, apply);
   return box;
+}
+
+/**
+ * Journée de publication : l'épisode officiel (le vote) puis les satellites du jour, chacun avec sa seed et son badge.
+ * Les satellites rejouent l'état du jour sans jamais rien écrire dans l'arc.
+ */
+function daySection(a: Arc): HTMLElement {
+  const s = el('section', { class: 'wide' }, el('h2', {}, 'JOURNÉE DE PUBLICATION'));
+  const close = el('input', { type: 'time', value: a.publishing.voteClose });
+  const sats = numberInput(a.publishing.satellites, 1, 0, 10);
+  const save = button('Enregistrer', () =>
+    saveArc({ ...structuredClone(a), publishing: { voteClose: close.value || '18:00', satellites: Math.max(0, Math.min(10, Math.round(Number(sats.value) || 0))) } }, s, 'Réglages de publication enregistrés.'),
+  );
+  save.classList.add('small');
+  s.append(el('div', { class: 'row' }, el('label', {}, 'Clôture du vote', close), el('label', {}, 'Satellites par jour', sats), save));
+  const official = a.episodes.at(-1);
+  if (!official) {
+    s.append(el('p', { class: 'muted' }, 'Figer d’abord l’épisode officiel du jour (section suivante) : les satellites rejouent son état.'));
+    return s;
+  }
+  const n = official.number;
+  const day = n;
+  const recordUrl = (q: Record<string, string>) => `./?${new URLSearchParams({ arc: a.id, ep: String(n), record: '1', ...q })}`;
+  const rows: { label: string; kind: 'official' | 'training' | 'replay' | 'gag'; seed?: string }[] = [{ label: `Épisode officiel — jour ${day} — vote (seed ${official.seed})`, kind: 'official', seed: official.seed }];
+  // Satellites : replay du meilleur moment, puis entraînements sur les meilleures seeds suivantes, puis gag.
+  const count = a.publishing.satellites;
+  const training = pickSatellites(dayRows, Math.max(0, count - 1), official.seed, official.endType);
+  const plan: typeof rows = [];
+  if (count >= 1) plan.push({ label: 'Replay au ralenti du meilleur moment', kind: 'replay' });
+  for (const r of training) plan.push({ label: `Entraînement (seed ${r.seed}, ${END_LABEL[r.endType]})`, kind: 'training', seed: String(r.seed) });
+  if (count >= 3 && plan.length < count) plan.push({ label: 'Gag : scénette d’ouverture', kind: 'gag', seed: String(n * 1000 + 777) });
+  rows.push(...plan.slice(0, count));
+  const list = el('div', {});
+  for (const r of rows) {
+    const q: Record<string, string> = r.kind === 'official' ? {} : { kind: r.kind, ...(r.seed && r.kind !== 'replay' ? { seed: r.seed } : {}) };
+    const link = el('a', { href: recordUrl(q), target: '_blank' }, '● Enregistrer');
+    list.append(
+      el(
+        'div',
+        { class: 'row' },
+        el('span', {}, r.label),
+        button('Aperçu', () => preview({ episode: n, seed: r.seed ?? official.seed, kind: r.kind, label: `Jour ${day} · ${r.label}` })),
+        link,
+      ),
+    );
+  }
+  s.append(list);
+  const progress = el('span', { class: 'muted' });
+  const scout = button('Chercher les seeds des satellites', () => {
+    dayWorker?.terminate();
+    dayRows = [];
+    dayWorker = new Worker(new URL('./scout.worker.ts', import.meta.url), { type: 'module' });
+    dayWorker.onmessage = (e: MessageEvent<ScoutMessage>) => {
+      if (e.data.type === 'progress') {
+        dayRows.push(e.data.row);
+        progress.textContent = `${e.data.done}/40`;
+      } else if (e.data.type === 'done') render();
+      else progress.textContent = `Erreur : ${e.data.message}`;
+    };
+    dayWorker.postMessage({ arc: a, episode: n, from: n * 1000 + 500, runs: 40 } satisfies ScoutRequest);
+  });
+  if (count > 1 && training.length < count - 1) s.append(el('div', { class: 'row' }, scout, progress));
+  s.append(
+    el('p', { class: 'muted' }, 'Chaque satellite finit sur « Vote dans l’épisode du jour ! » ; leurs commentaires qui citent un héros comptent dans le vote s’ils arrivent avant la clôture.'),
+    button('Tout ouvrir pour enregistrer', () => list.querySelectorAll('a').forEach((x) => window.open((x as HTMLAnchorElement).href, '_blank'))),
+  );
+  return s;
+}
+
+/** Événements maître du jeu : proposés par la régie, toujours déclenchés par l'auteur, enregistrés dans l'arc. */
+function gmSection(a: Arc): HTMLElement {
+  const s = el('section', {}, el('h2', {}, 'MAÎTRE DU JEU'));
+  const n = a.episodes.length + 1;
+  const talents = talentsAt(a, n, data);
+  // Suggestion : le héros le plus avancé en talents (jamais déclenché d'office).
+  const strongest = [...a.heroes].sort((x, y) => (talents[y]?.length ?? 0) - (talents[x]?.length ?? 0))[0];
+  const hero = el('select');
+  for (const h of a.heroes) hero.append(el('option', { value: h }, `${heroName(h)} (${talents[h]?.length ?? 0} talent(s))`));
+  if (strongest) hero.value = strongest;
+  const event = el('select');
+  for (const g of GM_EVENTS) event.append(el('option', { value: g.id }, `${g.label} (${g.duration} ép.)`));
+  s.append(
+    el('p', { class: 'muted' }, `Sur l'épisode ${n}, annoncé au début du combat dans le bandeau.`),
+    el('div', { class: 'row' }, el('label', {}, 'Héros', hero), el('label', {}, 'Événement', event)),
+    button(
+      'Déclencher',
+      async () => {
+        let next: Arc;
+        try {
+          next = triggerGmEvent(a, event.value, hero.value, data);
+        } catch (e) {
+          return message(s, `Refusé : ${(e as Error).message}.`, false);
+        }
+        if (!confirm(`${GM_EVENTS.find((g) => g.id === event.value)!.label} sur ${heroName(hero.value)} à l'épisode ${n} ?`)) return;
+        await saveArc(next, s, 'Événement enregistré dans l’arc.');
+        previewNext(0);
+      },
+      'danger',
+    ),
+  );
+  a.gmEvents.forEach((g, i) => {
+    const played = a.episodes.some((e) => e.number >= g.episode);
+    const row = el('div', { class: 'row' }, el('span', { class: 'muted' }, `Ép. ${g.episode}${g.duration > 1 ? ` à ${g.episode + g.duration - 1}` : ''} · ${GM_EVENTS.find((d) => d.id === g.event)?.label ?? g.event} sur ${heroName(g.target)}`));
+    if (!played) {
+      const undo = button('Retirer', () => saveArc(cancelGmEvent(a, i), s, 'Événement retiré.'));
+      undo.classList.add('small');
+      row.append(undo);
+    }
+    s.append(row);
+  });
+  return s;
 }
 
 function settingsSection(a: Arc): HTMLElement {
@@ -513,7 +653,7 @@ function nextSection(a: Arc): HTMLElement {
     s.append(el('p', { class: 'muted' }, 'Arc clos.'));
     return s;
   }
-  const pending = a.episodes.find((e) => !e.upgrade);
+  const pending = pendingOf(a);
   if (pending) {
     s.append(el('p', { class: 'muted' }, `Compter d'abord le vote de l'épisode ${pending.number}.`));
     return s;
@@ -551,53 +691,30 @@ function nextSection(a: Arc): HTMLElement {
     s.append(table);
   }
   if (picked && picked.winner !== 'draw') s.append(planForm(a, n, picked));
-  else if (picked) s.append(el('p', { class: 'msg err' }, 'Match nul : pas de camp perdant, donc pas d’upgrade. Choisir une autre seed.'));
+  else if (picked) s.append(el('p', { class: 'msg err' }, 'Match nul : pas de camp perdant, donc pas de vote. Choisir une autre seed.'));
   return s;
 }
 
 function planForm(a: Arc, n: number, row: ScoutRow): HTMLElement {
   const box = el('div', {});
   const seed = String(row.seed);
-  // Suggestion (arc.ts, commune avec la CLI) : le moins équipé du camp perdant, puis le moins de K.O. ; héros saturés exclus.
-  const candidates = recipientCandidates(a, n, row.winner, row.heroKills, data);
-  const recipient = el('select');
-  for (const c of candidates) {
-    const o = el('option', { value: c.hero }, `${heroName(c.hero)} (${c.upgrades} upgrade(s), ${c.kills} K.O.)${c.saturated ? ' — saturé' : ''}`);
-    if (c.saturated) o.disabled = true;
-    recipient.append(o);
-  }
-  recipient.value = candidates.find((c) => !c.saturated)?.hero ?? '';
-  const optionsBox = el('div', {});
-  let optionSelects: HTMLSelectElement[] = [];
-  const syncVote = () => {
-    draftVote = { recipient: recipient.value, options: optionSelects.map((s) => s.value) };
+  // Héros du camp perdant, règle d'exclusion appliquée d'office (arc.ts, commune avec la CLI) et modifiable à la main.
+  const candidates = voteCandidates(a, n, row.winner, data);
+  const boxes = candidates.map((c) => {
+    const check = el('input', { type: 'checkbox' });
+    check.checked = !c.excluded;
+    check.onchange = () => (sync(), previewNext());
+    const why = c.excluded === 'justUnlocked' ? ' — vient de débloquer un talent' : c.excluded === 'noTalentLeft' ? ' — plus de talent caché' : '';
+    const label = el('label', {}, check, ` ${heroName(c.hero)} (${row.heroKills[c.hero] ?? 0} K.O.) → ${c.talent ? eqLabel(c.talent) : '—'}${why}`);
+    return { hero: c.hero, check, label };
+  });
+  const chosen = () => boxes.filter((b) => b.check.checked).map((b) => b.hero).slice(0, 3);
+  const sync = () => {
+    draftVote = chosen();
   };
-  /** Menus pré-remplis avec le tirage déterministe ; 2 menus s'il ne reste que 2 upgrades libres. */
-  const fillOptions = () => {
-    const proposal = proposeOptions(a, n, recipient.value, seed, data);
-    optionSelects = proposal.options.map((id) => {
-      const sel = el('select');
-      sel.replaceChildren(...proposal.free.map((e) => el('option', { value: e }, eqLabel(e))));
-      sel.value = id;
-      sel.onchange = () => (syncVote(), previewNext());
-      return sel;
-    });
-    optionsBox.replaceChildren(...optionSelects.map((sel, i) => el('label', {}, `Option ${i + 1}`, sel)));
-    if (proposal.options.length === 2) optionsBox.append(el('div', { class: 'muted' }, `Plus que 2 upgrades possibles pour ${heroName(recipient.value)} : vote à 2 options.`));
-  };
-  recipient.onchange = () => {
-    fillOptions();
-    syncVote();
-    previewNext();
-  };
+  sync();
   box.append(el('div', { class: 'row' }, el('strong', {}, `Seed ${seed}`), el('span', { class: row.winner }, `victoire des ${WINNER_LABEL[row.winner]} en ${row.duration.toFixed(1)} s`)));
-  if (!recipient.value) {
-    box.append(el('p', { class: 'msg err' }, 'Tous les héros du camp perdant sont saturés : choisir une seed où l’autre camp perd.'));
-    return box;
-  }
-  fillOptions();
-  syncVote();
-  box.append(el('label', {}, "Héros qui recevra l'upgrade", recipient), optionsBox);
+  box.append(el('div', { class: 'muted' }, 'Débloque le talent caché de… (numérotés dans cet ordre) :'), ...boxes.map((b) => b.label));
   const actions = el('div', { class: 'row' });
   actions.append(
     button('Aperçu', () => previewNext(0)),
@@ -607,15 +724,15 @@ function planForm(a: Arc, n: number, row: ScoutRow): HTMLElement {
         let next: Arc;
         try {
           // Resimulé avec les réglages enregistrés : refusé si le combat diffère de la ligne du scout.
-          next = freezeEpisode(a, n, seed, { recipient: recipient.value, options: optionSelects.map((s) => s.value) }, data, row).arc;
+          next = freezeEpisode(a, n, seed, chosen(), data, row).arc;
         } catch (e) {
           return message(box, `Refusé : ${(e as Error).message}.`, false);
         }
+        // Les seeds suivantes du scout servent aux satellites d'entraînement du jour.
+        dayRows = scoutRows;
         scoutRows = [];
         picked = undefined;
-        if (await saveArc(next, box, `Épisode ${n} figé : l'enregistrement s'ouvre dans un nouvel onglet.`)) {
-          window.open(`./?arc=${a.id}&ep=${n}&record=1`, '_blank');
-        }
+        await saveArc(next, box, `Épisode ${n} figé : la journée de publication est prête plus haut.`);
       },
       'ok',
     ),
@@ -694,12 +811,12 @@ function endSection(a: Arc): HTMLElement {
         id: id.value,
         title: title.value || id.value,
         heroes: boxes.filter((b) => b.c.checked).map((b) => b.id),
-        ...(t ? { theme: themeSelect.value, ...(t.upgrades ? { upgrades: t.upgrades } : {}) } : {}),
+        ...(t ? { theme: themeSelect.value } : {}),
         status: 'open',
         settings: { biome: biome.value },
         episodes: [],
       };
-      if (await saveArc(next as Arc, s, 'Arc créé.')) arcSelect.value = id.value;
+      if (await saveArc(next as unknown as Arc, s, 'Arc créé.')) arcSelect.value = id.value;
     }),
   );
   return s;
@@ -804,11 +921,11 @@ function render(): void {
   themeSelect.title = arc?.theme ? `Thème imposé par l'arc ${arc.id}` : 'Thème de la régie et de l’aperçu';
   if (offline) app.append(offlineSection());
   if (!arc) {
-    app.append(endSection({ id: 'arc', title: '', heroes: [], status: 'closed', settings: {}, episodes: [] } as Arc), mechanicsSection(data, el));
+    app.append(endSection({ id: 'arc', title: '', heroes: [], status: 'closed', settings: {}, publishing: { voteClose: '18:00', satellites: 2 }, gmEvents: [], episodes: [] }), mechanicsSection(data, el));
     return;
   }
   arcInfo.textContent = `${arc.episodes.length} épisode(s) · ${arc.status === 'open' ? 'ouvert' : 'clos'}`;
-  app.append(nextSection(arc), arcSection(arc), settingsSection(arc), endSection(arc), mechanicsSection(data, el));
+  app.append(daySection(arc), nextSection(arc), arcSection(arc), gmSection(arc), settingsSection(arc), endSection(arc), mechanicsSection(data, el));
 }
 
 arcSelect.onchange = () => {
@@ -816,6 +933,7 @@ arcSelect.onchange = () => {
   scoutRows = [];
   picked = undefined;
   draftVote = undefined;
+  dayRows = [];
   render();
   previewNext(0);
 };

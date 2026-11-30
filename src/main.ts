@@ -1,6 +1,11 @@
 // Point d'entrée navigateur.
 //   ?seed=53            rejoue un combat précis
-//   ?arc=arc1&ep=3      épisode 3 de l'arc : seed, héros et upgrades de l'arc, carte de vote en fin
+//   ?arc=arc1&ep=3      épisode 3 de l'arc : seed, héros, talents et événements de l'arc, carte de vote en fin
+//   ?kind=training      type de vidéo (badge dès la première seconde) : official (défaut), training (autre seed, état
+//                       du jour, sans vote), replay (ralenti du meilleur moment de l'épisode officiel), gag (scénette
+//                       et premières secondes) ; les satellites finissent sur « Vote dans l'épisode du jour ! »
+//   ?day=7              jour affiché sur le badge (par défaut : numéro de l'épisode) ; ?close=18:00 heure de clôture du vote
+//   ?talents=carl:t_onde+t_colere   talents cachés à la main (essais ; s'ajoutent à ceux de l'arc)
 //   ?record=1           enregistre la vidéo (1080 x 1920) et la télécharge à la fin de l'écran de vote
 //   ?up=bob:magic_sword+grenades,snik:laser_goggles   équipe des héros à la main (essais ; s'ajoute aux upgrades de l'arc)
 //   ?speed=2            accélère l'affichage (touches 1, 2, 3, 4, 8 en cours de combat)
@@ -9,8 +14,8 @@
 //   ?intro=0            passe l'intro (face-à-face, titre, révélation du vote)
 //   ?intro=slow         intro au ralenti (×0,4) pour l'inspecter ; le combat repart à vitesse normale
 //   ?draft=<json>       réglages d'arc en brouillon, pour un épisode pas encore figé (aperçu de la régie)
-//   ?vote=kevin:laser_goggles,magic_sword,grenades   carte de vote en brouillon (aperçu de la régie)
-//   ?prev=kevin:laser_goggles:120,340,95   vote précédent à révéler en ouverture (essais ; voix facultatives)
+//   ?vote=kevin,snik    héros proposés au vote en brouillon (aperçu de la régie)
+//   ?prev=kevin:t_etoile:120,340,95   talent débloqué au vote précédent, à révéler en ouverture (essais ; talent et voix facultatifs)
 //   ?finale=gifts       fin de combat forcée : blizzard, gifts (cadeaux explosifs), invasion (le public) ; sans paramètre, elles tournent d'une seed à l'autre
 //   ?scene=piles        scénette d'ouverture (src/data/scenettes.json) ; dans un arc : réglages de l'épisode, sinon elle tourne
 //   ?theme=noel         thème visuel (src/render/themes/noel.json) : mêmes règles, autres assets ; Noël par défaut, ?theme=base pour le thème de base
@@ -20,10 +25,11 @@ import Phaser from 'phaser';
 import { startRecording } from './capture/recorder';
 import { sound } from './render/audio';
 import { loadGameData, type GameData } from './data';
-import { episodeSetup, killsBefore, normalizeUpgrades, parseArc, previousVote, type PreviousVote } from './data/arc';
+import { episodeSetup, heroTeam, killsBefore, normalizeUpgrades, parseArc, previousVote, talentList, type PreviousVote } from './data/arc';
 import { Battle } from './sim/battle';
-import type { ArenaParams } from './render/scenes/ArenaScene';
-import { ArenaScene } from './render/scenes/ArenaScene';
+import type { ArenaParams, VideoKind, VoteCandidate } from './render/scenes/ArenaScene';
+import { ArenaScene, battleSetup } from './render/scenes/ArenaScene';
+import { bestMoment } from './tools/metrics';
 import { BootScene } from './render/scenes/BootScene';
 import { ResultScene } from './render/scenes/ResultScene';
 import { startBenchPage } from './tools/benchPage';
@@ -123,7 +129,9 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
   const record = params.get('record') === '1';
   const arcId = params.get('arc');
   const manual = parseUpgrades(params.get('up'), data);
+  const manualTalents = parseUpgrades(params.get('talents'), data);
   const prev = parsePreviousVote(params.get('prev'), data);
+  const kind = parseKind(params.get('kind'));
   // Réglages de lecture, avec ou sans arc (un enregistrement se joue toujours à vitesse 1, intro comprise).
   const playback = {
     speed: record ? 1 : speed,
@@ -138,19 +146,21 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       if (!hero) throw new Error(`thème ${themeId} : héros inconnu ${id}`);
       return hero;
     });
-    return {
+    const talents = prev ? mergeUpgrades(manualTalents, { [prev.recipient]: [prev.talent] }) : manualTalents;
+    const base: ArenaParams = {
       data,
       heroes,
       seed: params.get('seed') ?? String(Math.floor(Math.random() * 100000)),
       ...playback,
-      // Vote précédent simulé : le héros porte déjà l'upgrade gagnée.
-      upgrades: prev ? mergeUpgrades(manual, { [prev.recipient]: [prev.upgrade] }) : manual,
+      upgrades: manual,
+      talents,
       biome: params.get('biome') ?? theme.biome,
       // Les fins tournent d'une seed à l'autre (blizzard, cadeaux, public) ; ?finale= en force une.
       finale: finaleParam(params),
       episode: prev ? { number: Number(params.get('ep')) || 2, previousVote: prev } : undefined,
       scenette: params.get('scene') ?? undefined,
     };
+    return withPublishing(base, kind, Number(params.get('day')) || base.episode?.number, params.get('close') ?? undefined);
   }
   // Relais de la régie en développement ; en ligne, version modifiée sur cet appareil ou celle du dépôt.
   const raw = await findArc(arcId);
@@ -167,14 +177,14 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
   // Aperçu de la régie : réglages et vote pas encore enregistrés (seulement pour un épisode non figé).
   const draft = params.get('draft');
   if (draft && !ep) arc = parseArc({ ...arc, settings: JSON.parse(draft) }, data);
-  const draftVote = !ep ? params.get('vote')?.split(':') : undefined;
-  const voteSource = ep ?? (draftVote && draftVote[1] ? { recipient: draftVote[0], options: draftVote[1].split(',').filter(Boolean) } : undefined);
-  const hero = voteSource && data.heroes.find((h) => h.id === voteSource.recipient);
-  const team = hero && data.units.find((u) => u.id === hero.base)?.team;
-  const seed = params.get('seed') ?? ep?.seed ?? String(Math.floor(Math.random() * 100000));
-  // Réglages de la régie (copie figée avec l'épisode, sinon réglages courants de l'arc).
+  const draftVote = !ep ? params.get('vote')?.split(',').filter(Boolean) : undefined;
+  // Un satellite d'entraînement rejoue l'état du jour sur une autre seed : jamais celle de l'épisode officiel.
+  const seed = params.get('seed') ?? (kind === 'training' ? undefined : ep?.seed) ?? String(Math.floor(Math.random() * 100000));
+  // Réglages de la régie (copie figée avec l'épisode, sinon réglages courants de l'arc), talents et malus du jour.
   const episode = episodeSetup(arc, number, seed, data);
-  return {
+  const candidates = ep?.candidates ?? draftVote;
+  const voteTeam = candidates?.length ? heroTeam(data, candidates[0]) : undefined;
+  const base: ArenaParams = {
     data: episode.data,
     seed,
     ...playback,
@@ -183,25 +193,49 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
     finale: finaleParam(params),
     scenette: params.get('scene') ?? episode.settings.scenette,
     upgrades: manual ? mergeUpgrades(episode.setup.upgrades, manual) : episode.setup.upgrades,
+    talents: manualTalents ? mergeUpgrades(episode.setup.talents, manualTalents) : episode.setup.talents,
     episode: {
       number,
       previousVote: prev ?? previousVote(arc, number, data),
+      gm: episode.gm,
       arcKills: Object.fromEntries(Object.entries(killsBefore(arc, number)).map(([id, k]) => [data.heroes.find((h) => h.id === id)?.name ?? id, k])),
-      expected: ep && params.get('seed') === null && !manual ? { winner: ep.winner, duration: ep.duration } : undefined,
-      vote:
-        voteSource && hero && team
-          ? {
-              recipient: hero.name,
-              team,
-              portrait: `unit_${hero.visual}`,
-              options: voteSource.options.flatMap((o) => {
-                const eq = data.equipment.find((e) => e.id === o);
-                return eq ? [{ label: eq.label, visual: eq.visual }] : [];
-              }),
-            }
-          : undefined,
+      expected: ep && params.get('seed') === null && !manual && !manualTalents ? { winner: ep.winner, duration: ep.duration } : undefined,
+      vote: candidates?.length && voteTeam ? { team: voteTeam, candidates: candidates.map((id) => voteCandidate(data, id)) } : undefined,
     },
   };
+  return withPublishing(base, kind, Number(params.get('day')) || number, params.get('close') ?? arc.publishing.voteClose);
+}
+
+function parseKind(value: string | null): VideoKind {
+  if (!value || value === 'official') return 'official';
+  if (value === 'training' || value === 'replay' || value === 'gag') return value;
+  throw new Error(`?kind= : type de vidéo inconnu ${value} (official, training, replay, gag)`);
+}
+
+/** Héros de la carte de vote, avec son portrait. */
+function voteCandidate(data: GameData, id: string): VoteCandidate {
+  const hero = data.heroes.find((h) => h.id === id);
+  if (!hero) throw new Error(`héros inconnu sur la carte de vote : ${id}`);
+  return { id, name: hero.name, portrait: `unit_${hero.visual}` };
+}
+
+/**
+ * Type de vidéo et badge. Un satellite ne porte jamais le vote (pas de carte, renvoi vers l'épisode du jour) ; le
+ * replay rejoue l'épisode officiel au ralenti, à partir de son meilleur moment.
+ */
+function withPublishing(p: ArenaParams, kind: VideoKind, day: number | undefined, voteClose: string | undefined): ArenaParams {
+  const out: ArenaParams = { ...p, publish: { kind, day, voteClose } };
+  if (kind === 'official') return out;
+  if (out.episode) out.episode = { ...out.episode, vote: undefined, expected: kind === 'replay' ? out.episode.expected : undefined };
+  if (kind === 'replay') {
+    const t = bestMoment(p.data, battleSetup(p));
+    out.replay = { from: Math.max(0, t - 2.5), length: 6, slow: 0.5 };
+    // Rattrapage muet jusqu'au meilleur moment (caché par le rideau « REPLAY »), puis lecture au ralenti.
+    out.seek = out.replay.from;
+    out.speed = out.replay.slow;
+    out.skipIntro = true;
+  }
+  return out;
 }
 
 /**
@@ -218,7 +252,7 @@ function finaleParam(params: URLSearchParams, fallback?: 'blizzard'): 'blizzard'
 function warnIfEpisodeDiverged(arena: ArenaParams): void {
   const expected = arena.episode?.expected;
   if (!expected) return;
-  const result = new Battle(arena.data, { seed: arena.seed, heroes: arena.heroes, upgrades: arena.upgrades, biome: arena.biome, finale: arena.finale }).runToEnd();
+  const result = new Battle(arena.data, battleSetup(arena)).runToEnd();
   if (result.winner === expected.winner && Math.abs(result.duration - expected.duration) < 0.2) return;
   const message = `⚠ L'épisode ne se rejoue plus comme prévu (${expected.winner} en ${expected.duration} s attendu, ${result.winner} en ${result.duration.toFixed(1)} s obtenu) : une donnée a changé depuis sa planification.`;
   console.warn(message);
@@ -253,24 +287,26 @@ function mergeUpgrades(a: Record<string, string[]> | undefined, b: Record<string
 }
 
 /**
- * ?prev=kevin:laser_goggles:120,340,95 : vote précédent simulé (essais de la révélation). L'upgrade
- * gagnante occupe la place de la plus grosse voix ; les autres options sont prises dans l'ordre du JSON.
+ * ?prev=kevin:t_etoile:120,340,95 : talent débloqué au vote précédent (essais de la révélation). Sans talent : son
+ * premier talent caché. Le héros débloqueur occupe la place de la plus grosse voix ; les autres places reviennent aux
+ * autres héros de son camp.
  */
 function parsePreviousVote(value: string | null, data: GameData): PreviousVote | undefined {
   if (!value) return undefined;
-  const [recipient = '', upgrade = '', counts] = value.split(':');
-  const hero = data.heroes.find((h) => h.id === recipient);
-  const team = hero && data.units.find((u) => u.id === hero.base)?.team;
-  if (!hero || !team) throw new Error(`?prev= : héros inconnu ${recipient} (connus : ${data.heroes.map((h) => h.id).join(', ')})`);
-  if (!data.equipment.some((e) => e.id === upgrade)) throw new Error(`?prev= : upgrade inconnue ${upgrade} (connues : ${data.equipment.map((e) => e.id).join(', ')})`);
+  const [recipient = '', asked = '', counts] = value.split(':');
+  const team = heroTeam(data, recipient);
+  if (!team) throw new Error(`?prev= : héros inconnu ${recipient} (connus : ${data.heroes.map((h) => h.id).join(', ')})`);
+  const talent = asked || talentList(data, recipient)[0];
+  if (!talent || !data.equipment.some((e) => e.id === talent && e.talent)) throw new Error(`?prev= : talent inconnu ${talent ?? ''} (src/data/talents.json)`);
   const votes = counts ? counts.split(',').map(Number) : null;
-  if (votes && (votes.length < 2 || votes.length > 4 || votes.some((v) => !Number.isInteger(v) || v < 0) || !votes.some((v) => v > 0))) {
-    throw new Error(`?prev= : voix invalides ${counts} (2 à 4 nombres, au moins une voix)`);
+  if (votes && (votes.length < 2 || votes.length > 3 || votes.some((v) => !Number.isInteger(v) || v < 0) || !votes.some((v) => v > 0))) {
+    throw new Error(`?prev= : voix invalides ${counts} (2 ou 3 nombres, au moins une voix)`);
   }
-  const others = data.equipment.filter((e) => !e.innate).map((e) => e.id).filter((id) => id !== upgrade);
+  const roster = theme.heroes ?? data.heroes.filter((h) => h.active).map((h) => h.id);
+  const others = roster.filter((id) => id !== recipient && heroTeam(data, id) === team);
   const winnerAt = votes ? votes.indexOf(Math.max(...votes)) : 0;
-  const options = votes ? votes.map((_, i) => (i === winnerAt ? upgrade : others.shift()!)) : [upgrade];
-  return { recipient, team, upgrade, options, votes };
+  const candidates = votes ? votes.map((_, i) => (i === winnerAt ? recipient : others.shift() ?? recipient)) : [recipient];
+  return { recipient, team, talent, candidates, votes };
 }
 
 main().catch((e) => {

@@ -19,7 +19,10 @@ import { BlizzardLayer } from '../storm';
 import { Juice } from '../juice';
 import { sound } from '../audio';
 import { Show } from '../show';
-import { closeCurtain, heroPortrait } from '../curtain';
+import { closeCurtain, heldCurtain } from '../curtain';
+import { drawBadge } from '../badge';
+import { TalentFx } from '../talents';
+import { talentList } from '../../data/arc';
 import { asPlaceholder, bricksFor, manifest, resolveAsset } from '../manifest';
 import { drawPlaceholder } from '../placeholders';
 import { rand, seedNoise, seedRender, seedTick } from '../random';
@@ -46,17 +49,36 @@ import type { ResultData } from './ResultScene';
 
 export { SCALE };
 const MAX_STEPS_PER_FRAME = 12;
+/** Vidéo « gag » : la scénette d'ouverture, puis ces premières secondes de combat. */
+const GAG_SECONDS = 6;
 /** Tête de lecture : temps de calcul accordé au rattrapage à chaque image (ms). */
 const SEEK_BUDGET_MS = 40;
 /** Durée de chaque combat déjà calculée (seed + réglages), pour ne pas la recalculer à chaque saut. */
 const durations = new Map<string, number>();
 
+/** Type de vidéo publiée (brief du 30/11/2026) : seul l'épisode officiel porte le vote et compte pour l'arc. */
+export type VideoKind = 'official' | 'training' | 'replay' | 'gag';
+
+/** Héros proposé sur la carte de vote (« Débloque le talent caché de… »). */
+export interface VoteCandidate {
+  id: string;
+  name: string;
+  /** Texture de sa planche (image 0 = vue de face). */
+  portrait: string;
+}
+
 export interface ArenaParams {
   data: GameData;
   seed: string;
   speed: number;
-  /** Upgrades gagnées dans l'arc en cours, par héros. */
+  /** Upgrades et malus (événements maître du jeu) de l'arc en cours, par héros. */
   upgrades?: Record<string, string[]>;
+  /** Talents cachés débloqués, par héros (ids d'équipements marqués talent). */
+  talents?: Record<string, string[]>;
+  /** Publication : type de vidéo (badge dès la première seconde), jour de l'Avent, heure de clôture du vote. */
+  publish?: { kind: VideoKind; day?: number; voteClose?: string };
+  /** Replay : ralenti du meilleur moment de l'épisode officiel (début en s de combat, durée en s, facteur de ralenti). */
+  replay?: { from: number; length: number; slow: number };
   /** Héros engagés (ceux de l'arc) ; par défaut tous les héros actifs. */
   heroes?: HeroDef[];
   /** Épisode en cours de tournage : numéro et vote à annoncer en fin de vidéo. */
@@ -64,7 +86,10 @@ export interface ArenaParams {
     number: number;
     /** Résultat figé à la planification, pour détecter un épisode qui ne se rejoue plus pareil. */
     expected?: { winner: TeamId | 'draw'; duration: number };
-    vote?: { recipient: string; team: TeamId; portrait: string; options: { label: string; visual: string }[] };
+    /** Carte de vote : héros du camp perdant proposés, numérotés dans cet ordre (exclusion déjà appliquée). */
+    vote?: { team: TeamId; candidates: VoteCandidate[] };
+    /** Annonces des événements maître du jeu de cet épisode (bandeau, au début du combat). */
+    gm?: string[];
     /** K.O. cumulés de chaque héros (par nom) avant cet épisode. */
     arcKills?: Record<string, number>;
     /** Vote de l'épisode précédent (identifiants), à révéler en ouverture ; absent ou null pour l'épisode 1. */
@@ -86,6 +111,11 @@ export interface ArenaParams {
   scenette?: string;
 }
 
+/** Mise en place du combat à partir des paramètres de l'arène (même appel pour le rendu et les rejeux sans rendu). */
+export function battleSetup(p: ArenaParams) {
+  return { seed: p.seed, upgrades: p.upgrades, talents: p.talents, heroes: p.heroes, biome: p.biome, finale: p.finale };
+}
+
 export class ArenaScene extends Phaser.Scene {
   params!: ArenaParams;
   battle!: Battle;
@@ -98,6 +128,11 @@ export class ArenaScene extends Phaser.Scene {
   juice!: Juice;
   show!: Show;
   sigFx!: SignatureFx;
+  talentFx!: TalentFx;
+  /** Satellite coupé (replay, gag) : fin de l'extrait, en s de combat. */
+  private clipEnd?: number;
+  /** Rideau qui cache le rattrapage du replay jusqu'au meilleur moment. */
+  private replayCurtain?: { open(delayMs: number, durationMs: number): void };
   director!: Director;
   eggs!: Eggs;
   // Modules de l'arène (src/render/arena/), recréés à chaque combat.
@@ -172,6 +207,8 @@ export class ArenaScene extends Phaser.Scene {
     this.confettiDebt = 0;
     this.seekTo = undefined;
     this.seekRestore = { speed: params.speed, muted: sound.muted };
+    this.clipEnd = undefined;
+    this.replayCurtain = undefined;
   }
 
   /** Exécute fn après `delay` secondes de combat, dans un tick (le hasard du rendu y est déterministe). */
@@ -190,7 +227,7 @@ export class ArenaScene extends Phaser.Scene {
 
   create(): void {
     const { data, seed } = this.params;
-    this.battle = new Battle(data, { seed, upgrades: this.params.upgrades, heroes: this.params.heroes, biome: this.params.biome, finale: this.params.finale });
+    this.battle = new Battle(data, battleSetup(this.params));
     seedRender(hashSeed(`${seed}:rendu`));
     seedTick(0);
     const { width, height } = data.battle.arena;
@@ -248,6 +285,15 @@ export class ArenaScene extends Phaser.Scene {
       shake: (ms, k) => this.cameras.main.shake(ms, k),
       teamColor: (team) => hex(TEAM_COLORS[team].main),
     });
+    this.talentFx = new TalentFx({
+      scene: this,
+      units: () => this.battle.units,
+      sprite: (i) => this.views[i]?.sprite,
+      battleTime: () => this.battle.time,
+      rank: (u, id) => (u.hero ? talentList(data, u.hero.id).indexOf(id) : 0),
+      zoom: (target, hold, zoom) => this.director.talent(target, this.battle.time, hold, zoom),
+      energy: (i, frac) => (frac === undefined ? this.overlays.energy.delete(i) : this.overlays.energy.set(i, frac)),
+    });
     if (manifest.staging.show.runningGag) this.crowd.createRunningGag();
     this.gas =
       manifest.staging.gas.style === 'blizzard'
@@ -272,6 +318,7 @@ export class ArenaScene extends Phaser.Scene {
     if (query?.get('safe')) this.drawSafeOverlay(query.get('safe')!);
     this.bindInput();
     this.attachScrubber();
+    this.publishing();
     if (this.params.seek !== undefined) this.startSeek(this.params.seek);
     if (this.params.skipIntro || this.params.seek !== undefined) {
       this.running = true;
@@ -279,6 +326,51 @@ export class ArenaScene extends Phaser.Scene {
       sound.startMusic(manifest.staging.combatMusic);
     } else this.intro.play();
     this.routeCameras();
+  }
+
+  /**
+   * Publication (brief du 30/11/2026) : badge du type de vidéo dès la première image (effacé quelques secondes après
+   * le coup d'envoi, avant que le bandeau ne serve), annonces des événements maître du jeu au début du combat, et pour
+   * le replay un rideau « REPLAY » qui cache le rattrapage jusqu'au meilleur moment.
+   */
+  private publishing(): void {
+    const pub = this.params.publish;
+    if (pub) {
+      const badge = drawBadge(this, pub.kind, pub.day, 9995);
+      this.atSim((this.params.seek ?? 0) + 3, () => this.tweens.add({ targets: badge, alpha: 0, duration: 400, onComplete: () => badge.forEach((o) => o.destroy()) }));
+    }
+    (this.params.episode?.gm ?? []).forEach((text, i) => this.atSim(1.2 + i * 3, () => this.banner(text, '#ff8080', 2800, PRIORITY.heroDown)));
+    const replay = this.params.replay;
+    if (replay) {
+      this.replayCurtain = heldCurtain(this, { title: manifest.staging.reveal.badges.replay, frame: false });
+      this.clipEnd = replay.from + replay.length;
+    } else if (pub?.kind === 'gag') this.clipEnd = GAG_SECONDS;
+  }
+
+  /** Fin d'un satellite coupé (replay, gag) : le rideau se ferme sur le renvoi vers l'épisode du jour. */
+  private finishClip(): void {
+    if (this.ending) return;
+    this.ending = true;
+    this.director.release(this.battle.time);
+    sound.stopMusic();
+    sound.play('gong');
+    const result = { ...this.resultData(), satellite: true, curtain: true };
+    closeCurtain(this, manifest.staging.show.curtain * 1000, () => this.scene.start('result', result), { title: null, frame: false }, 250);
+  }
+
+  /** Ce que l'écran de fin a besoin de savoir du combat (vainqueur provisoire si le combat n'est pas fini). */
+  private resultData(): ResultData {
+    const r = this.battle.result;
+    return {
+      params: this.params,
+      winner: r?.winner ?? 'draw',
+      reason: r?.reason ?? 'timeout',
+      duration: r?.duration ?? this.battle.time,
+      survivors: r?.survivors ?? { gnomes: this.battle.aliveCount('gnomes'), goblins: this.battle.aliveCount('goblins') },
+      heroes: this.battle.units
+        .filter((u) => u.hero)
+        .map((u) => ({ name: u.hero!.name, label: u.hero!.label, team: u.team, kills: u.kills, alive: u.state !== 'dead', hp: u.hp / u.maxHp })),
+    };
   }
 
   /** Confie chaque nouvel objet à une seule caméra, selon sa profondeur. */
@@ -303,7 +395,7 @@ export class ArenaScene extends Phaser.Scene {
     const sprite = this.add.sprite(u.x * SCALE, u.y * SCALE, this.textures.exists(key) ? key : '__MISSING');
     // Mini-boss à l'image : un héros grossit avec ses upgrades (la simulation, elle, ne change pas).
     // Les capacités propres d'un héros (innate) ne sont pas des upgrades : ni accessoire, ni taille de mini-boss.
-    const gearList = u.equipment.filter((e) => !e.innate);
+    const gearList = u.equipment.filter((e) => !e.innate && !e.talent);
     // Upgrade de taille (Bonnet XXL) : le sprite grandit comme le rayon de collision.
     const grow = u.equipment.reduce((m, e) => m * e.stats.size, 1);
     const boss = (u.hero ? bossScale(gearList.length) : 1) * grow;
@@ -426,6 +518,7 @@ export class ArenaScene extends Phaser.Scene {
     this.show.update();
     this.topHud.draw();
     this.overlays.drawExtras();
+    this.talentFx.draw();
     this.crowd.drawGagHat();
     this.director.update(this.battle.time);
     this.routeCameras();
@@ -468,6 +561,7 @@ export class ArenaScene extends Phaser.Scene {
     this.handleEvents(this.battle.events);
     this.tickVisuals(this.battle.dt);
     this.runSimTimers();
+    if (this.clipEnd !== undefined && this.seekTo === undefined && this.battle.time >= this.clipEnd) this.finishClip();
   }
 
   // ---------------------------------------------------------------- tête de lecture
@@ -475,10 +569,10 @@ export class ArenaScene extends Phaser.Scene {
   /** Durée du combat (s), épilogue compris : rejoué une fois sans rendu (la simulation est déterministe). */
   private replayDuration(): number {
     const p = this.params;
-    const key = JSON.stringify([p.seed, p.upgrades, p.heroes?.map((h) => h.id), p.biome, p.finale]);
+    const key = JSON.stringify([p.seed, p.upgrades, p.talents, p.heroes?.map((h) => h.id), p.biome, p.finale]);
     let d = durations.get(key) ?? p.episode?.expected?.duration;
     if (d === undefined) {
-      const dry = new Battle(p.data, { seed: p.seed, upgrades: p.upgrades, heroes: p.heroes, biome: p.biome, finale: p.finale });
+      const dry = new Battle(p.data, battleSetup(p));
       while (!dry.result && dry.time < 600) dry.step();
       d = dry.result?.duration ?? dry.time;
     }
@@ -556,6 +650,8 @@ export class ArenaScene extends Phaser.Scene {
     this.time.timeScale = 1;
     this.accumulator = 0;
     sound.muted = this.seekRestore.muted;
+    this.replayCurtain?.open(150, 450);
+    this.replayCurtain = undefined;
   }
 
   /**
@@ -600,6 +696,7 @@ export class ArenaScene extends Phaser.Scene {
     for (const e of events) {
       this.show.onEvent(e);
       this.sigFx.onEvent(e);
+      this.talentFx.onEvent(e);
       playEventSound(e, this.battle);
       upgradeFx(this, e, this.battle, SCALE);
       if (e.type === 'death') this.lastVictim = e.unit;
@@ -685,27 +782,14 @@ export class ArenaScene extends Phaser.Scene {
       if (r.winner !== 'draw') this.celebrate(r.winner);
       this.crowd.finalGag();
     });
-    const result: ResultData = {
-      params: this.params,
-      winner: r.winner,
-      reason: r.reason,
-      duration: r.duration,
-      survivors: r.survivors,
-      heroes: this.battle.units
-        .filter((u) => u.hero)
-        .map((u) => ({ name: u.hero!.name, label: u.hero!.label, team: u.team, kills: u.kills, alive: u.state !== 'dead', hp: u.hp / u.maxHp })),
-    };
-    result.friendlyFire = [...this.friendlyHits.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (result.friendlyFire) result.friendlyFireName = this.battle.units[result.friendlyFire[0]].hero!.name;
-    // Transition vers la roulette : le rideau se ferme, l'écran de vote s'ouvre derrière.
+    const result: ResultData = this.resultData();
+    // Satellite (entraînement) : jamais de vote, renvoi vers l'épisode du jour. Officiel : le rideau titre
+    // « DÉBLOQUE LE TALENT CACHÉ DE… » et se rouvre directement sur la carte de vote (plus d'écran MVP).
+    const satellite = !!this.params.publish && this.params.publish.kind !== 'official';
+    const title = satellite || r.winner === 'draw' ? null : manifest.staging.reveal.talentTitle;
     this.time.delayedCall(cfg.finale * 1000, () => {
       sound.play('gong');
-      // Même MVP que l'étiquette posée dans l'arène par le plan du vainqueur.
-      const mvp = this.overlays.mvpIndex;
-      if (mvp !== undefined) result.mvpName = this.battle.units[mvp].hero?.name;
-      // Ombre chinoise du MVP dans le cadre du rideau : on le devine avant la carte qui le dévoile.
-      const portrait = heroPortrait(this.params, result.mvpName, true);
-      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true }), { portrait });
+      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true, satellite }), { title, frame: false }, 350);
     });
   }
 
@@ -738,10 +822,7 @@ export class ArenaScene extends Phaser.Scene {
     const mvp = alive.reduce((a, b) => (score(b) > score(a) ? b : a));
     const sprite = this.views[mvp.index].sprite;
     if (manifest.staging.camera.triggers.winner) this.director.cinema(() => sprite, this.battle.time, cfg.hold, cfg.zoom);
-    if (!mvp.hero) return;
-    const text = this.add.text(sprite.x, sprite.y, cfg.label, textStyle(TEXT.S, '#ffe14a')).setOrigin(0.5, 1).setDepth(9870).setScale(0.2);
-    this.tweens.add({ targets: text, scale: 1, duration: 220, ease: 'Back.easeOut' });
-    this.overlays.setMvp(text, mvp.index);
+    // Plus d'étiquette « MVP » (brief du 30/11/2026) : la carte de vote met les héros en avant.
   }
 
   // ---------------------------------------------------------------- effets

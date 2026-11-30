@@ -64,22 +64,26 @@ export function useAbility(b: Battle, u: Unit, i: number, sp: SpecialDef, ctx: E
     b.nextSignatureAt = b.time + b.rng.range(...b.tuning.signatureGap);
     b.lastSignatureTeam = u.team;
   }
-  if (sp.windup <= 0) {
-    b.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire });
+  // Talent caché : il s'arrête et se prépare au moins tuning.talentWindup, le temps du zoom (le rendu lit l'événement).
+  const windup = ability.talent ? Math.max(sp.windup, b.tuning.talentWindup) : sp.windup;
+  const talent = ability.talent ? { talent: true } : {};
+  if (windup <= 0) {
+    b.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire, ...talent });
     runEffects(b, sp.effects, ctx);
     return;
   }
-  const until = b.time + sp.windup;
+  const until = b.time + windup;
   u.castUntil = until;
   u.charging = false;
-  // Prise d'élan : il recule face à sa cible avant de s'élancer.
+  // Prise d'élan : il recule face à sa cible avant de s'élancer (sur l'anticipation propre de la capacité seulement).
   const [bx, by] = [ctx.x - u.x, ctx.y - u.y];
   const bl = hypot(bx, by) || 1;
-  u.vx = (-bx / bl) * u.speed * sp.windupBack;
-  u.vy = (-by / bl) * u.speed * sp.windupBack;
+  const back = sp.windup > 0 ? sp.windupBack * (sp.windup / windup) : 0;
+  u.vx = (-bx / bl) * u.speed * back;
+  u.vy = (-by / bl) * u.speed * back;
   if (Math.abs(bx) > 1) u.facing = bx > 0 ? 1 : -1;
-  b.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire, windup: sp.windup });
-  b.defer(sp.windup, () => {
+  b.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire, windup, ...talent });
+  b.defer(windup, () => {
     // Interrompu (sonné, projeté, transformé, avalé, K.O.) : le coup ne part pas et l'utilisation est rendue.
     if (u.castUntil !== until || u.state === 'dead' || u.z > 0 || u.swallowed || u.transformUntil > b.time) {
       if (u.castUntil === until) u.castUntil = 0;

@@ -20,7 +20,7 @@ describe('réglages de la régie', () => {
     const s1 = episodeSetup(parseArc(base, data), 1, '42', data);
     const before = simulate(s1.data, s1.setup);
     const arc = parseArc(
-      { ...base, settings: { biome: 'volcan', eventsPerMinute: 0 }, episodes: [{ number: 1, seed: '42', winner: before.winner, duration: before.duration, recipient: 'bob', options: ['grenades', 'glue_bomb', 'iron_pot'], settings: s1.settings }] },
+      { ...base, settings: { biome: 'volcan', eventsPerMinute: 0 }, episodes: [{ number: 1, seed: '42', winner: before.winner, duration: before.duration, candidates: [before.winner === 'gnomes' ? 'grok' : 'bob'], settings: s1.settings }] },
       data,
     );
     const replay = episodeSetup(arc, 1, '42', data);

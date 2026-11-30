@@ -10,6 +10,8 @@ export interface Ability {
   readonly special?: SpecialDef;
   /** Signature d'un héros (capacité innée) : soumise à l'écart minimal entre deux signatures du combat. */
   readonly signature?: boolean;
+  /** Talent caché débloqué par le vote : préparation d'au moins tuning.talentWindup, que le rendu met en scène. */
+  readonly talent?: boolean;
 }
 
 /** Les 5 états de la machine à états d'une entité. */
@@ -153,7 +155,7 @@ export type BattleEvent =
   /** Début de l'événement final (blizzard, pluie de cadeaux, invasion du public). */
   | { type: 'finale'; finale: 'blizzard' | 'gifts' | 'invasion' }
   /** Capacité déclenchée ; avec windup, ses effets partent windup s plus tard (événement cast), sauf interruption. */
-  | { type: 'special'; unit: number; ability: string; misfire: boolean; windup?: number }
+  | { type: 'special'; unit: number; ability: string; misfire: boolean; windup?: number; talent?: boolean }
   | { type: 'cast'; unit: number; ability: string }
   | { type: 'roll'; unit: number; phase: 'start' | 'bounce' | 'end'; hits: number }
   | { type: 'swallow'; unit: number; by: number; duration: number }

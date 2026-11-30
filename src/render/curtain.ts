@@ -47,9 +47,10 @@ export interface CurtainPortrait {
  * Bordure du croquis de Clément : le pan haut finit sur un simple liseré doré, un cadre avec un portrait posé à cheval
  * au milieu ; le pan bas commence par une bande bordée d'un double liseré (guirlande du thème dedans, sinon bande unie).
  */
-function border(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait): Phaser.GameObjects.GameObject[] {
+function border(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait | null): Phaser.GameObjects.GameObject[] {
   if (side === 'top') {
-    if (!scene.textures.exists('ui_curtainPortrait')) return [];
+    // null : rideau sans cadre de portrait.
+    if (!scene.textures.exists('ui_curtainPortrait') || portrait === null) return [];
     // Au-dessus du pan bas (le cadre déborde sur lui une fois fermé), sous la plaque du titre.
     const cy = y + h;
     const inner = WINDOW * PORTRAIT_SCALE;
@@ -79,7 +80,7 @@ function border(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top
  * un glaçage qui coule par-dessus le bord, le pan bas commence par un glaçage en bosses puis la bande de guirlande
  * bordée de deux traits de glaçage en zigzag (au lieu des liserés dorés).
  */
-function gingerPanel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait): Phaser.GameObjects.GameObject[] {
+function gingerPanel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait | null): Phaser.GameObjects.GameObject[] {
   const S = GINGER_SCALE;
   const tile = (ty: number, th: number, key: string, depth = DEPTH) => scene.add.tileSprite(0, ty, w, th, key).setOrigin(0).setTileScale(S).setDepth(depth);
   const parts: Phaser.GameObjects.GameObject[] = [scene.add.rectangle(0, y, w, h, 0x000000).setOrigin(0).setDepth(DEPTH), tile(y, h, doughTexture(scene))];
@@ -101,7 +102,7 @@ function gingerPanel(scene: Phaser.Scene, y: number, w: number, h: number, side:
 }
 
 /** Un pan du rideau : fond sombre, motif PixelLab qui défile en diagonale, liseré doré, bordure du croquis. */
-function panel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait): Phaser.GameObjects.GameObject[] {
+function panel(scene: Phaser.Scene, y: number, w: number, h: number, side: 'top' | 'bottom', portrait?: CurtainPortrait | null): Phaser.GameObjects.GameObject[] {
   const menu = manifest.art.menu;
   if (menu.curtainStyle === 'gingerbread') return gingerPanel(scene, y, w, h, side, portrait);
   const bg = scene.add.rectangle(0, y, w, h, 0x1c1826).setOrigin(0).setDepth(DEPTH).setStrokeStyle(8, 0xffe14a);
@@ -148,16 +149,18 @@ export interface CurtainOptions {
   icons?: boolean;
   /** Héros dans le cadre au milieu du rideau (thème avec art.menu.curtainPortrait) ; sinon cadre vide. */
   portrait?: CurtainPortrait;
+  /** false : pas de cadre de portrait (rideau de la carte de vote, titre seul au centre). */
+  frame?: boolean;
 }
 
 function build(scene: Phaser.Scene, closed: boolean, opts: CurtainOptions = {}): Curtain {
   const text = opts.title === undefined ? manifest.staging.reveal.curtainTitle : opts.title;
   const { width: w, height: h } = scene.scale;
-  const top = panel(scene, closed ? 0 : -h / 2, w, h / 2, 'top', opts.portrait);
+  const framed = opts.frame !== false && scene.textures.exists('ui_curtainPortrait');
+  const top = panel(scene, closed ? 0 : -h / 2, w, h / 2, 'top', framed ? opts.portrait : null);
   const bottom = panel(scene, closed ? h / 2 : h, w, h / 2, 'bottom');
   const title: Phaser.GameObjects.GameObject[] = [];
   // Le cadre du portrait occupe le milieu : la plaque du titre descend juste sous lui.
-  const framed = scene.textures.exists('ui_curtainPortrait');
   const plaqueY = opts.icons ? h / 2 - 170 : framed ? h / 2 + 270 : h / 2;
   const plaque = text === null ? undefined : goldFrame(scene, w / 2, plaqueY, 640, 250);
   if (plaque) {
@@ -220,10 +223,19 @@ export function closeCurtain(scene: Phaser.Scene, durationMs: number, done: (cur
 
 /** Rouvre le rideau (sur l'écran de fin, ou sur la première image pour boucler). */
 export function openCurtain(scene: Phaser.Scene, delayMs: number, durationMs: number, opts?: CurtainOptions): void {
+  heldCurtain(scene, opts).open(delayMs, durationMs);
+}
+
+/** Rideau posé fermé, qui s'ouvre quand on le demande (replay : il cache le rattrapage jusqu'au meilleur moment). */
+export function heldCurtain(scene: Phaser.Scene, opts?: CurtainOptions): { open(delayMs: number, durationMs: number): void } {
   const { height: h } = scene.scale;
   const c = build(scene, true, opts);
-  scene.tweens.add({ targets: [...c.title, ...c.reels], alpha: 0, delay: delayMs, duration: 180 });
-  if (c.hidden.length) scene.tweens.add({ targets: c.hidden, alpha: 1, delay: delayMs, duration: 180 });
-  scene.tweens.add({ targets: c.top, y: `-=${h / 2}`, delay: delayMs + 120, duration: durationMs, ease: 'Quad.easeIn' });
-  scene.tweens.add({ targets: c.bottom, y: `+=${h / 2}`, delay: delayMs + 120, duration: durationMs, ease: 'Quad.easeIn', onComplete: () => c.parts.forEach((p) => p.destroy()) });
+  return {
+    open(delayMs, durationMs) {
+      scene.tweens.add({ targets: [...c.title, ...c.reels], alpha: 0, delay: delayMs, duration: 180 });
+      if (c.hidden.length) scene.tweens.add({ targets: c.hidden, alpha: 1, delay: delayMs, duration: 180 });
+      scene.tweens.add({ targets: c.top, y: `-=${h / 2}`, delay: delayMs + 120, duration: durationMs, ease: 'Quad.easeIn' });
+      scene.tweens.add({ targets: c.bottom, y: `+=${h / 2}`, delay: delayMs + 120, duration: durationMs, ease: 'Quad.easeIn', onComplete: () => c.parts.forEach((p) => p.destroy()) });
+    },
+  };
 }

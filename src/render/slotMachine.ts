@@ -54,6 +54,10 @@ export interface ReelOptions {
   /** Tic à chaque icône et « ding » à l'arrêt. */
   sound?: boolean;
   onStop?: () => void;
+  /** Image des textures à planche (portraits de héros : image 0 = vue de face) ; absent = texture entière. */
+  frame?: number;
+  /** false : pas d'étiquette de rareté sous l'objet (portraits de héros). */
+  tag?: boolean;
   /** Cadeaux : rareté de l'objet (lueur, rayons, étincelles, étiquette) ; absent = commun. */
   rarity?: Rarity;
 }
@@ -101,7 +105,7 @@ export function spinReel(scene: Phaser.Scene, o: ReelOptions): Reel {
   }
   const pool = o.pool.length ? o.pool : [o.target];
   const offset = o.offset ?? 0;
-  const icon = scene.add.image(0, 0, pool[offset % pool.length]);
+  const icon = scene.add.image(0, 0, pool[offset % pool.length], o.frame);
   fitIcon(icon, iconSize);
   container.add(icon);
 
@@ -119,7 +123,7 @@ export function spinReel(scene: Phaser.Scene, o: ReelOptions): Reel {
     // La dernière icône avant l'arrêt n'est jamais la cible (l'arrêt doit se voir).
     if (n === spins - 1 && pool[k] === o.target && pool.length > 1) k = (k + 1) % pool.length;
     const ms = first + n * growth;
-    icon.setTexture(pool[k]);
+    icon.setTexture(pool[k], o.frame);
     fitIcon(icon, iconSize);
     icon.setY(-size * 0.28).setAlpha(0.55);
     scene.tweens.add({ targets: icon, y: 0, alpha: 1, duration: Math.max(20, ms * 0.8) });
@@ -149,7 +153,7 @@ export function spinReel(scene: Phaser.Scene, o: ReelOptions): Reel {
     off();
     if (!icon.active) return;
     scene.tweens.killTweensOf(icon);
-    icon.setTexture(o.target).setY(0).setAlpha(1);
+    icon.setTexture(o.target, o.frame).setY(0).setAlpha(1);
     fitIcon(icon, iconSize);
     const s = icon.scale;
     scene.tweens.add({ targets: icon, scale: { from: s * 1.35, to: s }, duration: 220, ease: 'Back.easeOut' });
@@ -233,7 +237,7 @@ export function openGift(scene: Phaser.Scene, o: ReelOptions): Reel {
     rays.fillStyle(k % 2 ? tint : 0xffffff, k % 2 ? 0.55 : 0.3);
     rays.fillTriangle(0, 0, Math.cos(a - half) * r, Math.sin(a - half) * r, Math.cos(a + half) * r, Math.sin(a + half) * r);
   }
-  const icon = scene.add.image(0, size * 0.1, o.target).setAlpha(0);
+  const icon = scene.add.image(0, size * 0.1, o.target, o.frame).setAlpha(0);
   fitIcon(icon, size * 0.66);
   const iconScale = icon.scale;
   icon.setScale(iconScale * 0.3);
@@ -271,7 +275,7 @@ export function openGift(scene: Phaser.Scene, o: ReelOptions): Reel {
     container.bringToTop(icon);
     container.bringToTop(tag);
     scene.tweens.add({ targets: icon, y: -size * 0.16, scale: { from: iconScale * 0.3, to: iconScale * (1 + rank * 0.06) }, duration: 360, ease: 'Back.easeOut' });
-    scene.tweens.add({ targets: tag, alpha: 1, scale: 1, duration: 260, delay: 160, ease: 'Back.easeOut' });
+    if (o.tag !== false) scene.tweens.add({ targets: tag, alpha: 1, scale: 1, duration: 260, delay: 160, ease: 'Back.easeOut' });
     if (rank > 0) {
       glow.setFillStyle(tint, 0.3 + rank * 0.08);
       scene.tweens.add({ targets: glow, scale: { from: 1.3, to: 0.95 }, duration: 420, ease: 'Cubic.easeOut' });

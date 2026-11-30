@@ -10,7 +10,7 @@ import { simulate } from '../src/tools/metrics';
 
 const data = loadGameData();
 const base = (): Arc => parseArc({ id: 't', title: 't', heroes: ['bob', 'kevin', 'grok', 'snik'], episodes: [] }, data);
-const choiceFor = (winner: string) => ({ recipient: winner === 'gnomes' ? 'grok' : 'bob', options: ['laser_goggles', 'grenades', 'glue_bomb'] });
+const choiceFor = (winner: string) => (winner === 'gnomes' ? ['grok', 'snik'] : ['bob', 'kevin']);
 
 describe('régie : figer un épisode (bug testeur B5)', () => {
   it('le combat figé est celui que le scout a montré', () => {
@@ -22,6 +22,16 @@ describe('régie : figer un épisode (bug testeur B5)', () => {
     const replay = simulate(e.data, e.setup);
     expect({ winner: replay.winner, duration: Math.round(replay.duration * 10) / 10 }).toEqual({ winner: row.winner, duration: Math.round(row.duration * 10) / 10 });
     expect(frozen.episodes[0]).toMatchObject({ winner: row.winner, duration: Math.round(row.duration * 10) / 10 });
+  });
+
+  it("l'épisode figé garde une copie des talents actifs, et un seul héros proposé débloque d'office", () => {
+    const arc = parseArc({ id: 't', title: 't', heroes: ['bob', 'kevin', 'grok', 'snik'], episodes: [{ number: 1, seed: '1', winner: 'goblins', duration: 40, candidates: ['bob'], unlocked: 'bob' }] }, data);
+    const s = episodeSetup(arc, 2, '77', data);
+    const row = simulate(s.data, s.setup);
+    const loser = row.winner === 'gnomes' ? ['grok'] : ['kevin'];
+    const frozen = freezeEpisode(arc, 2, '77', loser, data, row).arc;
+    expect(frozen.episodes[1].talents).toEqual({ bob: [data.talents.bob.talents[0]] });
+    expect(frozen.episodes[1].unlocked).toBe(loser[0]);
   });
 
   it('des réglages enregistrés après le scout font refuser le gel (plus de combat fantôme)', () => {

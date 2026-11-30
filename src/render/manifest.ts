@@ -205,6 +205,18 @@ const EffectVisualSchema = z.object({
 
 /** Mise en scène : caméra, présentation des héros, tirs perdus dans le public. */
 const StagingSchema = z.object({
+  /** Talents cachés à l'écran : zoom pendant la préparation, aura scintillante, délai minimal entre deux zooms. */
+  talent: z
+    .object({
+      zoom: z.number().min(1).max(3).default(1.6),
+      /** Le zoom reste encore ce temps après le déclenchement (s de combat) avant le retour au plan large. */
+      after: z.number().min(0).default(0.5),
+      /** Délai minimal entre deux zooms de talent (s de combat) : la caméra ne fait pas le yo-yo. */
+      minGap: z.number().min(0).default(4),
+      /** Couleur de l'aura. */
+      aura: color.default('#ffe14a'),
+    })
+    .default({}),
   camera: z.object({
     enabled: z.boolean().default(true),
     zoom: z.number().min(1).max(3).default(1.7),
@@ -333,6 +345,28 @@ const StagingSchema = z.object({
     textBacking: color.optional(),
     /** Titre du rideau qui ferme l'arène et annonce le MVP et le pire. */
     curtainTitle: z.string().default('LE MEILLEUR\nET LE PIRE...'),
+    /** Talents cachés (brief du 30/11/2026) : accroche d'ouverture après un déblocage, révélation, carte de vote. */
+    talentHook: z.string().default('{hero} A UN TALENT CACHÉ. ÇA SUFFIRA ?'),
+    talentChose: z.string().default('LE PUBLIC A CHOISI…'),
+    talentGets: z.string().default('{hero} DÉBLOQUE SON TALENT CACHÉ !'),
+    /** Titre de la carte de vote (rideau et en-tête). */
+    talentTitle: z.string().default('DÉBLOQUE LE TALENT\nCACHÉ DE…'),
+    /** Ligne sous chaque héros de la carte de vote ({hero}, {kills}). */
+    talentLine: z.string().default('{kills} K.O.'),
+    talentCall: z.string().default('VOTE 1, 2 OU 3 EN COMMENTAIRE !'),
+    /** Heure de clôture sous l'appel au vote ({time}) ; vide : rien. */
+    voteCloses: z.string().default('VOTE OUVERT JUSQU\'À {time}'),
+    /** Fin des vidéos satellites : renvoi vers l'épisode du jour. */
+    satelliteCall: z.string().default('VOTE DANS L\'ÉPISODE\nDU JOUR !'),
+    /** Badges visibles dès la première seconde, par type de vidéo ({n} : jour). */
+    badges: z
+      .object({
+        official: z.string().default('ÉPISODE OFFICIEL — JOUR {n} — VOTE'),
+        training: z.string().default('ENTRAÎNEMENT'),
+        replay: z.string().default('REPLAY'),
+        gag: z.string().default('BONUS'),
+      })
+      .default({}),
     /** Titre qui ouvre la partie vote, après le MVP. */
     giftsTitle: z.string().default('ROULETTE\nDES UPGRADES'),
     /**

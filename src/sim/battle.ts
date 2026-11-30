@@ -32,6 +32,11 @@ export interface BattleSetup {
   biome?: string;
   /** Upgrades gagnées en cours d'arc, par identifiant de héros (s'ajoutent à heroes[].upgrades). */
   upgrades?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Talents cachés débloqués, par identifiant de héros (ids d'équipements marqués talent, src/data/talents.json).
+   * Résolus par l'arc (talentsAt) ; absents = aucun talent.
+   */
+  talents?: Readonly<Record<string, readonly string[]>>;
   /** Force l'événement final (essais, ?finale=) ; par défaut tiré au sort depuis la seed. */
   finale?: FinaleId;
 }
@@ -117,6 +122,8 @@ export class Battle {
   /** @internal */
   readonly extraUpgrades: Readonly<Record<string, readonly string[]>>;
   /** @internal */
+  readonly talents: Readonly<Record<string, readonly string[]>>;
+  /** @internal */
   zoneAnnounced = false;
   /** @internal */
   nextFinaleDropAt = -1;
@@ -142,6 +149,7 @@ export class Battle {
     this.field = { ...data.battle.arena.field };
     this.zone = { ...this.field };
     this.extraUpgrades = setup.upgrades ?? {};
+    this.talents = setup.talents ?? {};
     const finales = data.battle.ending.finales;
     const forced = setup.finale ? finales.find((f) => f.id === setup.finale) : undefined;
     this.finale = forced ?? this.pickFinale(setup.seed);

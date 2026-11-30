@@ -6,6 +6,7 @@ import events from './events.json';
 import heroes from './heroes.json';
 import personalities from './personalities.json';
 import roles from './roles.json';
+import talents from './talents.json';
 import units from './units.json';
 import { GameDataSchema, type GameData } from './schema';
 
@@ -21,7 +22,18 @@ export function parseGameData(raw: unknown): GameData {
   return result.data;
 }
 
-export const rawGameData = { roles, personalities, units, heroes, equipment, events, biomes, battle };
+/** Catalogue des talents versé dans les équipements (marqués talent), listes par héros à part. */
+export const rawGameData = {
+  roles,
+  personalities,
+  units,
+  heroes,
+  equipment: [...equipment, ...talents.catalog.map((t) => ({ ...t, talent: true }))],
+  talents: talents.heroes,
+  events,
+  biomes,
+  battle,
+};
 
 export function loadGameData(): GameData {
   return parseGameData(structuredClone(rawGameData));
