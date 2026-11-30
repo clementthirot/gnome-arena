@@ -109,6 +109,10 @@ transformé ou avalé), `trigger.hpBelow` (déclenchement automatique), `misfire
 (roulade), `swallow`, `giga_mode` (buff sous 25 % de PV), `gingerbread_cloud` (transform avec `minTargets`).
 L'anticipation affichée par le rendu se déduit du premier effet (`windupKind`, `src/render/signatures.ts`).
 
+Une signature est soumise au rythme commun du combat : une seule à la fois, toutes les 6 à 8 s
+(`battle.json > rules.tuning.signatureGap`), le camp qui n'a pas joué la dernière ayant la main pendant
+`signatureTurn` s (`src/sim/abilities.ts`). Une signature déclenchée (`trigger`, mode Giga) passe toujours mais repousse la suivante.
+
 **Cas rare, nouvelle brique qui prend le contrôle de l'unité** (comme la roulade ou la bouchée) :
 
 1. un nouveau type d'effet (section 1), dont le fichier garde aussi la mécanique : voir `effects/roll.ts`
