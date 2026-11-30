@@ -29,6 +29,8 @@ export interface UnitView {
   /** Miroir imposé (sheet sans directions) et angle imposé (scénette d'ouverture : regards, vrille du K.O.). */
   poseFlip?: boolean;
   poseAngle?: number;
+  /** Animation imposée (scénette : les deux personnages marchent jusqu'à leur poste pendant le dézoom). */
+  poseGait?: 'walk' | 'stroll';
   /** Prochain point de la traînée de vol (ms, horloge de la scène). */
   trailAt?: number;
   /** Apparence de transformation affichée à la place du sprite (pain d'épices, charbon). */

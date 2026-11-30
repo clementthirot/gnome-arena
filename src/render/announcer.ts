@@ -8,7 +8,14 @@ import type Phaser from 'phaser';
 import { sound } from './audio';
 import { CHARTE } from './charte';
 import { goldFrame } from './frame';
+import { fitIcon } from './slotMachine';
 import { textStyle } from './text';
+
+/** Portrait d'un héros dans le bandeau : texture de sa sheet et image (vue de face). */
+export interface AnnouncerPortrait {
+  texture: string;
+  frame: number;
+}
 
 /** Priorité des annonces : la plus haute passe devant. */
 export const PRIORITY = {
@@ -60,6 +67,8 @@ export class Announcer {
     private readonly scene: Phaser.Scene,
     private readonly layout: AnnouncerLayout,
     private readonly cfg: BannerTiming = CHARTE.banner,
+    /** Héros concerné par une annonce (son nom y figure) : son portrait se pose à gauche du texte. */
+    private readonly portraitOf?: (text: string) => AnnouncerPortrait | undefined,
   ) {}
 
   /** Demande une annonce. Une demande identique déjà en file, ou vue il y a moins de `repeatMs`, est ignorée. */
@@ -107,8 +116,26 @@ export class Announcer {
     const frame = goldFrame(scene, layout.x, cy, layout.w, layout.h);
     if (frame) objects.push(frame.setDepth(layout.depth));
     else objects.push(scene.add.rectangle(layout.x, cy, layout.w, layout.h, 0x2a1a10, 0.92).setStrokeStyle(4, 0x000000).setDepth(layout.depth));
+    // Annonce qui concerne un héros : son portrait à gauche, le texte centré dans la place restante.
+    const portrait = this.portraitOf?.(item.text);
+    const pic = portrait && scene.textures.exists(portrait.texture) ? layout.h - 22 : 0;
+    if (portrait && pic) {
+      const px = layout.x - layout.w / 2 + 26 + pic / 2;
+      objects.push(scene.add.rectangle(px, cy, pic, pic, 0xcfe3f2).setStrokeStyle(4, 0x000000).setDepth(layout.depth + 1));
+      const face = scene.add.sprite(px, cy + pic * 0.12, portrait.texture, portrait.frame).setDepth(layout.depth + 1);
+      fitIcon(face, pic * 1.25);
+      // Le héros ne déborde pas de sa vignette.
+      face.setCrop(
+        (face.frame.width - pic / face.scaleX) / 2 + 2 / face.scaleX,
+        (face.frame.height - pic / face.scaleY) / 2 - (pic * 0.12) / face.scaleY + 2 / face.scaleY,
+        (pic - 4) / face.scaleX,
+        (pic - 4) / face.scaleY,
+      );
+      objects.push(face);
+    }
+    const textX = layout.x + (pic ? (pic + 16) / 2 : 0);
     const t = scene.add
-      .text(layout.x, cy, item.text, textStyle(this.cfg.size, item.color, { wordWrap: { width: layout.w - 70 }, align: 'center', lineSpacing: 6 }))
+      .text(textX, cy, item.text, textStyle(this.cfg.size, item.color, { wordWrap: { width: layout.w - 70 - (pic ? pic + 16 : 0) }, align: 'center', lineSpacing: 6 }))
       .setOrigin(0.5)
       .setDepth(layout.depth + 1);
     // Texte trop long pour deux lignes : réduit pour tenir dans le cadre fixe.

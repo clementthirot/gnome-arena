@@ -291,7 +291,13 @@ export class ArenaIntro {
         const v = s.views[u.index];
         const ox = v.offX;
         const oy = v.offY;
-        const a0 = v.poseAngle ?? 0;
+        // Angle ramené dans [-180, 180] : la victime ne refait pas trois tours en revenant.
+        const a0 = ((((v.poseAngle ?? 0) % 360) + 540) % 360) - 180;
+        v.poseAngle = a0;
+        // Les deux personnages marchent jusqu'à leur poste, tournés vers lui (au lieu de glisser figés).
+        if (v.dir !== undefined) v.poseDir = directionOf(-ox, -oy);
+        else v.poseFlip = ox > 0;
+        v.poseGait = 'walk';
         s.tweens.addCounter({
           from: 0,
           to: 1,
@@ -300,8 +306,8 @@ export class ArenaIntro {
           onUpdate: (tw) => {
             const k = tw.getValue() ?? 0;
             v.offX = ox * (1 - k);
-            v.offY = oy * (1 - k) - Math.sin(Math.PI * k) * 14;
-            if (v.poseAngle !== undefined) v.poseAngle = a0 * (1 - k);
+            v.offY = oy * (1 - k);
+            if (v.poseAngle !== undefined) v.poseAngle = a0 * Math.max(0, 1 - 3 * k);
           },
           onComplete: () => {
             v.offX = 0;
@@ -309,6 +315,7 @@ export class ArenaIntro {
             v.poseDir = undefined;
             v.poseFlip = undefined;
             v.poseAngle = undefined;
+            v.poseGait = undefined;
             v.sprite.setVisible(true);
           },
         });

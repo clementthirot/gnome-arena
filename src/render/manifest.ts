@@ -302,7 +302,7 @@ const StagingSchema = z.object({
       flightMs: z.number().positive().default(320),
       /** Silence total après l'impact (ms), avant le dézoom et la musique de combat (~2 s : le choc doit « sonner »). */
       silenceMs: z.number().min(0).default(2000),
-      returnMs: z.number().positive().default(650),
+      returnMs: z.number().positive().default(1200),
     })
     .default({}),
   /** Musique du combat : « chip » (boucle 16 bits) ou « metal » (riff saturé façon Doom). */

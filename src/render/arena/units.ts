@@ -56,7 +56,8 @@ export class UnitAnimator {
     const contact = gap < 6;
     const prev = v.gait;
     let gait: Gait;
-    if (speed <= (prev === 'walk' || prev === 'stroll' ? 3 : 5)) gait = foe && gap < 40 && !s.ending ? 'guard' : 'idle';
+    if (v.poseGait) gait = v.poseGait;
+    else if (speed <= (prev === 'walk' || prev === 'stroll' ? 3 : 5)) gait = foe && gap < 40 && !s.ending ? 'guard' : 'idle';
     // Au contact, on ne court pas : on se replace en marchant. Ailleurs, la course dès que l'unité prend de la vitesse.
     else if (contact || ratio < (prev === 'walk' ? 0.4 : 0.55)) gait = 'stroll';
     else gait = 'walk';
@@ -225,6 +226,8 @@ export class UnitAnimator {
         // 8 directions : on regarde où l'on va, sinon sa cible, sinon son camp d'en face.
         const t = u.target >= 0 ? units[u.target] : undefined;
         if (v.poseDir !== undefined) v.dir = v.poseDir;
+        // Avant le coup d'envoi (scénette, dézoom) : chaque camp regarde l'autre, jamais tous de profil.
+        else if (!s.running && !s.ending) v.dir = u.team === 'gnomes' ? 4 : 0;
         else if (s.ending && !moving) v.dir = s.battle.result?.winner === 'draw' ? v.dir : 0;
         else if (moving) v.dir = directionOf(u.vx, u.vy);
         else if (t && t.state !== 'dead') v.dir = directionOf(t.x - u.x, t.y - u.y);

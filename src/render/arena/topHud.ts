@@ -61,7 +61,15 @@ export class TopHud {
       // Chrono discret, sous le bout gauche de la jauge ; absent de la vidéo enregistrée (il n'apporte rien).
       clock: s.add.text(BALANCE.x - 16, cy + 30, '', textStyle(TEXT.XS, '#ffffff')).setOrigin(1, 0).setDepth(9903).setAlpha(0.7).setVisible(!s.params.record),
     };
-    this.announcer = new Announcer(s, { x: s.scale.width / 2, y: CHARTE.banner.y, w: CHARTE.banner.w, h: CHARTE.banner.h, depth: 9960 });
+    this.announcer = new Announcer(s, { x: s.scale.width / 2, y: CHARTE.banner.y, w: CHARTE.banner.w, h: CHARTE.banner.h, depth: 9960 }, CHARTE.banner, (text) => {
+      // Le héros dont le nom figure dans l'annonce (le plus long d'abord : « Gros Glaçon » avant « Glaçon »).
+      const lower = text.toLowerCase();
+      const hero = s.battle.units
+        .filter((u) => u.hero && lower.includes(u.hero.name.toLowerCase()))
+        .sort((a, b) => b.hero!.name.length - a.hero!.name.length)[0];
+      const view = hero && s.views[hero.index];
+      return view ? { texture: view.sprite.texture.key, frame: 0 } : undefined;
+    });
     // La seed n'a rien à faire dans la vidéo : seulement hors enregistrement, dans la zone basse.
     if (!s.params.record) {
       s.add
