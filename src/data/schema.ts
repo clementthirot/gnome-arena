@@ -532,6 +532,10 @@ const TuningSchema = z
     cooldownJitter: range.default([0.85, 1.15]),
     /** Recharge initiale des attaques spéciales. */
     specialStartCooldown: range.default([1, 3]),
+    /** Écart entre deux signatures de héros (capacités innées), tous héros confondus : une à la fois. */
+    signatureGap: range.default([6, 8]),
+    /** Quand le créneau s'ouvre, le camp qui n'a pas joué la dernière signature a la main pendant ce temps (s). */
+    signatureTurn: z.number().min(0).default(3),
     /** Durée d'une ruée téméraire. */
     rushDuration: range.default([2, 4]),
     /** Moral rendu au-dessus du seuil de panique quand la fuite se termine. */
@@ -857,6 +861,11 @@ export const BattleConfigSchema = z.object({
       )
       .min(1)
       .default([{ id: 'blizzard', weight: 1, shrink: true, brawl: false, brawlBelow: 0, interval: 1, accel: 0, drops: 0, events: [] }]),
+    /**
+     * Choix de la fin quand rien ne la force : « rotate » fait tourner les fins dans l'ordre de la liste d'une seed à
+     * la suivante (seed 1 la première, seed 2 la deuxième…) ; « weighted » les tire au sort selon weight.
+     */
+    finalePick: z.enum(['rotate', 'weighted']).default('rotate'),
     /** Pendant l'événement final, les coups des unités font `damageMult` fois plus mal (atteint en `damageRamp` s). */
     damageMult: z.number().min(1).default(1),
     damageRamp: z.number().min(0).default(0),
@@ -925,7 +934,7 @@ export const GameDataSchema = z
       for (const e of f.events)
         if (!data.events.some((x) => x.id === e)) issue(['battle', 'ending', 'finales'], `incident inconnu : ${e}`);
     const t = rules.tuning;
-    for (const [name, r] of [['damageSpread', t.damageSpread], ['effectSpread', t.effectSpread], ['cooldownJitter', t.cooldownJitter], ['specialStartCooldown', t.specialStartCooldown], ['rushDuration', t.rushDuration], ['charge.cooldownJitter', t.charge.cooldownJitter], ['events.intervalJitter', data.battle.events.intervalJitter]] as const) {
+    for (const [name, r] of [['damageSpread', t.damageSpread], ['effectSpread', t.effectSpread], ['cooldownJitter', t.cooldownJitter], ['specialStartCooldown', t.specialStartCooldown], ['signatureGap', t.signatureGap], ['rushDuration', t.rushDuration], ['charge.cooldownJitter', t.charge.cooldownJitter], ['events.intervalJitter', data.battle.events.intervalJitter]] as const) {
       if (r[0] > r[1] || r[0] < 0) issue(['battle', 'rules', 'tuning', name], 'attendu : [min, max] positifs avec min <= max');
     }
     if (rules.underdog.threshold >= rules.underdog.fullAt) issue(['battle', 'rules', 'underdog'], 'attendu : threshold < fullAt');

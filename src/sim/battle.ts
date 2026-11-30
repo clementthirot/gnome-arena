@@ -78,6 +78,10 @@ export class Battle implements EffectHost {
   /** Plus grand rayon d'unité : borne les recherches dans la grille. */
   maxRadius = 0;
   private nextIncidentAt = -1;
+  /** Aucune signature de héros avant cet instant : une seule à la fois, toutes les 6 à 8 s (tuning.signatureGap). */
+  private nextSignatureAt = 0;
+  /** Camp de la dernière signature : l'autre camp a la main pendant tuning.signatureTurn s quand le créneau s'ouvre. */
+  private lastSignatureTeam: TeamId | null = null;
   /** Gags déjà joués dans ce combat, pour respecter les plafonds. */
   private readonly gagCount = { headClash: 0, victoryDance: 0, lostWeapon: 0 };
   private readonly pendingIncidents: PendingIncident[] = [];
@@ -108,10 +112,20 @@ export class Battle implements EffectHost {
     this.extraUpgrades = setup.upgrades ?? {};
     const finales = data.battle.ending.finales;
     const forced = setup.finale ? finales.find((f) => f.id === setup.finale) : undefined;
-    const pick = new Rng((this.seed ^ 0x6a09e667) >>> 0).weighted(Object.fromEntries(finales.map((f) => [f.id, f.weight])));
-    this.finale = forced ?? finales.find((f) => f.id === pick)!;
+    this.finale = forced ?? this.pickFinale(setup.seed);
     this.spawnArmies(setup.heroes ?? data.heroes.filter((h) => h.active));
     this.sampleStrength();
+  }
+
+  /** Fin du combat sans forçage : à tour de rôle selon la seed (seeds numériques), ou tirée au sort. */
+  private pickFinale(seed: string | number): BattleConfig['ending']['finales'][number] {
+    const { finales, finalePick } = this.data.battle.ending;
+    if (finalePick === 'rotate') {
+      const n = typeof seed === 'number' || /^\d+$/.test(seed) ? Math.trunc(Number(seed)) - 1 : this.seed;
+      return finales[((n % finales.length) + finales.length) % finales.length];
+    }
+    const pick = new Rng((this.seed ^ 0x6a09e667) >>> 0).weighted(Object.fromEntries(finales.map((f) => [f.id, f.weight])));
+    return finales.find((f) => f.id === pick)!;
   }
 
   // ---------------------------------------------------------------- mise en place
@@ -219,7 +233,7 @@ export class Battle implements EffectHost {
       equipment,
       // Les upgrades d'abord (même ordre qu'avant), puis le sort éventuel du rôle.
       abilities: [
-        ...equipment.map((e) => ({ id: e.id, short: e.short, special: e.special })),
+        ...equipment.map((e) => ({ id: e.id, short: e.short, special: e.special, signature: e.innate })),
         ...(spell ? [{ id: `${role.id}_sort`, short: spell.label, special: spell }] : []),
       ],
       attacks,
@@ -1145,6 +1159,7 @@ export class Battle implements EffectHost {
       const sp = ability.special;
       if (!sp || sp.trigger || u.specialCooldowns[i] > 0 || gap < sp.minRange || gap > sp.maxRange) continue;
       if (sp.maxUses !== undefined && u.specialUses[i] >= sp.maxUses) continue;
+      if (ability.signature && this.time < this.nextSignatureAt + (u.team === this.lastSignatureTeam ? this.tuning.signatureTurn : 0)) continue;
       const ctx: EffectContext = { source: u, team: u.team, x: target.x, y: target.y, target, fromX: u.x, fromY: u.y };
       // Rien à transformer ou à avaler : on garde la capacité pour plus tard (sans tirage aléatoire).
       if (!canCast(this, sp.effects, ctx)) continue;
@@ -1186,6 +1201,11 @@ export class Battle implements EffectHost {
   private useAbility(u: Unit, i: number, sp: SpecialDef, ctx: EffectContext, misfire: boolean): void {
     const ability = u.abilities[i];
     u.specialUses[i]++;
+    // Une signature (même déclenchée, comme le mode Giga) repousse la suivante : les grands moments restent rares.
+    if (ability.signature) {
+      this.nextSignatureAt = this.time + this.rng.range(...this.tuning.signatureGap);
+      this.lastSignatureTeam = u.team;
+    }
     if (sp.windup <= 0) {
       this.events.push({ type: 'special', unit: u.index, ability: ability.id, misfire });
       runEffects(this, sp.effects, ctx);

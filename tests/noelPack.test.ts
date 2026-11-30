@@ -152,6 +152,17 @@ describe('pack Noël : héros et capacités', () => {
     expect(flying).toBeGreaterThan(0);
   });
 
+  it('une seule signature à la fois : au moins 6 s entre deux, le mode Giga mis à part', () => {
+    const sig = new Set(data.equipment.filter((e) => e.innate && !e.special?.trigger).map((e) => e.id));
+    for (let s = 1; s <= 6; s++) {
+      const b = new Battle(data, { seed: s, heroes: NOEL });
+      const times: number[] = [];
+      for (const { t, e } of run(b)) if (e.type === 'special' && sig.has(e.ability)) times.push(t);
+      expect(times.length).toBeGreaterThan(1);
+      for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(6 - 1e-9);
+    }
+  });
+
   it('le combat Noël reste déterministe', () => {
     const sig = () => {
       const b = new Battle(data, { seed: 42, heroes: NOEL });
