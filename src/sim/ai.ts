@@ -260,17 +260,21 @@ export function countAttackers(b: Battle): void {
   }
 }
 
+const fleeScratch: Unit[] = [];
+
 export function steerFlee(b: Battle, u: Unit): void {
   let fx = 0;
   let fy = 0;
-  b.grid.query(u.x, u.y, b.tuning.fleeRadius, (e) => {
-    if (e.team === u.team) return;
+  const around = b.grid.gather(u.x, u.y, b.tuning.fleeRadius, fleeScratch);
+  for (let i = 0; i < around.length; i++) {
+    const e = around[i];
+    if (e.team === u.team) continue;
     const dx = u.x - e.x;
     const dy = u.y - e.y;
     const d2 = dx * dx + dy * dy + 1;
     fx += dx / d2;
     fy += dy / d2;
-  });
+  }
   const len = hypot(fx, fy);
   if (len < 1e-6) {
     // Personne autour : on court vers son côté du terrain.

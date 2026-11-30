@@ -149,8 +149,8 @@ export function sampleStrength(b: Battle): void {
 }
 
 export function checkEnd(b: Battle): void {
-  const gnomes = b.alive('gnomes').length;
-  const goblins = b.alive('goblins').length;
+  const gnomes = b.aliveCount('gnomes');
+  const goblins = b.aliveCount('goblins');
   let winner: TeamId | 'draw' | null = null;
   let reason: BattleResult['reason'] = 'elimination';
   if (gnomes === 0 || goblins === 0) {

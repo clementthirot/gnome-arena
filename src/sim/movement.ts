@@ -71,6 +71,9 @@ export function bowl(b: Battle, u: Unit, impact: number): void {
   });
 }
 
+/** Tableau de travail de la séparation (move n'est jamais rappelé pendant sa propre boucle). */
+const neighbours: Unit[] = [];
+
 export function move(b: Battle, u: Unit): void {
   if (u.swallowed) return;
   const dt = b.dt;
@@ -90,29 +93,39 @@ export function move(b: Battle, u: Unit): void {
     return;
   }
 
+  // Séparation : boucle chaude (chaque unité, chaque tick), donc sans fonction de rappel ni allocation.
   let sx = 0;
   let sy = 0;
-  b.grid.query(u.x, u.y, u.radius * 2 + 12, (o) => {
-    if (o === u || o.state === 'dead' || o.z > 0) return;
+  const sep = b.tuning.separation;
+  const strength = rules.separationStrength;
+  const around = b.grid.gather(u.x, u.y, u.radius * 2 + 12, neighbours);
+  for (let i = 0; i < around.length; i++) {
+    const o = around[i];
+    if (o === u || o.state === 'dead' || o.z > 0) continue;
     const dx = u.x - o.x;
     const dy = u.y - o.y;
-    const d = hypot(dx, dy) || 0.01;
-    const sep = b.tuning.separation;
     const ally = o.team === u.team;
     const minD = u.radius + o.radius + (ally ? sep.allyGap : sep.enemyGap);
-    if (d < minD + sep.reach) {
-      const push = ((minD + sep.reach - d) / (minD + sep.reach)) * rules.separationStrength * (ally ? 1 : sep.enemyFactor);
+    const reach = minD + sep.reach;
+    const contact = u.radius + o.radius;
+    // Trop loin pour pousser ou se recouvrir (marge d'un pixel : la racine n'est calculée que si elle peut servir).
+    const lim = (reach > contact ? reach : contact) + 1;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= lim * lim) continue;
+    const d = Math.sqrt(d2) || 0.01;
+    if (d < reach) {
+      const push = ((reach - d) / reach) * strength * (ally ? 1 : sep.enemyFactor);
       sx += (dx / d) * push;
       sy += (dy / d) * push;
     }
     // Recouvrement franc : on sépare les corps, le plus lourd bouge moins.
-    const overlap = u.radius + o.radius - d;
+    const overlap = contact - d;
     if (overlap > 0) {
       const share = o.mass / (u.mass + o.mass);
       u.x += (dx / d) * overlap * share * 0.5;
       u.y += (dy / d) * overlap * share * 0.5;
     }
-  });
+  }
 
   b.wanderAngle[u.index] += b.rng.range(-1, 1) * b.tuning.wanderTurn * dt;
   const wa = b.wanderAngle[u.index];
@@ -125,9 +138,8 @@ export function move(b: Battle, u: Unit): void {
   const f = b.field;
   const margin = b.tuning.walls.margin;
   const wallPush = u.speed * b.tuning.walls.push;
-  const near = (d: number) => Math.max(0, (margin - d) / margin) * wallPush;
-  vx += near(u.x - f.x) - near(f.x + f.width - u.x);
-  vy += near(u.y - f.y) - near(f.y + f.height - u.y);
+  vx += wallRepel(u.x - f.x, margin, wallPush) - wallRepel(f.x + f.width - u.x, margin, wallPush);
+  vy += wallRepel(u.y - f.y, margin, wallPush) - wallRepel(f.y + f.height - u.y, margin, wallPush);
 
   // Hors de la zone : on revient vers le centre.
   const z = b.zone;
@@ -147,6 +159,11 @@ export function move(b: Battle, u: Unit): void {
   u.kx *= decay;
   u.ky *= decay;
   clampToField(b, u);
+}
+
+/** Poussée d'un mur à la distance d (nulle au-delà de la marge). */
+function wallRepel(d: number, margin: number, push: number): number {
+  return Math.max(0, (margin - d) / margin) * push;
 }
 
 export function clampToField(b: Battle, u: Unit): void {
