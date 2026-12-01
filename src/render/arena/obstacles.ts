@@ -24,8 +24,8 @@ export class Obstacles {
     const height = e.radius * 4.5 * SCALE;
     let item: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics;
     if (s.textures.exists(key)) {
-      const img = s.add.image(x, y, key).setOrigin(0.5, 0.95);
-      img.setScale(height / img.height);
+      // Échelle de la charte : 1 pixel d'art = 4 px écran.
+      const img = s.add.image(x, y, key).setOrigin(0.5, 0.95).setScale(SCALE);
       item = img;
     } else {
       const g = s.add.graphics({ x, y });

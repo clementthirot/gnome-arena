@@ -3529,7 +3529,7 @@
         "duration": 0.9,
         "sprite": {
           "url": "sprites/themes/noel/fx/yule_log.png",
-          "size": 18,
+          "size": 32,
           "anchor": "roll"
         }
       },
@@ -3551,7 +3551,7 @@
       "mistletoe_hearts": {
         "sprite": {
           "url": "sprites/themes/noel/fx/mistletoe.png",
-          "size": 18,
+          "size": 32,
           "anchor": "bottom"
         }
       }

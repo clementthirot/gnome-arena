@@ -54,7 +54,7 @@ export class ConfettiRain {
   private rainLeft = 0;
   private bitDebt = 0;
   private ribbonDebt = 0;
-  private cfg: ConfettiConfig = { colors: [0xffffff], ribbons: [0xffd23a] };
+  private cfg: ConfettiConfig = { colors: [0xffffff], ribbons: [0xffe14a] };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -158,11 +158,11 @@ export class ConfettiRain {
     const snap = (v: number) => Math.round(v / PIXEL) * PIXEL;
     for (const b of this.bits) {
       // Papillonnement latéral et retournement : à plat, de biais, puis par la tranche.
-      const x = snap(b.x + Math.sin(b.phase) * 30);
+      const x = b.x + Math.sin(b.phase) * 30;
       const c = Math.abs(Math.cos(b.spin));
       const hh = c > 0.66 ? b.h : c > 0.33 ? Math.max(PIXEL, Math.round(b.h / 2 / PIXEL) * PIXEL) : PIXEL;
       const shade = c > 0.33 ? b.color : darken(b.color);
-      g.fillStyle(shade, 1).fillRect(x - b.w / 2, snap(b.y) - hh / 2, b.w, hh);
+      g.fillStyle(shade, 1).fillRect(snap(x - b.w / 2), snap(b.y - hh / 2), b.w, hh);
     }
     for (const r of this.ribbons) {
       // Ruban serpentin : segments de 8 px qui ondulent, la tête tombe la première.
