@@ -18,9 +18,10 @@ function run(b: Battle): { t: number; e: BattleEvent }[] {
 }
 
 describe('pack Noël : héros et capacités', () => {
-  it('les six héros du pack existent et restent hors du roster par défaut', () => {
+  it('les six héros du pack sont les seuls héros du jeu, et tous actifs par défaut', () => {
     expect(NOEL.every(Boolean)).toBe(true);
-    expect(NOEL.every((h) => !h.active)).toBe(true);
+    expect(NOEL.every((h) => h.active)).toBe(true);
+    expect(data.heroes.map((h) => h.id).sort()).toEqual([...noel.heroes].sort());
     expect(new Set(NOEL.map((h) => data.units.find((u) => u.id === h.base)!.team))).toEqual(new Set(['gnomes', 'goblins']));
   });
 

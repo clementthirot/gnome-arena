@@ -27,7 +27,7 @@ export interface ThemeLabels {
   units?: Record<string, string>;
   /** Incidents d'arène (annonce à l'écran). */
   events?: Record<string, string>;
-  /** Héros : nom et surnom affichés (ex. Morva s'appelle Grunch quand elle porte le costume du thème). */
+  /** Héros : nom et surnom affichés (un thème peut renommer un héros à l'écran). */
   heroes?: Record<string, { name?: string; label?: string }>;
 }
 

@@ -1,4 +1,4 @@
-// Mode accéléré en ligne de commande : npm run bench -- --runs 200 --from 1 [--set chemin=valeur] [--up grok:laser_goggles+iron_pot] [--heroes carl,triple_t,…]
+// Mode accéléré en ligne de commande : npm run bench -- --runs 200 --from 1 [--set chemin=valeur] [--up glacon:laser_goggles+iron_pot] [--heroes carl,triple_t,…]
 import { parseGameData, rawGameData } from '../src/data';
 import { aggregate, formatReport, simulate, spectacleScore, WINNER_LABEL } from '../src/tools/metrics';
 

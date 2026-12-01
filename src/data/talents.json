@@ -126,12 +126,6 @@
     "dj_grelot": { "talents": ["t_givre", "t_etoile", "t_renforts", "t_petards"], "reserve": ["t_carapace"] },
     "patate": { "talents": ["t_carapace", "t_onde", "t_glissade", "t_colere"], "reserve": ["t_renforts"] },
     "glacon": { "talents": ["t_givre", "t_glissade", "t_onde", "t_carapace"], "reserve": ["t_colere"] },
-    "gobbo": { "talents": ["t_petards", "t_etoile", "t_renforts", "t_givre"], "reserve": ["t_carapace"] },
-    "bob": { "talents": ["t_glissade", "t_onde", "t_colere", "t_carapace"], "reserve": ["t_renforts"] },
-    "kevin": { "talents": ["t_etoile", "t_petards", "t_givre", "t_renforts"], "reserve": ["t_carapace"] },
-    "gertrude": { "talents": ["t_colere", "t_onde", "t_carapace", "t_glissade"], "reserve": ["t_givre"] },
-    "grok": { "talents": ["t_onde", "t_glissade", "t_colere", "t_carapace"], "reserve": ["t_renforts"] },
-    "snik": { "talents": ["t_petards", "t_etoile", "t_givre", "t_renforts"], "reserve": ["t_carapace"] },
-    "morva": { "talents": ["t_carapace", "t_colere", "t_onde", "t_glissade"], "reserve": ["t_givre"] }
+    "gobbo": { "talents": ["t_petards", "t_etoile", "t_renforts", "t_givre"], "reserve": ["t_carapace"] }
   }
 }

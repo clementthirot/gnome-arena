@@ -45,9 +45,9 @@ describe('renforts du public', () => {
 
 describe('tourbillon et rebonds', () => {
   it("l'épée frappe en tourbillon autour du héros", () => {
-    const b = new Battle(data, { seed: 3, upgrades: { bob: ['magic_sword'] } });
-    const bob = b.units.find((u) => u.hero?.id === 'bob')!;
-    const whirls = events(b).filter(({ e }) => e.type === 'effect' && e.visual === 'whirlwind' && e.source === bob.index);
+    const b = new Battle(data, { seed: 3, upgrades: { dj_grelot: ['magic_sword'] } });
+    const dj_grelot = b.units.find((u) => u.hero?.id === 'dj_grelot')!;
+    const whirls = events(b).filter(({ e }) => e.type === 'effect' && e.visual === 'whirlwind' && e.source === dj_grelot.index);
     expect(whirls.length).toBeGreaterThan(0);
   });
 
@@ -57,7 +57,7 @@ describe('tourbillon et rebonds', () => {
   });
 
   it('le laser se charge 0,8 s avant de frapper', () => {
-    const b = new Battle(data, { seed: 4, upgrades: { kevin: ['laser_goggles'] } });
+    const b = new Battle(data, { seed: 4, upgrades: { carl: ['laser_goggles'] } });
     const list = events(b);
     const charge = list.find(({ e }) => e.type === 'beamCharge');
     expect(charge).toBeDefined();

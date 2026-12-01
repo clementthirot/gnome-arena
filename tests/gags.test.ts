@@ -25,7 +25,8 @@ describe('gags slapstick', () => {
     const g = data.battle.gags;
     for (const [kind, cap] of [['dance', g.victoryDance.cap], ['weaponLost', g.lostWeapon.cap], ['headClash', g.headClash.cap]] as const) {
       const perBattle = new Map<Battle, number>();
-      for (const { b } of gags(kind)) perBattle.set(b, (perBattle.get(b) ?? 0) + 1);
+      // La danse après une belle roulade (Mr Fridge) n'est pas la danse de victoire : elle a son propre plafond (maxUses).
+      for (const { b, e } of gags(kind)) if (!(kind === 'dance' && 'unit' in e && b.units[e.unit].abilities.some((a) => a.special?.effects.some((x) => x.type === 'roll')))) perBattle.set(b, (perBattle.get(b) ?? 0) + 1);
       for (const n of perBattle.values()) expect(n).toBeLessThanOrEqual(cap);
     }
   });

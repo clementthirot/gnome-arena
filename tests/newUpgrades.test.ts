@@ -20,11 +20,11 @@ const heroIndex = (b: Battle, id: string) => b.units.find((u) => u.hero?.id === 
 
 describe('nouvelles upgrades', () => {
   it('tarte à la crème : la spéciale étourdit, et le combat est reproductible', () => {
-    const setup = { seed: 5, upgrades: { grok: ['cream_pie'] } };
+    const setup = { seed: 5, upgrades: { glacon: ['cream_pie'] } };
     const b = new Battle(data, setup);
-    const grok = heroIndex(b, 'grok');
+    const glacon = heroIndex(b, 'glacon');
     const events = collect(b);
-    expect(events.filter((e) => e.type === 'special' && e.unit === grok && e.ability === 'cream_pie').length).toBeGreaterThan(0);
+    expect(events.filter((e) => e.type === 'special' && e.unit === glacon && e.ability === 'cream_pie').length).toBeGreaterThan(0);
     expect(events.some((e) => e.type === 'effect' && e.visual === 'cream_splat')).toBe(true);
     expect(events.some((e) => e.type === 'stun')).toBe(true);
     expect(new Battle(data, setup).runToEnd()).toEqual(b.result);
@@ -33,7 +33,7 @@ describe('nouvelles upgrades', () => {
   it('parapluie à foudre : un éclair en chaîne sur plusieurs cibles, puissance 0,9', () => {
     const eq = data.equipment.find((e) => e.id === 'storm_umbrella')!;
     expect(eq.special!.effects[0]).toMatchObject({ type: 'ricochet', power: 0.9 });
-    const setup = { seed: 4, upgrades: { kevin: ['storm_umbrella'] } };
+    const setup = { seed: 4, upgrades: { carl: ['storm_umbrella'] } };
     const b = new Battle(data, setup);
     const events = collect(b);
     expect(events.filter((e) => e.type === 'beam' && e.visual === 'storm_bolt').length).toBeGreaterThan(1);
@@ -44,15 +44,15 @@ describe('nouvelles upgrades', () => {
     let own = 0;
     let enemy = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const b = new Battle(data, { seed, upgrades: { grok: ['fan_whistle'] } });
-      const grok = b.units[heroIndex(b, 'grok')];
+      const b = new Battle(data, { seed, upgrades: { glacon: ['fan_whistle'] } });
+      const glacon = b.units[heroIndex(b, 'glacon')];
       let misfire: boolean | null = null;
       while (!b.result) {
         b.step();
         for (const e of b.events) {
-          if (e.type === 'special' && e.unit === grok.index) misfire = e.misfire;
+          if (e.type === 'special' && e.unit === glacon.index) misfire = e.misfire;
           if (e.type === 'spawn' && misfire !== null && b.units[e.unit].defId.endsWith('_fan')) {
-            if (b.units[e.unit].team === grok.team) own++;
+            if (b.units[e.unit].team === glacon.team) own++;
             else enemy++;
           }
         }
@@ -61,7 +61,7 @@ describe('nouvelles upgrades', () => {
     }
     expect(own).toBeGreaterThan(0);
     expect(enemy).toBeGreaterThan(0);
-    const setup = { seed: 2, upgrades: { kevin: ['fan_whistle'] } };
+    const setup = { seed: 2, upgrades: { carl: ['fan_whistle'] } };
     expect(new Battle(data, setup).runToEnd()).toEqual(new Battle(data, setup).runToEnd());
   });
 
@@ -76,7 +76,7 @@ describe('nouvelles upgrades', () => {
     } as unknown as Phaser.Scene;
     const run = () => {
       texts.length = 0;
-      const b = new Battle(data, { seed: 3, upgrades: { bob: ['iron_pot'] } });
+      const b = new Battle(data, { seed: 3, upgrades: { dj_grelot: ['iron_pot'] } });
       while (!b.result) {
         b.step();
         for (const e of b.events) upgradeFx(scene, e, b, 4);

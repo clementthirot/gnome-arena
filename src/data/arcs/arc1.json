@@ -1,7 +1,15 @@
 {
   "id": "arc1",
   "title": "Arc 1 — La Grande Mêlée",
-  "heroes": ["bob", "kevin", "gertrude", "grok", "snik", "morva"],
+  "heroes": [
+    "carl",
+    "triple_t",
+    "dj_grelot",
+    "patate",
+    "glacon",
+    "gobbo"
+  ],
   "status": "open",
-  "episodes": []
+  "episodes": [],
+  "theme": "noel"
 }

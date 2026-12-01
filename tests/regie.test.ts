@@ -16,7 +16,7 @@ describe('réglages de la régie', () => {
   });
 
   it('un épisode figé garde ses réglages même si ceux de l\'arc changent ensuite', () => {
-    const base = { id: 't', title: 'T', heroes: ['bob', 'grok'], settings: { biome: 'neige' } };
+    const base = { id: 't', title: 'T', heroes: ['dj_grelot', 'glacon'], settings: { biome: 'neige' } };
     const s1 = episodeSetup(parseArc(base, data), 1, '42', data);
     const before = simulate(s1.data, s1.setup);
     const arc = parseArc(
@@ -34,7 +34,7 @@ describe('réglages de la régie', () => {
   });
 
   it('un réglage invalide est refusé', () => {
-    expect(() => parseArc({ id: 't', title: 'T', heroes: ['bob', 'grok'], settings: { eventWeights: { ovni: 2 } } }, data)).toThrow(/incident inconnu ovni/);
+    expect(() => parseArc({ id: 't', title: 'T', heroes: ['dj_grelot', 'glacon'], settings: { eventWeights: { ovni: 2 } } }, data)).toThrow(/incident inconnu ovni/);
   });
 
   it('le scout pénalise une fin identique à celle de l\'épisode précédent', () => {

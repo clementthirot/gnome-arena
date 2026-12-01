@@ -1,6 +1,6 @@
 // Bandeau d'annonce unique (brief « Lot hook, DA et lisibilité », chantier 2).
 //
-// Une seule zone pour tout ce qui raconte le combat (« Bob est en feu ! », héros K.O., incidents, sorts des mini-boss,
+// Une seule zone pour tout ce qui raconte le combat (« Chad est en feu ! », héros K.O., incidents, sorts des mini-boss,
 // fin) : en haut de l'écran, juste sous la jauge de rapport de force, dans un cadre fixe de la charte, hors des overlays.
 // Un seul gros texte à la fois : file d'attente par priorité, temps d'affichage minimum pour être lu ; une annonce
 // plus importante remplace la courante dès que celle-ci a été lue, une annonce trop vieille est oubliée.
