@@ -538,3 +538,19 @@ Bob, Kevin, Gertrude, Grok, Snik et Morva sont supprimés à la demande de Clém
 héros du jeu, actifs par défaut. Images retirées : hero_bob, hero_kevin, hero_snik (base) et hero_marcel (Noël) ;
 hero_gertrude.png, hero_grok.png et hero_morva.png restent, car les entrées de base de Triple T, Mr Fridge et du Grunch
 les utilisent. Un arc qui cite un ancien héros passe automatiquement à celui qui le remplace (src/data/arc.ts).
+
+### Retouches DJ Grelot, Triple T, Mr Fridge et nuages du Grunch (01/12/2026)
+
+Retours de Clément : DJ Grelot perdait son bâton selon l'angle, Triple T changeait de main ou perdait sa batte, Mr Fridge
+avait des bras en brindilles, et le Grunch n'avait pas de vrais nuages au-dessus de ses cibles.
+
+- DJ Grelot (1a08687e…) et Triple T (23f67fb3…) : course (`walk`), marche (`stroll`), garde et mort refaites en v3,
+  8 directions, `keep_first_frame: false`, à la place des gabarits (qui gommaient l'accessoire). Animations
+  `R4_Run_staff`/`R4_Walk_staff`/`R4_Guard_staff`/`R4_Death_staff` (seeds 7101 à 7104) et `R4_*_bat` (7201 à 7204),
+  prompt « always holding the … in one hand, visible in every frame ». Sheets ré-assemblées en entier
+  (`assemble.py`) : DJ en cases de 48 px (taille 54 inchangée), Triple T en cases de 92 px (taille 37 → 53, même
+  échelle de pixels). L'attaque, le cheer, le toast et le sulk sont les mêmes qu'avant.
+- Nuages du Grunch (`art.gloom`, src/render/signatures.ts) : `fx/gloom_small.png` (nuage grognon qui pleut, pixen 32 px
+  seed 7303 posé sur 48 px puis `animate-with-text-v3` 9 images, seed 7321) au-dessus de chaque cible qui boude ;
+  `fx/gloom_big.png` (gros nuage triste, pluie et petit éclair, pixen 64 px seed 7311, animé seed 7322) au-dessus de la
+  zone du sort. Sans `art.gloom`, les nuages dessinés par code restent.

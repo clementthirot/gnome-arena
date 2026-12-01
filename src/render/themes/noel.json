@@ -1462,11 +1462,17 @@
       "hero_triple_t": {
         "type": "spritesheet",
         "url": "sprites/themes/noel/hero_triple_t.png",
-        "frameWidth": 64,
-        "frameHeight": 64,
-        "size": 37,
+        "frameWidth": 92,
+        "frameHeight": 92,
+        "size": 53,
         "directions": 8,
         "animations": {
+          "idle": {
+            "frames": [
+              0
+            ],
+            "fps": 1
+          },
           "walk": {
             "frames": [
               1,
@@ -1499,43 +1505,37 @@
               17,
               18,
               19,
-              20
+              20,
+              21
             ],
             "fps": 10
           },
-          "idle": {
-            "frames": [
-              0
-            ],
-            "fps": 1
-          },
           "stroll": {
             "frames": [
-              21,
               22,
               23,
               24,
               25,
-              26
+              26,
+              27
             ],
             "fps": 8
           },
           "guard": {
             "frames": [
-              27,
               28,
               29,
               30,
               31,
               32,
               33,
-              34
+              34,
+              35
             ],
             "fps": 8
           },
           "cheer": {
             "frames": [
-              35,
               36,
               37,
               38,
@@ -1543,13 +1543,13 @@
               40,
               41,
               42,
-              43
+              43,
+              44
             ],
             "fps": 10
           },
           "toast": {
             "frames": [
-              44,
               45,
               46,
               47,
@@ -1557,13 +1557,13 @@
               49,
               50,
               51,
-              52
+              52,
+              53
             ],
             "fps": 8
           },
           "sulk": {
             "frames": [
-              53,
               54,
               55,
               56,
@@ -1571,7 +1571,8 @@
               58,
               59,
               60,
-              61
+              61,
+              62
             ],
             "fps": 9
           }
@@ -2494,37 +2495,37 @@
               16,
               17,
               18,
-              19
+              19,
+              20
             ],
             "fps": 10
           },
           "stroll": {
             "frames": [
-              20,
               21,
               22,
               23,
               24,
-              25
+              25,
+              26
             ],
             "fps": 8
           },
           "guard": {
             "frames": [
-              26,
               27,
               28,
               29,
               30,
               31,
               32,
-              33
+              33,
+              34
             ],
             "fps": 8
           },
           "cheer": {
             "frames": [
-              34,
               35,
               36,
               37,
@@ -2532,33 +2533,34 @@
               39,
               40,
               41,
-              42
+              42,
+              43
             ],
             "fps": 10
           },
           "toast": {
             "frames": [
-              43,
               44,
               45,
               46,
               47,
               48,
               49,
-              50
+              50,
+              51
             ],
             "fps": 8
           },
           "sulk": {
             "frames": [
-              51,
               52,
               53,
               54,
               55,
               56,
               57,
-              58
+              58,
+              59
             ],
             "fps": 9
           }
@@ -2886,6 +2888,13 @@
         "patternAlpha": 0.45,
         "scroll": 30,
         "crown": null
+      },
+      "gloom": {
+        "small": "sprites/themes/noel/fx/gloom_small.png",
+        "big": "sprites/themes/noel/fx/gloom_big.png",
+        "smallFrame": 48,
+        "bigFrame": 64,
+        "fps": 8
       }
     },
     "staging": {

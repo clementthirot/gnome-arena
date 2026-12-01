@@ -32,6 +32,8 @@ interface Zone {
   until: number;
   g: Phaser.GameObjects.Graphics;
   lights: Phaser.GameObjects.Graphics;
+  /** Gros nuage PixelLab (art.gloom.big), sinon dessiné dans g. */
+  cloud?: Phaser.GameObjects.Sprite;
 }
 
 /** Ce que le module demande à la scène. */
@@ -70,7 +72,7 @@ export class SignatureFx {
   /** Boules disco et nuages de déprime en cours, au-dessus de leur zone. */
   private zones: Zone[] = [];
   /** Petit nuage de pluie au-dessus de chaque lutin qui boude. */
-  private readonly sulkClouds = new Map<number, Phaser.GameObjects.Graphics>();
+  private readonly sulkClouds = new Map<number, Phaser.GameObjects.Graphics | Phaser.GameObjects.Sprite>();
   /** Lunettes de soleil sur le nez (Mr Fridge), jusqu'à ce moment du combat. */
   private readonly shades = new Map<number, { g: Phaser.GameObjects.Graphics; from: number; until: number }>();
   /** Tête qui roule toute seule : une fois par unité et par combat au plus. */
@@ -270,6 +272,7 @@ export class SignatureFx {
       if (t > z.until + 0.4 || t < z.from - 0.1) {
         z.g.destroy();
         z.lights.destroy();
+        z.cloud?.destroy();
         return false;
       }
       this.drawZone(z, t);
@@ -301,7 +304,8 @@ export class SignatureFx {
     const t = this.host.battleTime();
     const g = scene.add.graphics().setDepth(9550);
     const lights = scene.add.graphics().setDepth(0.5);
-    this.zones.push({ anim: e.anim, x: e.x, y: e.y, radius: e.radius, from: t, until: t + e.duration, g, lights });
+    const cloud = e.anim === 'sulk' && scene.anims.exists('gloom_big') ? scene.add.sprite(0, 0, 'gloom_big').setDepth(9550).play('gloom_big') : undefined;
+    this.zones.push({ anim: e.anim, x: e.x, y: e.y, radius: e.radius, from: t, until: t + e.duration, g, lights, cloud });
     // Le sort tombe : petit flash à ses couleurs.
     const color = e.anim === 'dance' ? 0xff5ad8 : 0x9a9aaa;
     this.burst(e.x, e.y - 30, 14, color, 70);
@@ -342,6 +346,11 @@ export class SignatureFx {
       }
       return;
     }
+    if (z.cloud) {
+      // Gros nuage PixelLab : la pluie est dans l'animation. Image de 64 px environ 2,3 fois le rayon de la zone.
+      z.cloud.setPosition(z.x * sc, (y + 4) * sc).setAlpha(alpha).setScale(((z.radius * 2.3) / z.cloud.width) * sc);
+      return;
+    }
     // Nuage gris : grappe de boules sombres, liseré clair, pluie fine en dessous.
     const puffs = [[-9, 1, 6], [-3, -2, 7], [4, -1, 7], [10, 1, 5], [0, 2, 6]];
     for (const [dx, dy, r] of puffs) g.fillStyle(0x000000, alpha).fillCircle((z.x + dx) * sc, (y + dy) * sc, (r + 1) * sc);
@@ -369,14 +378,22 @@ export class SignatureFx {
     if (v.dir !== undefined) v.dir = 0;
     s.setAngle(0);
     s.setScale(s.scaleX * 1.08, s.scaleY * 0.7);
+    const scene = this.host.scene;
     let g = this.sulkClouds.get(u.index);
     if (!g) {
-      g = this.host.scene.add.graphics().setDepth(9540);
+      g = scene.anims.exists('gloom_small')
+        ? scene.add.sprite(0, 0, 'gloom_small').setDepth(9540).play({ key: 'gloom_small', startFrame: u.index % 8 })
+        : scene.add.graphics().setDepth(9540);
       this.sulkClouds.set(u.index, g);
     }
-    g.clear();
     const x = s.x / sc;
     const top = (s.y - Math.abs(s.displayHeight) * 0.75) / sc - 5;
+    if (!('clear' in g)) {
+      // Nuage PixelLab (pluie comprise), environ 22 px monde de côté au-dessus de la tête.
+      g.setPosition(x * sc, (top + 2) * sc).setScale((22 / g.width) * sc);
+      return;
+    }
+    g.clear();
     g.fillStyle(0x000000, 1).fillRect((x - 5) * sc, (top - 3) * sc, 10 * sc, 5 * sc).fillRect((x - 3) * sc, (top - 5) * sc, 6 * sc, 3 * sc);
     g.fillStyle(0x7a7a88, 1).fillRect((x - 4) * sc, (top - 2) * sc, 8 * sc, 3 * sc).fillRect((x - 2) * sc, (top - 4) * sc, 4 * sc, 3 * sc);
     for (let k = 0; k < 3; k++) {

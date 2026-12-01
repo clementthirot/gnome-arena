@@ -50,6 +50,11 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(`${key}_dance`, dj.dance, { frameWidth: dj.frame, frameHeight: dj.frame });
       this.load.spritesheet(`${key}_hype`, dj.hype, { frameWidth: dj.frame, frameHeight: dj.frame });
     }
+    if (manifest.art.gloom) {
+      const gl = manifest.art.gloom;
+      this.load.spritesheet('gloom_small', gl.small, { frameWidth: gl.smallFrame, frameHeight: gl.smallFrame });
+      this.load.spritesheet('gloom_big', gl.big, { frameWidth: gl.bigFrame, frameHeight: gl.bigFrame });
+    }
     for (const k of ['pattern', 'card', 'plaque', 'crown', 'gift', 'cloud', 'holly', 'bubble', 'curtainPortrait', 'curtainGarland', 'signCry', 'signBrawl'] as const) {
       const url = manifest.art.menu[k];
       if (url) this.load.image(`ui_${k}`, url);
@@ -100,6 +105,11 @@ export class BootScene extends Phaser.Scene {
           });
         }
       }
+    }
+    // Nuages du Grunch : boucle de pluie.
+    for (const k of ['gloom_small', 'gloom_big']) {
+      if (this.textures.exists(k) && !this.anims.exists(k))
+        this.anims.create({ key: k, frames: this.anims.generateFrameNumbers(k), frameRate: manifest.art.gloom?.fps ?? 8, repeat: -1 });
     }
     // DJ : danse en boucle, bras levés une fois (les gestes de l'ancien roi).
     for (const key of ['dj', 'djb']) {

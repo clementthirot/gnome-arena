@@ -784,6 +784,19 @@ export const ManifestSchema = z.object({
       dj: DjSchema.optional(),
       djBottom: DjSchema.optional(),
       /**
+       * Nuages du Grunch (PixelLab, animés en boucle) : small au-dessus de chaque cible qui boude, big au-dessus de la
+       * zone du sort. frame : côté d'une image de la sheet (px). Absent : nuages dessinés par code.
+       */
+      gloom: z
+        .object({
+          small: z.string(),
+          big: z.string(),
+          smallFrame: z.number().int().positive().default(48),
+          bigFrame: z.number().int().positive().default(64),
+          fps: z.number().positive().default(8),
+        })
+        .optional(),
+      /**
        * Écran de fin : motif de fond qui défile en diagonale, cadre des cartes de vote et plaque du titre
        * (agrandis en 9-slice), couronne posée sur la plaque. Sans fichier, fond rayé et rectangles.
        */
