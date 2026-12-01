@@ -63,12 +63,12 @@
         "sfx/hit_3.mp3",
         "sfx/hit_4.mp3"
       ],
-      "volume": 0.45,
+      "volume": 0.6,
       "note": "Coup de mêlée léger.",
       "category": "sfx",
       "pitch": 0.08,
       "max": 3,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#hit)"
+      "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactGeneric_light_000.ogg, impact-sounds/Audio/impactGeneric_light_002.ogg, impact-sounds/Audio/impactGeneric_light_003.ogg, impact-sounds/Audio/impactGeneric_light_004.ogg (filtre highpass=f=150)"
     },
     "heavy": {
       "files": [
@@ -82,7 +82,7 @@
       "category": "sfx",
       "pitch": 0.06,
       "max": 3,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#heavy)"
+      "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactPunch_medium_000.ogg, impact-sounds/Audio/impactPunch_medium_001.ogg, impact-sounds/Audio/impactPunch_medium_003.ogg, impact-sounds/Audio/impactPunch_medium_004.ogg (+2 demi-tons, filtre highpass=f=150)"
     },
     "explosion": {
       "files": [
@@ -124,12 +124,12 @@
         "sfx/whoosh_1.mp3",
         "sfx/whoosh_2.mp3"
       ],
-      "volume": 0.45,
+      "volume": 0.55,
       "note": "Unité projetée en l'air, transitions.",
       "category": "sfx",
       "pitch": 0.08,
       "max": 3,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#whoosh)"
+      "source": "Kenney rpg-audio (CC0, https://kenney.nl/assets/rpg-audio) : rpg-audio/Audio/cloth1.ogg, rpg-audio/Audio/cloth3.ogg (filtre highpass=f=200)"
     },
     "land": {
       "files": [
@@ -143,19 +143,19 @@
       "category": "sfx",
       "pitch": 0.08,
       "max": 2,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#land)"
+      "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/footstep_snow_000.ogg, impact-sounds/Audio/footstep_snow_001.ogg, impact-sounds/Audio/footstep_snow_002.ogg, impact-sounds/Audio/footstep_snow_003.ogg (filtre highpass=f=120,lowpass=f=6000)"
     },
     "bonk": {
       "files": [
         "sfx/bonk_1.mp3",
         "sfx/bonk_2.mp3"
       ],
-      "volume": 1,
+      "volume": 1.6,
       "note": "Choc de têtes (gag).",
       "category": "sfx",
       "pitch": 0.05,
       "max": 2,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#bonk)"
+      "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactWood_medium_002.ogg, impact-sounds/Audio/impactWood_medium_003.ogg (+7 demi-tons, filtre highpass=f=150)"
     },
     "cheer": {
       "files": [
@@ -185,61 +185,59 @@
       "files": [
         "sfx/beep_1.mp3"
       ],
-      "volume": 1,
+      "volume": 1.1,
       "note": "Compte à rebours.",
       "category": "ui",
       "pitch": 0,
       "max": 1,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#beep)"
+      "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/glass_002.ogg (-5 demi-tons)"
     },
     "gong": {
       "files": [
         "sfx/gong_1.mp3"
       ],
-      "volume": 1.3,
+      "volume": 1.6,
       "note": "Début et fin de combat.",
       "category": "ui",
       "pitch": 0,
       "max": 1,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gong)"
+      "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactBell_heavy_000.ogg"
     },
     "tick": {
       "files": [
         "sfx/tick_1.mp3",
         "sfx/tick_2.mp3"
       ],
-      "volume": 1,
+      "volume": 1.2,
       "note": "Cran de la machine à sous.",
       "category": "ui",
       "pitch": 0,
       "max": 2,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#tick)"
+      "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/click_002.ogg, interface-sounds/Audio/click_003.ogg"
     },
     "ding": {
       "files": [
         "sfx/ding_1.mp3",
         "sfx/ding_2.mp3"
       ],
-      "volume": 1,
+      "volume": 1.5,
       "note": "Résultat de la roulette, carte révélée.",
       "category": "ui",
       "pitch": 0.02,
       "max": 2,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ding)"
+      "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/glass_001.ogg, interface-sounds/Audio/glass_003.ogg"
     },
     "arrow": {
       "files": [
         "sfx/arrow_1.mp3",
-        "sfx/arrow_2.mp3",
-        "sfx/arrow_3.mp3",
-        "sfx/arrow_4.mp3"
+        "sfx/arrow_2.mp3"
       ],
       "volume": 0.4,
       "note": "Tir à distance (flèche, boule de neige).",
       "category": "sfx",
       "pitch": 0.1,
       "max": 3,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#arrow)"
+      "source": "Kenney rpg-audio (CC0, https://kenney.nl/assets/rpg-audio) : rpg-audio/Audio/cloth2.ogg, rpg-audio/Audio/cloth4.ogg (filtre highpass=f=250,lowpass=f=4000)"
     },
     "splat": {
       "files": [
@@ -277,7 +275,7 @@
       "category": "sfx",
       "pitch": 0.12,
       "max": 3,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#hail)"
+      "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactGlass_light_000.ogg, impact-sounds/Audio/impactGlass_light_002.ogg, impact-sounds/Audio/impactGlass_light_003.ogg, impact-sounds/Audio/impactGlass_light_004.ogg (filtre lowpass=f=5000)"
     },
     "swallow": {
       "files": [
@@ -321,7 +319,7 @@
       "category": "sfx",
       "pitch": 0.02,
       "max": 1,
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#giga)"
+      "source": "Kenney music-jingles (CC0, https://kenney.nl/assets/music-jingles) : music-jingles/Audio/8-Bit jingles/jingles_NES12.ogg (filtre lowpass=f=3500)"
     },
     "transform": {
       "files": [
@@ -394,15 +392,14 @@
       "files": [
         "sfx/arrow_hit_1.mp3",
         "sfx/arrow_hit_2.mp3",
-        "sfx/arrow_hit_3.mp3",
-        "sfx/arrow_hit_4.mp3"
+        "sfx/arrow_hit_3.mp3"
       ],
       "volume": 0.45,
       "category": "sfx",
       "pitch": 0.1,
       "max": 3,
       "note": "Flèche ou caillou qui touche une unité (le tir lui-même est arrow).",
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#arrow_hit)"
+      "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactWood_light_000.ogg, impact-sounds/Audio/impactWood_light_002.ogg, impact-sounds/Audio/impactWood_light_004.ogg (+3 demi-tons, filtre highpass=f=150)"
     },
     "bat_swing": {
       "files": [
@@ -414,7 +411,7 @@
       "pitch": 0.05,
       "max": 2,
       "note": "Swing du Coup de batte (signature de Triple T), sur le gros coup.",
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#bat_swing)"
+      "source": "Kenney rpg-audio (CC0, https://kenney.nl/assets/rpg-audio) : rpg-audio/Audio/cloth1.ogg, rpg-audio/Audio/cloth3.ogg (-3 demi-tons, filtre highpass=f=150)"
     },
     "talent_charge": {
       "files": [
@@ -441,14 +438,15 @@
     },
     "gift_open": {
       "files": [
-        "sfx/gift_open_1.mp3"
+        "sfx/gift_open_1.mp3",
+        "sfx/gift_open_2.mp3"
       ],
-      "volume": 1,
+      "volume": 1.8,
       "category": "ui",
       "pitch": 0.04,
       "max": 3,
       "note": "Cadeau qui s'ouvre sur un héros (carte de vote de l'écran de fin, révélation du vote précédent).",
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gift_open)"
+      "source": "Kenney casino-audio (CC0, https://kenney.nl/assets/casino-audio) : casino-audio/Audio/cards-pack-open-1.ogg, casino-audio/Audio/cards-pack-open-2.ogg (filtre highpass=f=300,lowpass=f=4000)"
     },
     "vote_pop": {
       "files": [
@@ -460,7 +458,7 @@
       "pitch": 0.06,
       "max": 3,
       "note": "Carte de vote qui apparaît (une par héros proposé, écran de fin).",
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#vote_pop)"
+      "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/drop_002.ogg, interface-sounds/Audio/drop_003.ogg"
     },
     "badge_in": {
       "files": [
@@ -471,7 +469,7 @@
       "pitch": 0,
       "max": 1,
       "note": "Badge du type de vidéo (épisode officiel, entraînement…) à la première image.",
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#badge_in)"
+      "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/maximize_007.ogg"
     },
     "announce": {
       "files": [
@@ -482,7 +480,7 @@
       "pitch": 0,
       "max": 1,
       "note": "Bandeau d'annonce qui s'affiche (incidents, héros en feu, K.O., victoire) ; la musique baisse pendant l'annonce.",
-      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#announce)"
+      "source": "Kenney music-jingles (CC0, https://kenney.nl/assets/music-jingles) : music-jingles/Audio/8-Bit jingles/jingles_NES09.ogg (filtre lowpass=f=3500)"
     },
     "boo": {
       "files": [

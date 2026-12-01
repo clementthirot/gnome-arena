@@ -19,6 +19,9 @@ export interface ConvertOptions {
   gainDb?: number;
   /** Filtres ffmpeg supplémentaires (syntaxe -af), insérés avant la coupe du silence. */
   filter?: string;
+  /** Transposition fixe en demi-tons, en varispeed (rééchantillonnage : hauteur et durée changent ensemble,
+   *  +12 = une octave plus haut et deux fois plus court). Appliquée avant filter et la limite de durée. */
+  semitones?: number;
   /** Pic maximal en dBFS. Défaut -3. */
   peakDb?: number;
   /** Niveau moyen visé en dBFS, mesuré avec une pondération proche de la courbe K (EBU R128) :
@@ -55,9 +58,11 @@ function baseChain(opts: ConvertOptions): string[] {
   const thr = `${opts.silenceDb ?? -50}dB`;
   const chain = [
     `aresample=${SAMPLE_RATE}`,
-    'aformat=sample_fmts=fltp:channel_layouts=mono',
-    'highpass=f=30',
   ];
+  if (opts.semitones) {
+    chain.push(`asetrate=${Math.round(SAMPLE_RATE * 2 ** (opts.semitones / 12))}`, `aresample=${SAMPLE_RATE}`);
+  }
+  chain.push('aformat=sample_fmts=fltp:channel_layouts=mono', 'highpass=f=30');
   if (opts.filter) chain.push(opts.filter);
   chain.push(
     `silenceremove=start_periods=1:start_threshold=${thr}:start_silence=0.004`,
@@ -82,7 +87,16 @@ function volumedetect(input: string, chain: string[]): { meanDb: number; peakDb:
   const n = last(/n_samples:\s*(\d+)/g);
   if (!mean || !peak || !n) throw new Error(`Analyse impossible (fichier vide ou entièrement silencieux ?) : ${input}`);
   if (mean[1] === '-inf' || peak[1] === '-inf') throw new Error(`Fichier silencieux : ${input}`);
-  return { meanDb: Number(mean[1]), peakDb: Number(peak[1]), samples: Number(n[1]) };
+  let peakDb = Number(peak[1]);
+  // volumedetect passe par du 16 bits : un pic au-delà de 0 dBFS (fréquent dans les .ogg flottants des packs,
+  // jusqu'à +3 dB après mixage mono) y est écrêté à 0. On relit alors le vrai pic en flottant avec astats, sinon
+  // le plafond de pic serait dépassé (écrêtage du MP3). Les sources sous 0 dBFS (jsfxr) gardent la mesure d'avant.
+  if (peakDb >= 0) {
+    const stats = run(['-hide_banner', '-nostats', '-i', input, '-af', [...chain, 'astats=measure_perchannel=none:measure_overall=Peak_level'].join(','), '-f', 'null', '-']);
+    const p = [...stats.matchAll(/Peak level dB:\s*(-?[\d.]+)/g)].at(-1);
+    if (p) peakDb = Math.max(peakDb, Number(p[1]));
+  }
+  return { meanDb: Number(mean[1]), peakDb, samples: Number(n[1]) };
 }
 
 /** Mesure niveau moyen pondéré, pic et nombre d'échantillons après la chaîne commune. */

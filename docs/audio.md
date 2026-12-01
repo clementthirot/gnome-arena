@@ -61,9 +61,10 @@ La régie liste tous les emplacements (section Mécaniques du jeu, catégories S
   gong, annonces) passent un peu au-dessus. Premier réglage (bus musique 0,18) : la musique se noyait, ~19 dB sous
   le tapis de coups.
 - **Valeurs** : `master` 0,5 ; `music` 1 (le fichier, normalisé vers −18,7 LUFS, sort donc à ~−25 LUFS) ; `sfx` 0,6 ;
-  `voice` 0,7 ; `ui` 0,7 ; `duck` −6. Volumes d'emplacement du tapis de mêlée : `hit` 0,45, `heavy` 0,5, `arrow`
-  0,4, `arrow_hit` 0,45, `land` 0,4, `whoosh` 0,45, `hail` 0,45 ; plafonds `hit`, `arrow`, `hail` 3, `land` 2.
-  Moments forts relevés : `explosion` 1,4, `ko_hero` 1,2, `gong` 1,3.
+  `voice` 0,7 ; `ui` 0,7 ; `duck` −6. Volumes d'emplacement du tapis de mêlée : `hit` 0,6, `heavy` 0,5, `arrow`
+  0,4, `arrow_hit` 0,45, `land` 0,4, `whoosh` 0,55, `hail` 0,45 ; plafonds `hit`, `arrow`, `hail` 3, `land` 2.
+  Moments forts relevés : `explosion` 1,4, `ko_hero` 1,2, `gong` 1,6. Sons Kenney courts relevés pour garder la
+  sonie des jsfxr remplacés (voir « Sons Kenney ») : `bonk` 1,6, `ding` 1,5, `gift_open` 1,8, `tick` 1,2, `beep` 1,1.
 - **Mesure** (rendu hors ligne de combats réels, seeds 3, 7, 12, 21, 40 : événements de la simulation passés par
   `EVENT_SOUNDS` et le limiteur de voix du jeu, soit ~21 à 25 bruitages lancés par seconde, mixés aux gains
   effectifs bus × emplacement × général, loudness EBU R128) :
@@ -138,7 +139,14 @@ Les fichiers de `public/audio/` ne s'éditent pas à la main : des scripts les p
   script les reconnaît à leur nom, les dézippe dans `assets-src/audio/<pack>/` et vérifie la licence CC0. S'il
   en manque, il liste les pages à ouvrir.
 - `npm run audio:build` : convertit les sons choisis dans `scripts/audio/selection.json` (clé → fichiers d'un
-  pack) ; la clé quitte alors jsfxr, et les MP3 jsfxr devenus inutiles sont supprimés.
+  pack) ; la clé quitte alors jsfxr, et les MP3 jsfxr devenus inutiles sont supprimés. Par clé : `gainDb`
+  (correction de niveau), `filter` (filtres ffmpeg, ex. `highpass=f=150,lowpass=f=4000`), `semitones`
+  (transposition fixe en varispeed : hauteur et durée changent ensemble), `maxDuration`, `why` (raison du choix,
+  pour mémoire). `npm run audio:sfxr` saute ensuite ces clés (leur source commence par « Kenney »).
+- Le pic de la conversion (`convert.ts`) est relu en flottant (astats) quand volumedetect, qui passe par du 16 bits,
+  le voit à 0 dBFS : les .ogg Kenney montent jusqu'à +3 dBFS une fois mixés en mono, et dépassaient sinon le plafond
+  de −3 dB. Deux sources jsfxr étaient dans ce cas : `explosion_1` (−0,4 dB) et `splat_1` (−1,5 dB) ont baissé
+  d'autant à la régénération.
 - `npm run audio:voices` : cris des créatures à partir des enregistrements de Clément (voir ci-dessous).
 
 ### Cris des créatures (`npm run audio:voices`)
@@ -165,3 +173,45 @@ autres bruitages (`convert.ts` : mono, moyenne pondérée −20 dB, pic −3 dB,
   dans `presets.json` mais ne servent plus.
 
 Règle d'économie : aucun fichier dans `public/audio/` sans clé dans le manifeste, aucun son inutilisé.
+
+## Sons Kenney (`scripts/audio/selection.json`)
+
+Choisis sans écoute, sur mesures (ffmpeg + numpy, scripts jetables) : durée, pic, sonie pondérée K, enveloppe
+(attaque, chute à −20 dB), centroïde spectral, énergie par bande et part au-dessus de 300 Hz (ce qu'un haut-parleur
+de téléphone restitue). Familles visées : chocs mats et feutrés (neige, bois, coup de poing étouffé) pour les coups ;
+froissements de tissu pour les élans ; clochettes, verre et petits bips pour l'interface ; jingles 8 bits (même
+famille que la musique chiptune de Clément) pour les annonces. Aucun son retenu ne dépasse 2,6 kHz de centroïde
+moyen (sauf le papier de `gift_open`, ~3,3 kHz après passe-bas 4 kHz).
+
+| Clé | Source (Kenney) | Réglages | Pourquoi |
+|---|---|---|---|
+| `hit` | impact-sounds `impactGeneric_light_000/002/003/004` | passe-haut 150 Hz, ≤ 0,16 s, +2 dB, volume 0,6 | toc mat de 60-90 ms, corps 300-1200 Hz (audible sur téléphone), 4 variantes proches : tient 20 lectures/s |
+| `heavy` | impact-sounds `impactPunch_medium_000/001/003/004` | +2 demi-tons, passe-haut 150 Hz, ≤ 0,28 s | coup de poing étouffé, plus grave et plus long que `hit` |
+| `arrow_hit` | impact-sounds `impactWood_light_000/002/004` | +3 demi-tons, passe-haut 150 Hz, +1 dB | petit toc de bois sec, distinct du coup de mêlée |
+| `land` | impact-sounds `footstep_snow_000…003` | passe-haut 120, passe-bas 6000, −1,3 dB | atterrissage dans la neige |
+| `bonk` | impact-sounds `impactWood_medium_002/003` | +7 demi-tons, +3 dB, volume 1,6 | bois creux aigu : bonk de dessin animé |
+| `hail` | impact-sounds `impactGlass_light_000/002/003/004` | passe-bas 5 kHz, ≤ 0,11 s, −5,5 dB | tintement de glaçon |
+| `gong` | impact-sounds `impactBell_heavy_000` | ≤ 1,4 s, +2 dB, volume 1,6 | grosse cloche de Noël (corps 300-600 Hz, bien restitué sur téléphone, à l'inverse du gong jsfxr à 220 Hz) |
+| `whoosh` | rpg-audio `cloth1`, `cloth3` | passe-haut 200, ≤ 0,5 s, +2 dB, volume 0,55 | froissement doux, beaucoup moins brillant que le souffle jsfxr |
+| `arrow` | rpg-audio `cloth2`, `cloth4` | passe-haut 250, passe-bas 4000, ≤ 0,2 s | lancer léger (le jsfxr était à 3,6 kHz de centroïde, joué très souvent) |
+| `bat_swing` | rpg-audio `cloth1`, `cloth3` | −3 demi-tons, passe-haut 150, ≤ 0,35 s, −4 dB | même famille que `whoosh`, plus grave et ample |
+| `beep` | interface-sounds `glass_002` | −5 demi-tons (~1,5 kHz), +4 dB, volume 1,1 | clochette du compte à rebours, avant la grosse cloche |
+| `ding` | interface-sounds `glass_001`, `glass_003` | +5 dB, volume 1,5 | tintement pur ~1,9 kHz |
+| `tick` | interface-sounds `click_002`, `click_003` | +4 dB, volume 1,2 | clic de 10 ms : cran de machine à sous, jamais fatigant |
+| `vote_pop` | interface-sounds `drop_002`, `drop_003` | −2,5 dB | bloup rond ~750-850 Hz |
+| `badge_in` | interface-sounds `maximize_007` | +4 dB | petit bip montant |
+| `gift_open` | casino-audio `cards-pack-open-1/2` | passe-haut 300, passe-bas 4000, volume 1,8 | papier qui se déchire ; joue avec `ding` ou `cheer`, volontairement en retrait (−3,7 dB face au jsfxr) |
+| `announce` | music-jingles `jingles_NES09` | passe-bas 3,5 kHz, +1,5 dB | quinte montante 8 bits (0,33 s) |
+| `giga` | music-jingles `jingles_NES12` | passe-bas 3,5 kHz | gamme par tons montante 8 bits : power-up |
+
+Restent en jsfxr, faute d'équivalent dans les cinq packs : foules (`cheer`, `ooh`, `boo`, `angry`, `ko_hero`),
+`explosion`, `laser`, `laserCharge`, `wind`, `splat`, `swallow`, `spit`, `roll`, `transform`, `talent_charge`,
+`meteor_fall`. `fanfare` et `drumroll` restent synthétisés : les jingles Kenney font 0,3 à 1,8 s, aucun n'est une
+fanfare montante qui tient le titre ; `drumroll` n'est joué que par la page d'écoute.
+
+**Équilibre** : `gainDb` et volumes visent la même sonie momentanée (400 ms, pondération K) que le jsfxr remplacé ;
+quand le plafond de pic (−3 dB) bridait le gain (sons courts et pointus), le volume de l'emplacement compense.
+Tapis de coups simulé (30 s, ~19 bruitages/s, mêmes gaps et plafonds que le jeu, 4 seeds) : −0,4 à −0,5 dB face aux
+jsfxr (−0,5 dB au-dessus de 300 Hz), donc toujours au niveau de la musique ou juste en dessous ; pic du tapis +3 dB
+(transitoires réels plus nets que le synthé), la marge de 7 dB du mix reste suffisante.
+

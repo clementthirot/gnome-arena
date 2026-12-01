@@ -15,7 +15,17 @@ const SELECTION_PATH = join(ROOT, 'scripts/audio/selection.json');
 const SRC = join(ROOT, 'assets-src/audio');
 
 type Category = 'sfx' | 'music';
-interface SelectionItem { category?: Category; files: string[]; maxDuration?: number; gainDb?: number; filter?: string }
+interface SelectionItem {
+  category?: Category;
+  files: string[];
+  maxDuration?: number;
+  gainDb?: number;
+  filter?: string;
+  /** Transposition fixe en demi-tons (varispeed, voir convert.ts). */
+  semitones?: number;
+  /** Pourquoi ce choix (texte libre, non utilisé par le script). */
+  why?: string;
+}
 
 /** Réglages par catégorie : bruitages < 1 s (2 s pour foule/vent, à préciser par maxDuration), musiques sans limite. */
 const CATEGORY_DEFAULTS: Record<Category, { maxDuration: number; meanDb: number }> = {
@@ -69,11 +79,15 @@ function main(): void {
         meanDb: defaults.meanDb,
         gainDb: item.gainDb,
         filter: item.filter,
+        semitones: item.semitones,
       });
       console.log(`${rel.padEnd(30)} ← ${src}  (${res.duration.toFixed(2)} s, ${res.appliedDb.toFixed(1)} dB)`);
       return rel;
     });
-    library[key] = { files, source: `${describeSources(item.files)} : ${item.files.join(', ')}` };
+    const tweaks = [item.semitones ? `${item.semitones > 0 ? '+' : ''}${item.semitones} demi-tons` : '', item.filter ? `filtre ${item.filter}` : '']
+      .filter(Boolean)
+      .join(', ');
+    library[key] = { files, source: `${describeSources(item.files)} : ${item.files.join(', ')}${tweaks ? ` (${tweaks})` : ''}` };
   }
   writeLibrary(library);
   const removed = pruneUnreferenced(library);
