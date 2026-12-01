@@ -42,7 +42,7 @@ export interface OpeningContext {
    * Scénette d'ouverture (src/render/hook.ts) : pose les deux personnages, cadre serré, planifie répliques, projectile,
    * silence et dézoom. Rend ses repères (ms depuis la première image), undefined sans scénette jouable.
    */
-  hook?(): { impact: number; dezoom: number; fight: number; title: string; part: string } | undefined;
+  hook?(): { impact: number; dezoom: number; brawl: number; fight: number; title: string; part: string; cry?: string } | undefined;
   /** Lance le combat. */
   go(): void;
 }
@@ -218,7 +218,8 @@ export function playOpening(ctx: OpeningContext): void {
     scene.time.delayedCall(hook.impact, () => scene.tweens.add({ targets: items, alpha: 0, duration: 160, onComplete: () => items.forEach((o) => o.destroy()) }));
     // « COMBAT ! » pendant le dézoom (le riff part avec lui), ou la révélation du vote de la veille à sa place ;
     // le combat quand chacun a regagné son poste.
-    scene.time.delayedCall(hook.dezoom, () => (vote ? revealVote(ctx, vote) : combat(ctx, [])));
+    // Sans vote à révéler, titre de la scénette (« LE PÈRE NOËL A DISPARU ») puis « BAGARRE GÉNÉRALE ! ».
+    scene.time.delayedCall(hook.dezoom, () => (vote ? revealVote(ctx, vote) : hook.cry ? cryCard(ctx, hook.cry, hook.brawl - hook.dezoom) : combat(ctx, [])));
     scene.time.delayedCall(hook.fight, () => ctx.go());
     return;
   }
@@ -293,6 +294,41 @@ function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof res
     scene.tweens.add({ targets: sprite, scaleY: { from: sprite.scaleY * 0.7, to: sprite.scaleY }, duration: 260, ease: 'Back.easeOut' });
     newTag(ctx, unit, sprite);
   });
+}
+
+/**
+ * Fin de la scénette (Clément, 01/12/2026) : pendant le dézoom, le titre « LE PÈRE NOËL A DISPARU » sur un aplat,
+ * puis `ms` plus tard « BAGARRE GÉNÉRALE ! » avec le gong, et le combat part.
+ */
+function cryCard(ctx: OpeningContext, cry: string, ms: number): void {
+  const { scene } = ctx;
+  const t = labelCard(scene, cry, TEXT.L, '#ffe14a', 700, ctx.uiDepth + 70);
+  const s0 = t.scale;
+  sound.play('badge_in');
+  t.setScale(s0 * 0.6);
+  scene.tweens.add({ targets: t, scale: s0, alpha: 1, duration: 240, ease: 'Back.easeOut' });
+  scene.time.delayedCall(ms, () => {
+    scene.tweens.add({ targets: t, alpha: 0, duration: 160, onComplete: () => t.destroy() });
+    sound.play('gong');
+    scene.cameras.main.shake(160, 0.006);
+    const go = labelCard(scene, manifest.staging.hook.brawl, TEXT.XL, '#ff8080', 760, ctx.uiDepth + 70).setAngle(-4);
+    const fit = go.scale;
+    go.setScale(fit * 1.6);
+    scene.tweens.add({ targets: go, scale: fit, alpha: 1, duration: 220, ease: 'Quad.easeOut' });
+    scene.tweens.add({ targets: go, alpha: 0, delay: 900, duration: 240, onComplete: () => go.destroy() });
+  });
+}
+
+/** Étiquette de la charte : aplat du thème au contour noir sous le texte, réduite pour tenir dans SAFE.centered. Invisible au départ. */
+function labelCard(scene: Phaser.Scene, text: string, size: number, color: string, y: number, depth: number): Phaser.GameObjects.Container {
+  const t = scene.add.text(0, 0, text, textStyle(size, color, { align: 'center', wordWrap: { width: SAFE.centered.w - 100 } })).setOrigin(0.5);
+  const backing = manifest.staging.reveal.textBacking ?? CHARTE.palette.panel;
+  const w = t.width + 56;
+  const h = t.height + 28;
+  const back = scene.add.rectangle(0, 0, w, h, Number.parseInt(backing.slice(1), 16)).setStrokeStyle(6, 0x000000);
+  const c = scene.add.container(CX, y, [back, t]).setDepth(depth).setAlpha(0);
+  if (w > SAFE.centered.w - 20) c.setScale((SAFE.centered.w - 20) / w);
+  return c;
 }
 
 /** « COMBAT ! » : gong, musique, et le titre s'efface. */

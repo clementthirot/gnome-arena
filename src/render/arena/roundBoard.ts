@@ -34,16 +34,21 @@ export const BOARD_ORDER: readonly TeamId[] = ['goblins', 'gnomes'];
 export class RoundBoard {
   private readonly digits: Record<TeamId, Phaser.GameObjects.Text>;
   private score: Score;
+  /** Tous les objets du panneau (fondu d'apparition de l'écran de vote). */
+  readonly parts: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
-    info: RoundInfo,
+    info: Pick<RoundInfo, 'score' | 'decisive'>,
     depth: number,
+    /** Centre vertical (px écran) : en haut de la zone sûre par défaut ; l'écran de vote la pose sous son titre. */
+    centerY = CHARTE.board.y + CHARTE.board.h / 2,
   ) {
     this.score = { ...info.score };
     const b = CHARTE.board;
     const cx = scene.scale.width / 2;
-    const cy = b.y + b.h / 2;
+    const cy = centerY;
+    const topY = cy - b.h / 2;
     const accent = info.decisive ? CHARTE.palette.bad : '#000000';
     const digit = (team: TeamId, x: number) => scene.add.text(x, cy + 2, String(info.score[team]), textStyle(b.size, TEAM_COLORS[team].main)).setOrigin(0.5);
     const off = b.w / 2 - 62;
@@ -56,11 +61,12 @@ export class RoundBoard {
     const panel = scene.add.rectangle(cx, cy, b.w, b.h, plate).setStrokeStyle(4, hex(accent));
     const nails = scene.add.graphics();
     for (const dx of [-b.w / 2 + 16, b.w / 2 - 16]) {
-      nails.fillStyle(0x000000, 1).fillRect(cx + dx - 6, b.y + 8, 12, 12);
-      nails.fillStyle(hex(CHARTE.palette.accent), 1).fillRect(cx + dx - 4, b.y + 10, 8, 8);
+      nails.fillStyle(0x000000, 1).fillRect(cx + dx - 6, topY + 8, 12, 12);
+      nails.fillStyle(hex(CHARTE.palette.accent), 1).fillRect(cx + dx - 4, topY + 10, 8, 8);
     }
     [back, panel, nails].forEach((o) => o.setDepth(depth));
     [dash, ...Object.values(this.digits)].forEach((o) => o.setDepth(depth + 1));
+    this.parts = [back, panel, nails, dash, ...Object.values(this.digits)];
     if (info.decisive) scene.tweens.add({ targets: panel, alpha: { from: 1, to: 0.75 }, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 

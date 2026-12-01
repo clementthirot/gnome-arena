@@ -318,12 +318,22 @@ const StagingSchema = z.object({
       /** Silence après l'impact (ms), avant le dézoom et la musique de combat. */
       silenceMs: z.number().min(0).default(700),
       returnMs: z.number().positive().default(900),
+      /**
+       * Au dézoom, titre de la scénette (« LE PÈRE NOËL A DISPARU ») pendant `cryMs`, puis `brawl` (« BAGARRE GÉNÉRALE ! »)
+       * et le combat `brawlMs` plus tard (Clément, 01/12/2026). Sans titre : « COMBAT ! » comme avant.
+       */
+      cry: z.string().optional(),
+      brawl: z.string().default('BAGARRE GÉNÉRALE !'),
+      cryMs: z.number().min(0).default(1300),
+      brawlMs: z.number().min(0).default(700),
     })
     .default({}),
   /** Journée en 5 manches : compteur de la série, manche décisive, révélation du vote de la veille. */
   series: z
     .object({
       round: z.string().default('MANCHE {n}'),
+      /** Sous le panneau de score de l'écran de vote ({n}, {total}). */
+      roundOf: z.string().default('MANCHE {n} SUR {total}'),
       decisive: z.string().default('MATCH DÉCISIF'),
       /** Carton du match décisif, au coup d'envoi de la cinquième manche à 2–2. */
       decisiveCard: z.string().default('MATCH DÉCISIF !'),

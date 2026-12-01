@@ -34,6 +34,23 @@ function starCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
+/** Point d'exclamation de dessin animé, jaune au contour noir. */
+function exclamationCanvas(): HTMLCanvasElement {
+  const rows = ['.###.', '#yyy#', '#yyy#', '#yyy#', '.#y#.', '..#..', '.....', '.###.', '#yyy#', '.###.'];
+  const canvas = document.createElement('canvas');
+  canvas.width = 5;
+  canvas.height = rows.length;
+  const ctx = canvas.getContext('2d')!;
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      ctx.fillStyle = ch === '#' ? '#000000' : '#ffe14a';
+      ctx.fillRect(x, y, 1, 1);
+    }),
+  );
+  return canvas;
+}
+
 export class ArenaIntro {
   /** Face-à-face (ou scénette) en cours : noms des héros à taille d'écran, barres de vie cachées. */
   faceoffOn = false;
@@ -195,7 +212,7 @@ export class ArenaIntro {
    * pendant la deuxième, BONK, court silence, dézoom. L'arène, le public, la jauge et le compteur sont déjà en place :
    * seules les unités qui entreraient dans le plan serré attendent le dézoom. Rend les repères, undefined sans scénette.
    */
-  private startHook(): { impact: number; dezoom: number; fight: number; title: string; part: string } | undefined {
+  private startHook(): { impact: number; dezoom: number; brawl: number; fight: number; title: string; part: string; cry?: string } | undefined {
     const s = this.s;
     const cfg = manifest.staging.hook;
     const scenette = pickScenette(scenettesFor(themeId), s.params.scenette, s.params.episode?.number);
@@ -204,7 +221,8 @@ export class ArenaIntro {
     const actors = castActors(scenette, s.battle.units, field);
     if (!actors) return undefined;
     const lines = planLines(scenette, cfg);
-    const tl = hookTimeline(lines, cfg);
+    const cry = scenette.cry ?? cfg.cry;
+    const tl = hookTimeline(lines, cfg, cry);
     const c = faceoffCenter(field);
     // Les deux personnages face à face au centre, de profil.
     actors.forEach((u, k) => {
@@ -282,12 +300,19 @@ export class ArenaIntro {
       s.cameras.main.shake(120, 0.01);
       s.tweens.add({ targets: shadow, alpha: 0, duration: 200, onComplete: () => shadow.destroy() });
       this.hookKnockout(victim.index, scenette.gag.from, cfg.silenceMs);
-      // Le survivant sursaute, puis regarde la caméra, interdit.
+      // Le survivant sursaute, un « ! » au-dessus de la tête, regarde la caméra, interdit, puis lève les yeux vers le ciel
+      // d'où est tombé le charbon (Clément, 01/12/2026).
       const sv = s.views[survivor.index];
       sv.squash = 0.6;
       s.tweens.add({ targets: sv, squash: 1, duration: 260, ease: 'Back.easeOut' });
-      s.time.delayedCall(300, () => {
-        if (sv.dir !== undefined) sv.poseDir = 0;
+      const oy = sv.offY;
+      s.tweens.addCounter({ from: 0, to: 1, duration: 320, ease: 'Sine.easeInOut', onUpdate: (tw) => (sv.offY = oy - 5 * Math.sin(Math.PI * (tw.getValue() ?? 0))) });
+      if (sv.dir !== undefined) sv.poseDir = 0;
+      this.surprise(survivor.index, tl.dezoom - tl.impact);
+      s.time.delayedCall(420, () => {
+        const toward = Math.sign(victim.x + s.views[victim.index].offX - (survivor.x + sv.offX)) || 1;
+        if (sv.dir !== undefined) sv.poseDir = directionOf(toward, -1);
+        else sv.poseFlip = toward < 0;
       });
     });
     s.time.delayedCall(tl.dezoom, () => {
@@ -341,7 +366,7 @@ export class ArenaIntro {
       s.time.delayedCall(cfg.returnMs, () => (this.faceoffOn = false));
     });
     const day = s.params.episode?.round?.day ?? s.params.episode?.number ?? 1;
-    return { impact: tl.impact, dezoom: tl.dezoom, fight: tl.fight, title: cfg.title, part: cfg.part.replace('{n}', String(day)) };
+    return { impact: tl.impact, dezoom: tl.dezoom, brawl: tl.brawl, fight: tl.fight, title: cfg.title, part: cfg.part.replace('{n}', String(day)), cry };
   }
 
   /**
@@ -382,6 +407,29 @@ export class ArenaIntro {
     s.cameras.main.shake(160, 0.006);
     s.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 260, ease: 'Back.easeOut' });
     s.tweens.add({ targets: t, alpha: 0, scale: 0.9, delay: 1500, duration: 300, onComplete: () => t.destroy() });
+  }
+
+  /** « ! » de dessin animé au-dessus de la tête (pixel art, suit le personnage), qui saute puis disparaît après `ms`. */
+  private surprise(i: number, ms: number): void {
+    const s = this.s;
+    const v = s.views[i];
+    if (!s.textures.exists('surprise_mark')) s.textures.addCanvas('surprise_mark', exclamationCanvas());
+    const mark = s.add.image(v.sprite.x, v.sprite.y, 'surprise_mark').setOrigin(0.5, 1).setScale(SCALE).setDepth(UI_DEPTH - 9);
+    const t0 = s.time.now;
+    const follow = () => {
+      const t = s.time.now - t0;
+      // Bond à l'apparition (0,18 s), puis immobile.
+      const hop = t < 180 ? Math.sin((Math.PI * t) / 180) * 3 * SCALE : 0;
+      const b = s.overlays.bodyRect(i);
+      mark.setPosition(v.sprite.x, b.top - 1 * SCALE - hop);
+    };
+    follow();
+    s.events.on('update', follow);
+    sound.play('ding');
+    s.time.delayedCall(Math.max(400, ms), () => {
+      s.events.off('update', follow);
+      mark.destroy();
+    });
   }
 
   /** K.O. cartoon du hook : la victime s'envole en vrille hors du cadre, des étoiles tournent autour de sa tête. */

@@ -17,6 +17,8 @@ import { manifest } from '../manifest';
 import { drawOpeningTitle, fill, lastOpeningTitle, OPENING_FRAME } from '../reveal';
 import { SAFE } from '../safeZone';
 import { fitIcon } from '../slotMachine';
+import { RoundBoard } from '../arena/roundBoard';
+import { ROUNDS_PER_DAY } from '../../data/arc';
 import { TEAM_COLORS, textStyle } from '../text';
 import type { ArenaParams } from './ArenaScene';
 
@@ -168,8 +170,8 @@ export class ResultScene extends Phaser.Scene {
   }
 
   /** Plaque de titre en haut de la zone sûre (cadre du thème), texte réduit pour tenir dans la bande. */
-  private titlePlaque(text: string, y: number, color = '#ffe14a', size = 56): Phaser.GameObjects.GameObject[] {
-    const t = this.add.text(CX, y, text, textStyle(size, color, { align: 'center', lineSpacing: 16 })).setOrigin(0.5).setScale(0.4).setAlpha(0);
+  private titlePlaque(text: string, y: number, color = '#ffe14a', size = 56, lineSpacing = 16): Phaser.GameObjects.GameObject[] {
+    const t = this.add.text(CX, y, text, textStyle(size, color, { align: 'center', lineSpacing })).setOrigin(0.5).setScale(0.4).setAlpha(0);
     const fit = Math.min(1, (SAFE.centered.w - 2 * FRAME_INSET.x - 40) / t.width);
     const items = [...this.plaque(y, t.height * fit + 2 * FRAME_INSET.y + 40), t];
     if (!hasGoldFrame(this) && manifest.staging.reveal.textBacking) items.unshift(this.backing(CX, y, SAFE.centered.w, t.height + 60));
@@ -180,65 +182,82 @@ export class ResultScene extends Phaser.Scene {
   /**
    * Carte de vote de la journée, toute dans la zone sûre :
    *   y 250 - 440   « QUEL HÉROS MÉRITE SON TALENT CACHÉ ? » dans sa plaque ;
-   *   y 470         le score de la série (« LUTINS 3 – 1 VILAINS · MANCHE 4/5 ») ;
-   *   y 520 - 1130  les héros, un rang par camp (vilains en haut, comme dans l'arène) : numéro de vote (1 à 6, même
-   *                 ordre que voteOrder pour le décompte), portrait et nom ; ils sautillent à tour de rôle ;
+   *   y 450 - 570   le panneau de score du combat (« 0 – 1 », vilains à gauche) et « MANCHE 1 SUR 5 » ;
+   *   y 580 - 1114  les héros, un rang par camp (vilains en haut, comme dans l'arène) : pastille du numéro de vote
+   *                 (1 à 6, même ordre que voteOrder) à cheval sur le cadre, portrait et nom ; ils sautillent à tour de rôle ;
    *   y 1160 - 1235 une seule ligne d'instruction (« VOTE DE 1 À 6 EN COMMENTAIRE ! ») et l'heure de clôture.
    */
   private voteCard(vote: Vote, r: ResultData): void {
     const cfg = manifest.staging.reveal;
     const band = SAFE.centered;
-    this.titlePlaque(cfg.talentTitle, 345, '#ffe14a', 52);
+    this.titlePlaque(cfg.talentTitle, 322, '#ffe14a', 44, 10);
 
-    // Score de la série, toujours visible.
+    // Score de la série : le même panneau qu'en combat (chiffres seuls, couleur du camp, vilains à gauche), et la
+    // manche en dessous (« MANCHE 1 SUR 5 »), demandé par Clément le 01/12/2026.
     const round = r.params.episode?.round;
     const series = r.series;
+    const boardY = 462;
+    let top = 548;
     if (series) {
-      const text = `${TEAM_COLORS.gnomes.label} ${series.gnomes} – ${series.goblins} ${TEAM_COLORS.goblins.label}${round ? `  ·  ${fill(manifest.staging.series.round, { n: `${round.round}/5` })}` : ''}`;
-      const t = this.add.text(CX, 478, text, textStyle(34, '#ffffff')).setOrigin(0.5);
-      this.fitWidth(t, band.w - 40);
-      const back = this.backing(CX, 478, Math.min(band.w, t.displayWidth + 60), t.displayHeight + 26);
-      back.setDepth(-1);
-      [t, back].forEach((o) => o.setAlpha(0));
-      this.tweens.add({ targets: [t, back], alpha: 1, duration: 250, delay: 200 });
+      const board = new RoundBoard(this, { score: series, decisive: false }, 0, boardY);
+      const fade: Phaser.GameObjects.GameObject[] = [...board.parts];
+      if (round) {
+        const label = this.add
+          .text(CX, boardY + CHARTE.board.h / 2 + 28, fill(manifest.staging.series.roundOf, { n: round.round, total: ROUNDS_PER_DAY }), textStyle(26, '#ffffff'))
+          .setOrigin(0.5);
+        fade.push(label, this.backing(CX, label.y, label.displayWidth + 40, label.displayHeight + 16).setDepth(-1));
+        top = label.y + label.displayHeight / 2 + 10;
+      } else top = boardY + CHARTE.board.h / 2 + 10;
+      fade.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0));
+      this.tweens.add({ targets: fade, alpha: 1, duration: 250, delay: 200 });
     }
 
-    // Un rang par camp : vilains en haut, lutins en bas (comme dans l'arène).
+    // Un rang par camp : vilains en haut, lutins en bas (comme dans l'arène). Le numéro de vote est une pastille posée à
+    // cheval sur le bord haut du cadre, hors du portrait : il ne couvre jamais le personnage (Clément, 01/12/2026).
     const rows = (['goblins', 'gnomes'] as const).map((team) => vote.heroes.filter((h) => h.team === team)).filter((row) => row.length);
-    const top = 530;
-    const rowH = 300;
+    // La pastille dépasse du cadre de la moitié de sa hauteur : réservée au-dessus du premier rang et entre les rangs.
+    const probe = this.add.text(0, 0, '0', textStyle(44, CHARTE.palette.accent));
+    const tagH = probe.height + 8;
+    probe.destroy();
+    const tab = Math.ceil(tagH / 2) + 4;
+    const rowGap = tab + 6;
+    const bottom = 1114;
+    const rowH = Math.min(300, Math.floor((bottom - top - tab - (rows.length - 1) * rowGap) / Math.max(1, rows.length)));
     const gap = 14;
     const tiles: Phaser.GameObjects.Container[] = [];
     rows.forEach((row, ri) => {
       const n = row.length;
       const w = Math.min(260, (band.w - gap * (n - 1)) / n);
-      const y = top + ri * (rowH + 10) + rowH / 2;
+      const y = top + tab + ri * (rowH + rowGap) + rowH / 2;
       row.forEach((h, i) => {
         const x = CX + (i - (n - 1) / 2) * (w + gap);
         const tile = this.add.container(x, y).setScale(0);
         tile.add(goldFrame(this, 0, 0, w, rowH) ?? this.add.rectangle(0, 0, w, rowH, 0x3d3555).setStrokeStyle(6, 0x000000));
-        if (this.textures.exists(h.portrait)) {
-          const pic = this.add.image(0, -40, h.portrait, 0);
-          fitIcon(pic, Math.min(170, w - 50));
-          tile.add(pic);
-          // Ils sautillent à tour de rôle (même rythme à chaque lecture).
-          const k = tiles.length;
-          this.tweens.add({ targets: pic, y: -64, duration: 220, yoyo: true, ease: 'Quad.easeOut', delay: 900 + k * 420, repeat: -1, repeatDelay: vote.heroes.length * 420 - 440 });
-        }
-        const name = this.add.text(0, rowH / 2 - FRAME_INSET.y - 40, h.name.toUpperCase(), textStyle(34, TEAM_COLORS[h.team].main, { align: 'center', wordWrap: { width: w - 2 * FRAME_INSET.x - 8 }, lineSpacing: 4 })).setOrigin(0.5);
+        const nameY = rowH / 2 - FRAME_INSET.y - 30;
+        const name = this.add.text(0, nameY, h.name.toUpperCase(), textStyle(30, TEAM_COLORS[h.team].main, { align: 'center', wordWrap: { width: w - 2 * FRAME_INSET.x - 8 }, lineSpacing: 4 })).setOrigin(0.5);
         this.fitWidth(name, w - 2 * FRAME_INSET.x - 8);
-        if (name.displayHeight > 92) name.setScale(Math.min(name.scaleX, 92 / name.height));
+        if (name.displayHeight > 72) name.setScale(Math.min(name.scaleX, 72 / name.height));
+        if (this.textures.exists(h.portrait)) {
+          // Portrait entre la pastille du numéro (en haut) et le nom (en bas).
+          // Le bas du portrait (marge transparente de l'image) peut passer derrière le nom, qui a son contour noir.
+          const picTop = -rowH / 2 + tab + 6;
+          const picBottom = nameY - name.displayHeight / 2 + 18;
+          const size = Math.min(170, w - 50, picBottom - picTop);
+          const pic = this.add.image(0, (picTop + picBottom) / 2, h.portrait, 0);
+          fitIcon(pic, size);
+          tile.add(pic);
+          // Ils sautillent à tour de rôle (même rythme à chaque lecture), sans toucher la pastille.
+          const k = tiles.length;
+          this.tweens.add({ targets: pic, y: pic.y - 8, duration: 220, yoyo: true, ease: 'Quad.easeOut', delay: 900 + k * 420, repeat: -1, repeatDelay: vote.heroes.length * 420 - 440 });
+        }
         tile.add(name);
-        // Numéro de vote dans une étiquette (aplat du thème, contour noir) en haut à gauche, dans le cadre : c'est lui
-        // qu'on écrit en commentaire.
-        const num = this.add.text(0, 0, String(tiles.length + 1), textStyle(64, CHARTE.palette.accent)).setOrigin(0.5);
-        const tagW = num.width + 24;
-        const tagH = num.height + 8;
-        const tx = -w / 2 + FRAME_INSET.x + tagW / 2;
-        const ty = -rowH / 2 + FRAME_INSET.y + tagH / 2;
+        // Numéro de vote : c'est lui qu'on écrit en commentaire.
+        const num = this.add.text(0, 0, String(tiles.length + 1), textStyle(44, CHARTE.palette.accent)).setOrigin(0.5);
+        const tagW = Math.max(num.width + 28, 64);
+        const ty = -rowH / 2;
         const tagColor = Number.parseInt((cfg.textBacking ?? CHARTE.palette.panel).slice(1), 16);
-        tile.add(this.add.rectangle(tx, ty, tagW, tagH, tagColor).setStrokeStyle(6, 0x000000));
-        tile.add(num.setPosition(tx, ty + 2));
+        tile.add(this.add.rectangle(0, ty, tagW, tagH, tagColor).setStrokeStyle(6, 0x000000));
+        tile.add(num.setPosition(0, ty + 2));
         const delay = 150 + tiles.length * 110;
         this.tweens.add({ targets: tile, scale: 1, duration: 300, delay, ease: 'Back.easeOut' });
         this.time.delayedCall(delay, () => sound.play('vote_pop'));

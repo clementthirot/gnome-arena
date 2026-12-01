@@ -51,3 +51,20 @@ describe('scénettes d\'ouverture', () => {
     expect(a.index).toBe(1);
   });
 });
+
+describe('fin de scénette avec titre (Noël)', () => {
+  it('titre au dézoom, puis bagarre générale, puis combat ; ouverture en moins de 9 s', () => {
+    const noel = ManifestSchema.shape.staging.shape.hook.parse({ enabled: true, cry: 'LE PÈRE NOËL A DISPARU' });
+    for (const s of scenettesFor('noel')) {
+      const tl = hookTimeline(planLines(s, noel), noel, noel.cry);
+      expect(tl.brawl).toBeGreaterThan(tl.dezoom);
+      expect(tl.fight).toBeGreaterThan(tl.brawl);
+      expect(tl.fight, s.id).toBeLessThan(9000);
+      // Deux lutins qui parlent du Père Noël, un charbon tombe du ciel.
+      expect(s.cast.every((c) => c.team === 'gnomes'), s.id).toBe(true);
+      expect(s.gag.from).toBe('top');
+    }
+    const plain = hookTimeline(planLines(scenettesFor('noel')[0], cfg), cfg);
+    expect(plain.brawl).toBe(plain.dezoom);
+  });
+});

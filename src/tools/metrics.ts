@@ -34,10 +34,10 @@ export interface BenchReport {
 /** Avance relative du futur perdant à partir de laquelle on parle de retournement (0.2 = 20 % plus fort). */
 export const COMEBACK_LEAD = 0.2;
 /**
- * Durée d'une vidéo hors combat (s) : scénette d'ouverture (≈ 4 s), fin du combat et rideau (≈ 4,6 s depuis le 01/12/2026), carte de vote et
+ * Durée d'une vidéo hors combat (s) : scénette d'ouverture (≈ 5 s avec « LE PÈRE NOËL A DISPARU » puis « BAGARRE GÉNÉRALE ! »), fin du combat et rideau (≈ 4,6 s depuis le 01/12/2026), carte de vote et
  * rideau de boucle (≈ 12 s). Voir src/render/hook.ts, ArenaScene.finish et ResultScene (VOTE_MS, LOOP_MS).
  */
-export const VIDEO_OVERHEAD = 21.6;
+export const VIDEO_OVERHEAD = 22.7;
 /** Une vidéo (scénette + manche + crédits de fin) dure au moins une minute, et quelques secondes de plus (Clément, 01/12/2026). */
 export const MIN_VIDEO = 61;
 /** Combat le plus court qui tient la minute. */

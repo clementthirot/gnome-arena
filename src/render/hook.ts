@@ -29,6 +29,8 @@ export const ScenetteSchema = z.object({
     from: z.enum(['left', 'right', 'top']).default('left'),
     target: z.union([z.literal(0), z.literal(1)]).default(1),
   }),
+  /** Titre affiché au dézoom, avant « BAGARRE GÉNÉRALE ! » (sinon celui du thème, staging.hook.cry). */
+  cry: z.string().optional(),
 });
 export type Scenette = z.infer<typeof ScenetteSchema>;
 
@@ -79,12 +81,15 @@ export function planLines(s: Scenette, cfg: Staging['hook']): HookLine[] {
 }
 
 /** Repères de la scénette (ms depuis la première image). */
-export function hookTimeline(lines: readonly HookLine[], cfg: Staging['hook']) {
+export function hookTimeline(lines: readonly HookLine[], cfg: Staging['hook'], cry?: string) {
   const last = lines[lines.length - 1];
   const talk = last ? last.at + last.ms : 0;
   const impact = talk + cfg.impactMs;
   const dezoom = impact + cfg.silenceMs;
-  return { talk, impact, launch: Math.max(0, impact - cfg.flightMs), dezoom, fight: dezoom + cfg.returnMs };
+  // Avec un titre au dézoom (« LE PÈRE NOËL A DISPARU »), puis « BAGARRE GÉNÉRALE ! », le combat attend le second carton.
+  const brawl = cry ? dezoom + cfg.cryMs : dezoom;
+  const fight = Math.max(dezoom + cfg.returnMs, cry ? brawl + cfg.brawlMs : 0);
+  return { talk, impact, launch: Math.max(0, impact - cfg.flightMs), dezoom, brawl, fight };
 }
 
 /** Le héros nommé (id ou nom affiché, le thème renomme les héros de base). */

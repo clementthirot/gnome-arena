@@ -48,7 +48,10 @@ Le haut de la zone sûre est fixe, de haut en bas : le panneau de score `CHARTE.
 260 × 76 clouée sous la loge de l'empereur, seulement les deux chiffres dans la couleur de chaque camp, vilains à gauche
 comme la jauge : « 0 – 2 » ; liseré rouge qui pulse en match décisif ; « MANCHE 3 » passe dans le bandeau au coup
 d'envoi), la jauge `CHARTE.gauge`, puis le bandeau d'annonce `CHARTE.banner` (840 × 132).
-Le titre de la scénette (« L'ARÈNE DE L'AVENT · JOUR 2 ») est en taille M, sous la jauge. Bandes de cinéma (ralenti du
+Le titre de la scénette (« L'ARÈNE DE L'AVENT · JOUR 2 ») est en taille M, sous la jauge ; au dézoom, « LE PÈRE NOËL
+A DISPARU » (taille L, étiquette) puis « BAGARRE GÉNÉRALE ! » (taille XL). Carte de vote : le même panneau de score,
+accroché sous le titre, avec « MANCHE 1 SUR 5 » en étiquette dessous ; le numéro de vote de chaque héros est une
+pastille à cheval sur le bord haut de sa carte, jamais sur le portrait. Bandes de cinéma (ralenti du
 dernier K.O.) : encre de la palette avec un liseré doré, jamais un noir brut.
 
 ## Typographie

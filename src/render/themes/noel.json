@@ -3643,7 +3643,8 @@
     },
     "staging": {
       "hook": {
-        "enabled": true
+        "enabled": true,
+        "cry": "LE PÈRE NOËL A DISPARU"
       },
       "combatMusic": "metal",
       "faceoff": {
