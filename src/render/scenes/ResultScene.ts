@@ -162,9 +162,9 @@ export class ResultScene extends Phaser.Scene {
    * Carte de vote de la journée, toute dans la zone sûre :
    *   y 250 - 440   « QUEL HÉROS MÉRITE SON TALENT CACHÉ ? » dans sa plaque ;
    *   y 470         le score de la série (« LUTINS 3 – 1 VILAINS · MANCHE 4/5 ») ;
-   *   y 520 - 1130  les héros, un rang par camp (vilains en haut, comme dans l'arène) : portrait et nom en grand,
-   *                 ils sautillent à tour de rôle ;
-   *   y 1160 - 1235 une seule ligne d'instruction (« ÉCRIS LE NOM DE TON HÉROS ! ») et l'heure de clôture.
+   *   y 520 - 1130  les héros, un rang par camp (vilains en haut, comme dans l'arène) : numéro de vote (1 à 6, même
+   *                 ordre que voteOrder pour le décompte), portrait et nom ; ils sautillent à tour de rôle ;
+   *   y 1160 - 1235 une seule ligne d'instruction (« VOTE DE 1 À 6 EN COMMENTAIRE ! ») et l'heure de clôture.
    */
   private voteCard(vote: Vote, r: ResultData): void {
     const cfg = manifest.staging.reveal;
@@ -210,6 +210,13 @@ export class ResultScene extends Phaser.Scene {
         this.fitWidth(name, w - 2 * FRAME_INSET.x - 8);
         if (name.displayHeight > 92) name.setScale(Math.min(name.scaleX, 92 / name.height));
         tile.add(name);
+        // Numéro de vote en gros dans le coin haut gauche : c'est lui qu'on écrit en commentaire.
+        const num = String(tiles.length + 1);
+        const bx = -w / 2 + FRAME_INSET.x + 34;
+        const by = -rowH / 2 + FRAME_INSET.y + 34;
+        tile.add(this.add.circle(bx, by, 46, 0x000000));
+        tile.add(this.add.circle(bx, by, 40, 0xffe14a));
+        tile.add(this.add.text(bx, by + 3, num, textStyle(68, '#ffffff')).setOrigin(0.5));
         const delay = 150 + tiles.length * 110;
         this.tweens.add({ targets: tile, scale: 1, duration: 300, delay, ease: 'Back.easeOut' });
         this.time.delayedCall(delay, () => sound.play('vote_pop'));
@@ -222,7 +229,7 @@ export class ResultScene extends Phaser.Scene {
     const close = vote.close && cfg.voteCloses ? fill(cfg.voteCloses, { time: vote.close.replace(':', ' H ') }) : '';
     const bubbleSize = this.textures.exists('ui_bubble') ? 72 : 0;
     const callW = band.w - 2 * FRAME_INSET.x - 24 - bubbleSize - (bubbleSize ? 16 : 0);
-    const call = this.add.text(0, callY - (close ? 20 : 0), cfg.talentCall, textStyle(38, '#ffe14a', { align: 'center' })).setOrigin(0.5);
+    const call = this.add.text(0, callY - (close ? 20 : 0), fill(cfg.talentCall, { n: vote.heroes.length }), textStyle(38, '#ffe14a', { align: 'center' })).setOrigin(0.5);
     this.fitWidth(call, callW - 20);
     const sub = close ? this.add.text(0, callY + 30, close, textStyle(24, '#ffffff', { align: 'center' })).setOrigin(0.5) : undefined;
     if (sub) this.fitWidth(sub, callW - 20);

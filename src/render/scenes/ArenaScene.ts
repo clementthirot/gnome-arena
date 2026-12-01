@@ -24,6 +24,7 @@ import { TalentFx } from '../talents';
 import { talentList } from '../../data/arc';
 import { asPlaceholder, bricksFor, manifest, resolveAsset } from '../manifest';
 import { drawPlaceholder } from '../placeholders';
+import { ConfettiRain } from '../confetti';
 import { rand, seedNoise, seedRender, seedTick } from '../random';
 import { overlayRects, platformRects, PLATFORMS, SAFE, type PlatformId } from '../safeZone';
 import { comicWord } from '../comic';
@@ -44,7 +45,7 @@ import { HeroOverlays } from '../arena/heroOverlays';
 import { ArenaIntro } from '../arena/intro';
 import { TopHud } from '../arena/topHud';
 import { UnitAnimator } from '../arena/units';
-import { RoundBoard, type RoundInfo } from '../arena/roundBoard';
+import { RoundBoard, roundLabel, type RoundInfo } from '../arena/roundBoard';
 import type { ResultData } from './ResultScene';
 
 export { SCALE };
@@ -168,9 +169,8 @@ export class ArenaScene extends Phaser.Scene {
   private simTimers: { at: number; fn: () => void }[] = [];
   private lastStandSeen = new Set<number>();
   /** Confettis de la victoire : émis à chaque tick jusqu'à cette date (s de combat). */
-  private confettiUntil = 0;
-  private confettiDebt = 0;
-  private confettiColors: number[] = [];
+  /** Pluie de confettis et de rubans de la victoire. */
+  private confetti!: ConfettiRain;
   /** Tête de lecture : moment visé (s de combat) pendant le rattrapage, vitesse et son à rendre ensuite. */
   private seekTo?: number;
   private seekRestore = { speed: 1, muted: false };
@@ -201,8 +201,6 @@ export class ArenaScene extends Phaser.Scene {
     this.simTimers = [];
     this.spellSaidAt = new Map();
     this.lastStandSeen = new Set();
-    this.confettiUntil = 0;
-    this.confettiDebt = 0;
     this.seekTo = undefined;
     this.seekRestore = { speed: params.speed, muted: sound.muted };
     this.board = undefined;
@@ -310,6 +308,8 @@ export class ArenaScene extends Phaser.Scene {
     this.fxLayer.leadFor = (owner) => this.unitAnim.throwLead(owner);
     this.eventFx = arenaEventFx(this);
     this.topHud = new TopHud(this);
+    // Au-dessus de tout, rideau (9990) compris : la pluie continue pendant qu'il se ferme.
+    this.confetti = new ConfettiRain(this, 9995);
     this.announcer = this.topHud.announcer;
     // Deux caméras : le jeu (qui peut zoomer sur un héros) et l'interface (fixe).
     const w = width * SCALE;
@@ -339,6 +339,8 @@ export class ArenaScene extends Phaser.Scene {
     const round = this.params.episode?.round;
     const cfg = manifest.staging.series;
     if (round?.decisive) this.intro.decisiveCard(cfg.decisiveCard);
+    // « MANCHE 3 » dans le bandeau au coup d'envoi (le panneau de score ne montre que les chiffres).
+    else if (round) this.banner(roundLabel(round), CHARTE.palette.accent, 1300, PRIORITY.incident + 1);
     this.banner(cfg.prono, CHARTE.palette.accent, 2400, PRIORITY.incident);
   }
 
@@ -519,6 +521,7 @@ export class ArenaScene extends Phaser.Scene {
     this.juice.drawStatus(this.battle.units, this.views, this.time.now);
     this.show.update();
     this.topHud.draw();
+    this.confetti.draw();
     this.overlays.drawExtras();
     this.talentFx.draw();
     this.crowd.drawGagHat();
@@ -832,9 +835,18 @@ export class ArenaScene extends Phaser.Scene {
     }
     flags.setAlpha(0);
     this.tweens.add({ targets: flags, alpha: 1, duration: 300 });
-    // Confettis et cris émis dans les ticks (épilogue) : mêmes tirages quel que soit le framerate.
-    this.confettiColors = colors;
-    this.confettiUntil = this.battle.time + 2.4;
+    // Vraie pluie de confettis et de rubans : salve des canons aux coins bas de l'arène, puis pluie du haut de l'écran
+    // jusqu'au gong. Avancée dans les ticks (épilogue) : mêmes tirages quel que soit le framerate.
+    const main = Number.parseInt(TEAM_COLORS[winner].main.slice(1), 16);
+    const bar = TEAM_COLORS[winner].bar;
+    const gold = 0xffd23a;
+    this.confetti.start(
+      { colors: [main, bar, main, bar, main, gold, gold, gold, 0xffffff, 0xffffff], ribbons: [gold, main, gold, bar] },
+      (f.y + f.height) * SCALE - 40,
+      // Jusqu'à la carte de vote : fin du combat, fermeture du rideau et lecture du texte incrusté.
+      Math.max(0.8, manifest.staging.show.finale + manifest.staging.show.curtain + CURTAIN_READ_MS / 1000 - manifest.staging.cinema.lastKO.ms / 1000),
+    );
+    // Cris émis dans les ticks (épilogue).
     this.atSim(0, () => this.crowd.cheer(winner, 1));
     for (let k = 1; k <= 4; k++) this.atSim(0.6 * k, () => this.crowd.cheer(winner, 0.7));
   }
@@ -861,15 +873,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.finale.stormy) this.gas.emit(dt, this.battle.zoneScale, this.battle.zone, !!this.battle.result);
     else this.gas.emit(dt, 1, this.battle.field, !!this.battle.result);
     this.finale.freezeCorpses(dt);
-    if (this.battle.time < this.confettiUntil) {
-      const f = this.battle.field;
-      this.confettiDebt += dt * 75;
-      while (this.confettiDebt >= 1) {
-        this.confettiDebt -= 1;
-        const colors = this.confettiColors;
-        this.particles.push({ x: (rand() * this.scale.width) / SCALE, y: f.y - 30 + rand() * 10, vx: (rand() - 0.5) * 40, vy: 10 + rand() * 30, life: 2.2, maxLife: 2.2, color: colors[Math.floor(rand() * colors.length)], size: 2 });
-      }
-    }
+    this.confetti.tick(dt);
     this.topHud.tick(dt);
   }
 

@@ -1,6 +1,6 @@
 // Régie : préparer la journée en 5 manches (le scout compose les cinq combats, aperçu de chacun, un clic pour tout
 // figer), sortir de quoi publier chaque manche (vidéo, légende, heure), compter le vote de la journée par plateforme
-// (noms des héros cités, voix par héros et par plateforme, validation par l'auteur), déclencher un événement maître du
+// (numéros 1 à 6 de la carte ou noms des héros cités, voix par héros et par plateforme, validation par l'auteur), déclencher un événement maître du
 // jeu, régler l'arc (biome, effectifs, incidents, gags), clore un arc. Les arcs sont lus et écrits par le relais du
 // serveur de dev (vite.config.ts), qui les valide avant d'écrire. Sans relais (version en ligne sur GitHub Pages), ils
 // sont gardés dans ce navigateur : voir store.ts.
@@ -13,12 +13,12 @@ import {
   cancelVote,
   canCancelVote,
   countDayVotes,
+  voteRoster,
   dayAttribution,
   dayEpisodes,
   dayOf,
   firstOfDay,
   GM_EVENTS,
-  heroNames,
   killsBefore,
   nextGmDay,
   nextTalent,
@@ -407,7 +407,7 @@ function dayBlock(a: Arc, day: Day): HTMLElement {
 
 /**
  * Vote de la journée : exports de commentaires des cinq vidéos, un champ par plateforme (une voix par personne et par
- * plateforme, noms et surnoms des héros reconnus), puis tableau des voix par héros et par plateforme, corrigeable à la
+ * plateforme, numéros 1 à 6 de la carte de vote, noms et surnoms des héros reconnus), puis tableau des voix par héros et par plateforme, corrigeable à la
  * main. Rien n'est attribué avant « Valider ».
  */
 function voteSection(a: Arc, day: Day): HTMLElement {
@@ -427,7 +427,7 @@ function voteSection(a: Arc, day: Day): HTMLElement {
     s.append(el('div', { class: 'muted' }, platform), t);
     return { platform, t };
   });
-  const roster = a.heroes.map((id) => ({ id, names: heroNames(data, id, heroName(id)) }));
+  const roster = voteRoster(data, a.heroes, heroName);
   const count = dayCount?.day === d ? dayCount.count : undefined;
   s.append(
     button('Compter les commentaires', () => {
@@ -447,7 +447,7 @@ function voteSection(a: Arc, day: Day): HTMLElement {
     const input = numberInput(count?.totals[id] ?? day.votes?.[id] ?? 0);
     totals.set(id, input);
     const team = heroTeam(id) ?? 'gnomes';
-    tbody.append(el('tr', team === loser ? {} : { class: 'muted' }, el('td', { class: team }, heroName(id)), ...platforms.map((p) => el('td', {}, String(count!.byPlatform[p][id] ?? 0))), el('td', {}, input)));
+    tbody.append(el('tr', team === loser ? {} : { class: 'muted' }, el('td', { class: team }, `${(roster.find((r) => r.id === id)?.number ?? '?')}. ${heroName(id)}`), ...platforms.map((p) => el('td', {}, String(count!.byPlatform[p][id] ?? 0))), el('td', {}, input)));
   }
   table.append(tbody);
   s.append(table);

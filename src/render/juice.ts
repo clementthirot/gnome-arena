@@ -51,10 +51,55 @@ function hatCanvas(color: string): HTMLCanvasElement {
   return canvas;
 }
 
+/** Variantes dessinées de chaque débris de tir. */
+const SHARD_VARIANTS = 3;
+
+/** Petite toile en pixels de jeu (agrandie par l'échelle du rendu), dessinée pixel par pixel. */
+function pixelCanvas(w: number, h: number, pixels: [number, number, string][]): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  for (const [x, y, c] of pixels) {
+    ctx.fillStyle = c;
+    ctx.fillRect(x, y, 1, 1);
+  }
+  return canvas;
+}
+
+/** Éclats d'une boule de Noël brisée : morceaux rouges, calotte dorée, un reflet blanc (variante i). */
+function baubleShards(i: number): HTMLCanvasElement {
+  const red = '#d8282e';
+  const dark = '#8a1820';
+  const gold = '#ffd23a';
+  const sets: [number, number, string][][] = [
+    [[1, 2, red], [2, 2, red], [2, 3, dark], [4, 1, red], [5, 4, red], [5, 5, dark], [0, 5, red], [3, 5, gold], [4, 5, gold], [2, 1, '#ffffff']],
+    [[0, 1, red], [1, 1, dark], [3, 3, red], [4, 3, red], [4, 4, dark], [6, 2, red], [1, 4, gold], [2, 4, gold], [6, 5, red], [3, 2, '#ffffff']],
+    [[2, 0, red], [1, 3, red], [2, 3, red], [5, 2, red], [5, 3, dark], [3, 5, red], [6, 4, gold], [5, 4, gold], [0, 2, dark], [1, 2, '#ffffff']],
+  ];
+  return pixelCanvas(7, 6, sets[i % sets.length]);
+}
+
+/** Miettes de charbon : un morceau, quelques grains, une braise orange et une trace de suie (variante i). */
+function coalCrumbs(i: number): HTMLCanvasElement {
+  const coal = '#2a2630';
+  const hi = '#4a4652';
+  const soot = 'rgba(40,36,48,0.35)';
+  const ember = '#ff7a2a';
+  const sets: [number, number, string][][] = [
+    [[1, 3, soot], [2, 3, soot], [3, 3, soot], [4, 3, soot], [2, 2, coal], [3, 2, coal], [2, 1, hi], [3, 1, coal], [0, 1, coal], [5, 2, coal], [3, 3, ember]],
+    [[0, 4, soot], [1, 4, soot], [2, 4, soot], [3, 4, soot], [3, 3, coal], [4, 3, coal], [4, 2, hi], [3, 2, coal], [1, 1, coal], [6, 3, coal], [4, 4, ember]],
+    [[2, 4, soot], [3, 4, soot], [4, 4, soot], [5, 4, soot], [1, 3, coal], [2, 3, coal], [2, 2, coal], [1, 2, hi], [5, 1, coal], [6, 3, coal], [2, 4, ember]],
+  ];
+  return pixelCanvas(7, 5, sets[i % sets.length]);
+}
+
 export class Juice {
   private readonly status: Phaser.GameObjects.Graphics;
   private readonly litterGfx: Phaser.GameObjects.Graphics;
   private litter = 0;
+  /** Débris de tir posés (tampon circulaire, shotLitter « shards »). */
+  private shotLitter: Phaser.GameObjects.Image[] = [];
   private puddleKeys: string[] = [];
 
   constructor(
@@ -71,6 +116,15 @@ export class Juice {
       if (scene.textures.exists(key)) scene.textures.remove(key);
       scene.textures.addCanvas(key, puddleCanvas(10 + i * 2, 6 + i));
       this.puddleKeys.push(key);
+    }
+    if (config.shotLitter === 'shards') {
+      for (let i = 0; i < SHARD_VARIANTS; i++) {
+        for (const kind of ['bauble', 'coal'] as const) {
+          const key = `litter_${kind}_${i}`;
+          if (scene.textures.exists(key)) scene.textures.remove(key);
+          scene.textures.addCanvas(key, (kind === 'bauble' ? baubleShards : coalCrumbs)(i));
+        }
+      }
     }
     for (const [team, color] of [['gnomes', '#d83b3b'], ['goblins', '#a8b0bc']] as const) {
       const key = `lost_hat_${team}`;
@@ -131,6 +185,35 @@ export class Juice {
       ease: 'Sine.easeIn',
       onComplete: () => img.setDepth(-414),
     });
+  }
+
+  /**
+   * Débris d'un tir raté : flèche plantée (thème de base) ou, en thème Noël, éclats de boule (lutins) ou miettes de
+   * charbon (vilains) avec une bouffée de neige. Les débris de tir ont leur propre plafond : les bonnets gardent le leur.
+   */
+  shotDebris(x: number, y: number, dirX: number, dirY: number, team: 'gnomes' | 'goblins'): void {
+    if (this.config.shotLitter === 'arrow') return this.plantArrow(x, y, dirX, dirY);
+    const S = this.scale;
+    // Bouffée de neige éphémère (particules, hors plafond des débris).
+    const n = Math.min(4, Math.max(0, this.config.maxParticles - this.particles.length));
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (rand() - 0.5) * 2.4;
+      const v = 25 + rand() * 30;
+      this.particles.push({ x, y: y - 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.45, maxLife: 0.45, color: 0xffffff, size: 1 });
+    }
+    if (this.config.maxShotLitter <= 0) return;
+    const kind = team === 'gnomes' ? 'bauble' : 'coal';
+    const img = this.scene.add
+      .image(Math.round(x) * S, Math.round(y) * S, `litter_${kind}_${Math.floor(rand() * SHARD_VARIANTS)}`)
+      .setScale(S)
+      .setDepth(-414)
+      .setFlipX(rand() < 0.5);
+    this.shotLitter.push(img);
+    // Le plus ancien s'enfonce dans la neige.
+    if (this.shotLitter.length > this.config.maxShotLitter) {
+      const old = this.shotLitter.shift()!;
+      this.scene.tweens.add({ targets: old, alpha: 0, duration: 500, onComplete: () => old.destroy() });
+    }
   }
 
   /** Flèche plantée dans le sable. */

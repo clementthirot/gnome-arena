@@ -490,6 +490,20 @@ export function heroNames(data: GameData, heroId: string, displayName?: string):
   return [...out];
 }
 
+/**
+ * Ordre des numéros de la carte de vote (1 à 6) : les vilains d'abord (rang du haut), puis les lutins, chacun dans
+ * l'ordre de l'arc. La carte et le décompte des commentaires utilisent la même fonction.
+ */
+export function voteOrder(data: GameData, heroIds: readonly string[]): string[] {
+  const rank = (id: string) => (heroTeam(data, id) === 'goblins' ? 0 : 1);
+  return heroIds.map((id, i) => ({ id, i })).sort((a, b) => rank(a.id) - rank(b.id) || a.i - b.i).map((x) => x.id);
+}
+
+/** Héros du décompte avec leurs noms et leur numéro sur la carte de vote (1 = premier de voteOrder). */
+export function voteRoster(data: GameData, heroIds: readonly string[], displayName?: (id: string) => string): { id: string; names: string[]; number: number }[] {
+  return voteOrder(data, heroIds).map((id, i) => ({ id, names: heroNames(data, id, displayName?.(id)), number: i + 1 }));
+}
+
 export interface VoteSource {
   /** Plateforme (tiktok, youtube…) : une voix par personne et par plateforme sur la journée. */
   platform: string;
@@ -508,15 +522,18 @@ export interface DayCount {
 }
 
 /**
- * Compte les noms de héros cités dans les commentaires des cinq vidéos de la journée. Une ligne par commentaire,
+ * Compte les voix des commentaires des cinq vidéos de la journée : le numéro du héros sur la carte de vote (1 à 6,
+ * voir voteRoster) ou, à défaut, son nom. Une ligne par commentaire,
  * éventuellement précédée de l'auteur ("auteur<TAB>texte", ou "auteur;texte" si l'auteur ne contient ni chiffre ni
  * espace). Une voix par personne et par plateforme sur la journée, même si elle commente plusieurs vidéos : son dernier
  * commentaire qui cite un héros compte. Un commentaire qui cite plusieurs héros compte pour le premier cité.
  */
-export function countDayVotes(sources: readonly VoteSource[], heroes: readonly { id: string; names: readonly string[] }[]): DayCount {
-  const patterns = heroes.flatMap((h) =>
-    h.names.filter(Boolean).map((n) => ({ id: h.id, len: n.length, re: new RegExp(`(^|[^a-z0-9])${fold(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[^a-z0-9]|$)`) })),
-  );
+export function countDayVotes(sources: readonly VoteSource[], heroes: readonly { id: string; names: readonly string[]; number?: number }[]): DayCount {
+  const patterns = heroes.flatMap((h) => [
+    ...h.names.filter(Boolean).map((n) => ({ id: h.id, len: n.length, re: new RegExp(`(^|[^a-z0-9])${fold(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[^a-z0-9]|$)`) })),
+    // Numéro de la carte de vote : un chiffre seul (« 3 », « #3 », « n°3 », « le 3 ! »), pas « 10/10 » ni « 3,5 ».
+    ...(h.number ? [{ id: h.id, len: 1, re: new RegExp(`(^|[^a-z0-9.,])${h.number}(?![0-9]|[.,][0-9])`) }] : []),
+  ]);
   const totals: Record<string, number> = Object.fromEntries(heroes.map((h) => [h.id, 0]));
   const byPlatform: Record<string, Record<string, number>> = {};
   let comments = 0;

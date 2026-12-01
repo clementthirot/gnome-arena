@@ -379,13 +379,13 @@ const StagingSchema = z.object({
     talentChose: z.string().default('LE PUBLIC A CHOISI…'),
     talentGets: z.string().default('{hero} DÉBLOQUE SON TALENT CACHÉ !'),
     /** Texte incrusté dans le pan haut du rideau qui ferme le combat (épisode officiel). */
-    curtainVote: z.string().default('VOTE EN\nCOMMENTAIRE'),
+    curtainVote: z.string().default('VOTE DE 1 À 6\nEN COMMENTAIRE'),
     /** Titre de la carte de vote de la journée. */
     talentTitle: z.string().default('QUEL HÉROS MÉRITE\nSON TALENT CACHÉ ?'),
     /** Ligne sous chaque héros de la carte de vote ({hero}, {kills}). */
     talentLine: z.string().default('{kills} K.O.'),
-    /** La seule ligne d'instruction de la carte de vote (vote par nom). */
-    talentCall: z.string().default('ÉCRIS LE NOM DE TON HÉROS !'),
+    /** La seule ligne d'instruction de la carte de vote (vote par numéro, {n} = nombre de héros). */
+    talentCall: z.string().default('VOTE DE 1 À {n} EN COMMENTAIRE !'),
     /** Heure de clôture sous l'instruction ({time}) ; vide : rien. */
     voteCloses: z.string().default('VOTE OUVERT JUSQU\'À {time}'),
     /** Titre qui ouvre la partie vote, après le MVP. */
@@ -579,6 +579,13 @@ const StagingSchema = z.object({
     maxParticles: z.number().int().positive().default(400),
     /** Plafond d'objets perdus et de flèches plantées qui restent au sol. */
     maxLitter: z.number().int().min(0).default(60),
+    /**
+     * Débris des tirs ratés : « arrow » (flèche plantée, thème de base) ou « shards » (éclats de boule de Noël pour les
+     * lutins, miettes de charbon pour les vilains, bouffée de neige à l'impact).
+     */
+    shotLitter: z.enum(['arrow', 'shards']).default('arrow'),
+    /** Plafond des débris de tir au sol (tampon circulaire : le plus ancien s'enfonce dans la neige). */
+    maxShotLitter: z.number().int().min(0).default(40),
     /** Probabilité qu'une unité vaincue perde son bonnet ou son casque. */
     itemChance: z.number().min(0).max(1).default(0.35),
     stars: z.boolean().default(true),

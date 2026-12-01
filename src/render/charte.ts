@@ -26,10 +26,10 @@ export const CHARTE = {
    */
   gauge: { x: 150, y: SAFE.top + 96, w: 780, h: 30 },
   /**
-   * Compteur de la série (journée en 5 manches) : panneau suspendu sous la loge de l'empereur, tout en haut de la zone
-   * sûre, visible dès la première image (« MANCHE 3 · LUTINS 2 – VILAINS 0 »).
+   * Panneau de score de la série, petite plaque clouée sous la loge, en haut de la zone sûre, visible dès la première
+   * image : seulement les deux chiffres dans la couleur de chaque camp, vilains à gauche comme la jauge (« 1 – 2 »).
    */
-  board: { y: SAFE.top + 4, h: 76, w: 800, size: 44 },
+  board: { y: SAFE.top + 4, h: 76, w: 260, size: 64 },
   /** Bandeau d'annonce unique, juste sous la jauge, cadre fixe (cadre doré art.menu.card). */
   banner: {
     y: SAFE.top + 146,

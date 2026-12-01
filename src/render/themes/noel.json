@@ -3949,6 +3949,9 @@
         "puddle": 0.8,
         "dropsPerHit": 2,
         "dryAfter": 3
+      },
+      "juice": {
+        "shotLitter": "shards"
       }
     }
   }

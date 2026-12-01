@@ -7,7 +7,7 @@
 //                                           sans --seeds, celles que le scout compose ; écrit les légendes dans
 //                                           publication/<arc>/jour-DD/
 //   vote   --comments tiktok=tt.txt,youtube=yt.txt [--set grunge=12,carl=3]
-//                                           compte le vote de la journée (noms des héros, une voix par personne et
+//                                           compte le vote de la journée (numéro 1 à 6 de la carte ou nom du héros, une voix par personne et
 //                                           par plateforme), affiche voix par héros et par plateforme ; --yes pour
 //                                           valider (sinon rien n'est écrit)
 //   unvote [--day 2]                        annule le dernier vote validé (tant que la journée suivante n'a pas commencé)
@@ -32,13 +32,13 @@ import {
   arcHeroes,
   cancelVote,
   countDayVotes,
+  voteRoster,
   dayAttribution,
   dayEpisodes,
   dayOf,
   episodeSetup,
   firstOfDay,
   GM_EVENTS,
-  heroNames,
   heroTeam as teamOf,
   parseArc,
   pendingDay,
@@ -216,7 +216,7 @@ function vote() {
       const [platform, file] = x.includes('=') ? x.split('=') : ['autre', x];
       return { platform, text: readFileSync(file, 'utf8') };
     });
-  const count = countDayVotes(sources, arc.heroes.map((id) => ({ id, names: heroNames(data, id) })));
+  const count = countDayVotes(sources, voteRoster(data, arc.heroes));
   const votes = { ...count.totals };
   for (const pair of (opt('set') ?? '').split(',').filter(Boolean)) {
     const [hero, v] = pair.split('=');

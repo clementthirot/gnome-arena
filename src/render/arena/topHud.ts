@@ -9,6 +9,11 @@ import type { ArenaScene } from '../scenes/ArenaScene';
 
 /** Jauge de rapport de force horizontale, en haut, juste sous l'en-tête des réseaux (charte). */
 const BALANCE = CHARTE.gauge;
+/** Gain de la jauge : part affichée = 0,5 + 0,5 × tanh(AMP × écart relatif des PV). */
+const AMP = 4;
+/** Seuils du chevron d'avantage (écart de la part affichée à 0,5). */
+const LEAD_ON = 0.06;
+const LEAD_OFF = 0.03;
 
 /** Rayures diagonales en deux couleurs, raccordées verticalement (tuile de la barre sucre d'orge). */
 function stripeCanvas(height: number, period: number, [a, b]: [string, string]): HTMLCanvasElement {
@@ -36,6 +41,8 @@ export class TopHud {
   /** Rayures sucre d'orge du thème (staging.balance.stripes) : une bande par camp, et leur défilement. */
   private readonly stripes?: Record<'gnomes' | 'goblins', Phaser.GameObjects.TileSprite>;
   private scroll = 0;
+  /** Camp qui a l'avantage (chevron et effectif grossi), undefined si c'est serré. */
+  leader?: 'gnomes' | 'goblins';
   private readonly texts: { left: Phaser.GameObjects.Text; right: Phaser.GameObjects.Text; clock: Phaser.GameObjects.Text };
 
   /** Dernières valeurs affichées : le texte n'est refait que s'il change. */
@@ -84,12 +91,19 @@ export class TopHud {
     const battle = this.s.battle;
     const sg = battle.strength('gnomes');
     const sb = battle.strength('goblins');
-    const target = sg + sb > 0 ? sg / (sg + sb) : 0.5;
-    const step = (target - this.shown) * Math.min(1, dt * 4);
+    // Les combats sont serrés : la part brute des PV ne bouge que de quelques pixels avant la fin (game design du
+    // 01/12/2026). L'écart relatif est amplifié (tanh, gain AMP) pour que l'avantage se lise dès le premier tiers.
+    const d = sg + sb > 0 ? (sg - sb) / (sg + sb) : 0;
+    const target = 0.5 + 0.5 * Math.tanh(AMP * d);
+    const step = (target - this.shown) * Math.min(1, dt * 1.5);
     this.shown += step;
     // Les rayures défilent vers le camp qui gagne du terrain (la jonction monte quand les gnomes gagnent).
     const bal = manifest.staging.balance;
     this.scroll += dt * bal.idle * (target >= 0.5 ? 1 : -1) + step * bal.push;
+    // Chevron d'avantage, avec hystérésis : il ne bascule qu'au-delà de LEAD_ON, ne disparaît qu'en deçà de LEAD_OFF.
+    const lead = this.shown - 0.5;
+    if (Math.abs(lead) > LEAD_ON) this.leader = lead > 0 ? 'gnomes' : 'goblins';
+    else if (Math.abs(lead) < LEAD_OFF) this.leader = undefined;
     this.kick = Math.max(0, this.kick - dt * 3);
     this.flash = Math.max(0, this.flash - dt * 2.5);
   }
@@ -106,6 +120,9 @@ export class TopHud {
     const last = this.last;
     if (gnomes !== last.gnomes) this.texts.left.setText(`${(last.gnomes = gnomes)}`);
     if (goblins !== last.goblins) this.texts.right.setText(`${(last.goblins = goblins)}`);
+    // L'effectif du camp en tête grossit un peu.
+    this.texts.left.setScale(this.leader === 'gnomes' ? 1.25 : 1);
+    this.texts.right.setScale(this.leader === 'goblins' ? 1.25 : 1);
     const t = Math.floor(this.s.battle.time);
     const paused = this.s.paused;
     if (t !== last.clock || paused !== last.paused) {
@@ -144,6 +161,14 @@ export class TopHud {
     g.fillStyle(0xffffff, 0.25).fillRect(x, y, bw, 6);
     const glow = 0.6 + 0.4 * this.kick;
     g.fillStyle(0xffffff, glow).fillRect(split - 3, y - 8, 6, bh + 16);
+    // Chevron blanc à la jonction, pointé vers le camp qui recule (il pousse la jonction).
+    if (this.leader) {
+      const dir = this.leader === 'gnomes' ? -1 : 1;
+      const cy = y + bh / 2;
+      const tip = split + dir * 26;
+      g.fillStyle(0x000000, 1).fillTriangle(tip + dir * 6, cy, split - dir * 4, cy - 26, split - dir * 4, cy + 26);
+      g.fillStyle(0xffffff, 1).fillTriangle(tip, cy, split, cy - 18, split, cy + 18);
+    }
     if (this.flash > 0) {
       g.fillStyle(0xffffff, this.flash * 0.7).fillRect(x, y, bw, bh);
       g.fillStyle(0xffe14a, this.flash).fillRect(split - 6, y - 12, 12, bh + 24);

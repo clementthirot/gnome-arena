@@ -75,7 +75,7 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
 
     miss: (e) => {
       const shooter = units()[e.source];
-      if (!s.crowd.strayShot(e.x, e.y, shooter) && shooter) s.juice.plantArrow(e.x, e.y, e.x - shooter.x, e.y - shooter.y);
+      if (!s.crowd.strayShot(e.x, e.y, shooter) && shooter) s.juice.shotDebris(e.x, e.y, e.x - shooter.x, e.y - shooter.y, shooter.team === 'gnomes' ? 'gnomes' : 'goblins');
     },
 
     charge: (e) => {

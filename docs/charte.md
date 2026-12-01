@@ -44,9 +44,10 @@ Un seul jeu :
 - **Étiquette** : aplat uni du thème (`staging.reveal.textBacking`) avec contour noir, pour les noms et titres courts.
 - **Bulle** : blanche, contour noir, pointe vers l'orateur, réservée aux répliques (scénette d'ouverture, face-à-face).
 
-Le haut de la zone sûre est fixe, de haut en bas : le compteur de la série `CHARTE.board` (plaque de bois suspendue
-sous la loge de l'empereur, « MANCHE 3 · LUTINS 2 – 0 VILAINS », liseré rouge en match décisif, visible dès la première
-image et discret pendant le combat), la jauge `CHARTE.gauge`, puis le bandeau d'annonce `CHARTE.banner` (840 × 132).
+Le haut de la zone sûre est fixe, de haut en bas : le panneau de score `CHARTE.board` (petite plaque de bois
+260 × 76 clouée sous la loge de l'empereur, seulement les deux chiffres dans la couleur de chaque camp, vilains à gauche
+comme la jauge : « 0 – 2 » ; liseré rouge qui pulse en match décisif ; « MANCHE 3 » passe dans le bandeau au coup
+d'envoi), la jauge `CHARTE.gauge`, puis le bandeau d'annonce `CHARTE.banner` (840 × 132).
 Le titre de la scénette (« L'ARÈNE DE L'AVENT · JOUR 2 ») reste petit, sous la jauge. Bandes de cinéma (ralenti du
 dernier K.O.) : encre de la palette avec un liseré doré, jamais un noir brut.
 
