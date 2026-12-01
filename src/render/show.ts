@@ -240,7 +240,9 @@ export class Show {
    */
   private announce(text: string, priority: number = PRIORITY.minor): void {
     this.hype();
-    this.hooks.toast(text, priority);
+    // Pendant le combat, le bandeau ne garde que les incidents d'arène et les K.O. (Clément, 01/12/2026) : premier
+    // sang, triplé, « en feu », retournement de jauge… ne s'affichent plus, le DJ fait seulement son geste.
+    if (this.cfg.commentary) this.hooks.toast(text, priority);
   }
 
   /** Geste d'annonce : le DJ lève les bras (puis reprend ses platines), le roi sautille sur son trône. */

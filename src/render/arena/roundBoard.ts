@@ -70,6 +70,18 @@ export class RoundBoard {
     if (info.decisive) scene.tweens.add({ targets: panel, alpha: { from: 1, to: 0.75 }, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
+  /**
+   * Panneau visible au tout début et à la fin seulement (Clément, 01/12/2026) : il s'efface au coup d'envoi et revient
+   * pour le point de la manche.
+   */
+  setShown(shown: boolean, ms = 250): void {
+    const items = this.parts as unknown as (Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Visible)[];
+    if (shown) {
+      items.forEach((o) => o.setVisible(true).setAlpha(0));
+      this.scene.tweens.add({ targets: items, alpha: 1, duration: ms });
+    } else this.scene.tweens.add({ targets: items, alpha: 0, duration: ms, onComplete: () => items.forEach((o) => o.setVisible(false)) });
+  }
+
   /** Fin de manche : le point s'ajoute au vainqueur, son chiffre saute et brille. */
   addPoint(team: TeamId): void {
     this.score[team]++;
