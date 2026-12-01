@@ -89,6 +89,9 @@ export const roundOf = (n: number) => ((n - 1) % ROUNDS_PER_DAY) + 1;
 /** Premier épisode d'une journée. */
 export const firstOfDay = (d: number) => (d - 1) * ROUNDS_PER_DAY + 1;
 
+/** Clôture du vote par défaut (arc sans réglage, aperçu sans arc). */
+export const DEFAULT_VOTE_CLOSE = '23:00';
+
 export const EpisodeSchema = z.object({
   number: z.number().int().positive(),
   seed: z.string(),
@@ -143,7 +146,7 @@ export type Day = z.infer<typeof DaySchema>;
 /** Réglages de publication : cinq manches par jour, aux heures données, et le vote de la journée. */
 export const PublishingSchema = z.object({
   /** Heure de clôture du vote de la journée (HH:MM, heure de l'auteur). */
-  voteClose: z.string().regex(/^\d{2}:\d{2}$/).default('23:00'),
+  voteClose: z.string().regex(/^\d{2}:\d{2}$/).default(DEFAULT_VOTE_CLOSE),
   /** Heure de publication de chaque manche (HH:MM), espacées d'au moins 2 h. */
   times: z.array(z.string().regex(/^\d{2}:\d{2}$/)).length(ROUNDS_PER_DAY).default(['09:00', '12:00', '15:00', '18:00', '21:00']),
   /** Plateformes dont on compte les commentaires. */

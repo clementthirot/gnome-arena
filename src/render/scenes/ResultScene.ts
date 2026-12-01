@@ -18,7 +18,7 @@ import { drawOpeningTitle, fill, lastOpeningTitle, OPENING_FRAME } from '../reve
 import { SAFE } from '../safeZone';
 import { fitIcon } from '../slotMachine';
 import { RoundBoard } from '../arena/roundBoard';
-import { ROUNDS_PER_DAY } from '../../data/arc';
+import { DEFAULT_VOTE_CLOSE, ROUNDS_PER_DAY } from '../../data/arc';
 import { TEAM_COLORS, textStyle } from '../text';
 import type { ArenaParams } from './ArenaScene';
 
@@ -183,9 +183,9 @@ export class ResultScene extends Phaser.Scene {
    * Carte de vote de la journée, toute dans la zone sûre :
    *   y 250 - 440   « QUEL HÉROS DÉBLOQUE DEMAIN SON TALENT CACHÉ ? » dans sa plaque ;
    *   y 450 - 570   le panneau de score du combat (« 0 – 1 », vilains à gauche) et « MANCHE 1 SUR 5 » ;
-   *   y 580 - 1114  les héros, un rang par camp (vilains en haut, comme dans l'arène) : pastille du numéro de vote
+   *   y 580 - 1036  les héros, un rang par camp (vilains en haut, comme dans l'arène) : pastille du numéro de vote
    *                 (1 à 6, même ordre que voteOrder) à cheval sur le cadre, portrait et nom ; ils sautillent à tour de rôle ;
-   *   y 1160 - 1235 l'instruction (« VOTE DE 1 À 6 EN COMMENTAIRE POUR PARTICIPER ! », deux lignes) et l'heure de clôture.
+   *   y 1050 - 1236 cadre d'instruction : « VOTE DE 1 À 6 EN COMMENTAIRE POUR PARTICIPER ! » et l'heure de clôture.
    */
   private voteCard(vote: Vote, r: ResultData): void {
     const cfg = manifest.staging.reveal;
@@ -221,7 +221,8 @@ export class ResultScene extends Phaser.Scene {
     probe.destroy();
     const tab = Math.ceil(tagH / 2) + 4;
     const rowGap = tab + 6;
-    const bottom = 1114;
+    // Bas des cartes : laisse au cadre d'instruction la place de ses trois lignes au-dessus de la légende (y 1240).
+    const bottom = 1036;
     const rowH = Math.min(300, Math.floor((bottom - top - tab - (rows.length - 1) * rowGap) / Math.max(1, rows.length)));
     const gap = 14;
     const tiles: Phaser.GameObjects.Container[] = [];
@@ -265,29 +266,44 @@ export class ResultScene extends Phaser.Scene {
       });
     });
 
-    // Une seule ligne d'instruction, avec la bulle de commentaire, et l'heure de clôture du vote.
-    const callY = 1182;
-    const close = vote.close && cfg.voteCloses ? fill(cfg.voteCloses, { time: vote.close.replace(':', ' H ') }) : '';
+    // Cadre d'instruction (retour de Clément du 01/12/2026) : bulle à gauche, « VOTE DE 1 À 6 EN COMMENTAIRE /
+    // POUR PARTICIPER ! » puis l'heure de clôture, le tout centré dans le cadre avec sa marge intérieure.
+    // Sans heure fournie (aperçu sans arc), l'heure de clôture par défaut des arcs.
+    const closeAt = vote.close ?? DEFAULT_VOTE_CLOSE;
+    const close = cfg.voteCloses ? fill(cfg.voteCloses, { time: closeAt.replace(':', ' H ') }) : '';
+    const frameTop = bottom + 14;
+    const frameBottom = SAFE.captionTop - 4;
+    const callY = Math.round((frameTop + frameBottom) / 2);
+    const callH = frameBottom - frameTop;
     const bubbleSize = this.textures.exists('ui_bubble') ? 72 : 0;
-    const callW = band.w - 2 * FRAME_INSET.x - 24 - bubbleSize - (bubbleSize ? 16 : 0);
-    const call = this.add.text(0, callY - (close ? 20 : 0), fill(cfg.talentCall, { n: vote.heroes.length }), textStyle(38, '#ffe14a', { align: 'center' })).setOrigin(0.5);
-    // Marge franche à l'intérieur de la bordure en pain d'épice (le texte ne doit jamais la toucher).
-    this.fitWidth(call, callW - 64);
-    const sub = close ? this.add.text(0, callY + 30, close, textStyle(24, '#ffffff', { align: 'center' })).setOrigin(0.5) : undefined;
-    if (sub) this.fitWidth(sub, callW - 20);
+    const padX = FRAME_INSET.x + 22;
+    const textMaxW = band.w - 2 * padX - bubbleSize - (bubbleSize ? 20 : 0);
+    const call = this.add.text(0, 0, fill(cfg.talentCall, { n: vote.heroes.length }), textStyle(32, '#ffe14a', { align: 'center', lineSpacing: 2 })).setOrigin(0.5);
+    this.fitWidth(call, textMaxW);
+    const sub = close ? this.add.text(0, 0, close, textStyle(22, '#ffffff', { align: 'center' })).setOrigin(0.5) : undefined;
+    if (sub) this.fitWidth(sub, textMaxW);
+    // Hauteur du texte limitée à l'intérieur du cadre.
+    const innerH = callH - 2 * FRAME_INSET.y;
+    const gapY = sub ? 4 : 0;
+    const textH = call.displayHeight + (sub ? sub.displayHeight + gapY : 0);
+    if (textH > innerH) {
+      const k = innerH / textH;
+      call.setScale(call.scale * k);
+      sub?.setScale(sub.scale * k);
+    }
+    const blockH = call.displayHeight + (sub ? sub.displayHeight + gapY : 0);
     const textW = Math.max(call.displayWidth, sub?.displayWidth ?? 0);
-    const groupW = bubbleSize + (bubbleSize ? 16 : 0) + textW;
+    const groupW = bubbleSize + (bubbleSize ? 20 : 0) + textW;
     const textX = CX - groupW / 2 + groupW - textW / 2;
-    call.setX(textX);
-    sub?.setX(textX);
+    call.setPosition(textX, callY - blockH / 2 + call.displayHeight / 2);
+    sub?.setPosition(textX, callY + blockH / 2 - sub.displayHeight / 2);
     const callItems: Phaser.GameObjects.GameObject[] = [call, ...(sub ? [sub] : [])];
     if (bubbleSize) {
       const bubble = this.add.image(CX - groupW / 2 + bubbleSize / 2, callY, 'ui_bubble');
       fitIcon(bubble, bubbleSize);
       callItems.push(bubble);
-      this.tweens.add({ targets: bubble, y: callY - 8, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: bubble, y: callY - 6, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
-    const callH = Math.min(120, Math.max(call.displayHeight + (sub ? sub.displayHeight + 8 : 0), bubbleSize) + 2 * FRAME_INSET.y + 8);
     const callFrame = goldFrame(this, CX, callY, band.w, callH);
     if (callFrame) callItems.unshift(callFrame.setDepth(-1));
     else if (cfg.textBacking) callItems.unshift(this.backing(CX, callY, band.w, callH));
