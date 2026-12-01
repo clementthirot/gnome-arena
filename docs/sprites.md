@@ -554,3 +554,8 @@ avait des bras en brindilles, et le Grunch n'avait pas de vrais nuages au-dessus
   seed 7303 posé sur 48 px puis `animate-with-text-v3` 9 images, seed 7321) au-dessus de chaque cible qui boude ;
   `fx/gloom_big.png` (gros nuage triste, pluie et petit éclair, pixen 64 px seed 7311, animé seed 7322) au-dessus de la
   zone du sort. Sans `art.gloom`, les nuages dessinés par code restent.
+- Mr Fridge : état « gros bras en neige » du personnage hero_glacon (`create-character-state`, seed 4120 :
+  « thick, chunky, round arms made of packed snow, with big round snow-ball fists »), nouveau personnage
+  df7d0e4b-b861-4eb8-9866-e3fbeaa75103. Les gabarits perdaient ou amincissaient les bras : course, marche, garde, coup de
+  poing (hit 3) et mort (il s'écroule en tas de neige, le chapeau tombe) sont en v3, 8 directions, seeds 7501 à 7505 ;
+  cheer (`jumping-1`), toast et sulk au sud. Cases de 92 px, taille 41 → 59 (même échelle), `headCut` 0.5 inchangé.
