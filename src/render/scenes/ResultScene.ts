@@ -1,7 +1,7 @@
 // Fin de manche (journée en 5 manches) : victoire et célébration courte dans l'arène (ArenaScene, le point s'ajoute au
 // compteur de la série), le rideau en pain d'épice se ferme sur « VOTE EN COMMENTAIRE » incrusté dans son pan haut
 // (temps de lecture), puis se rouvre sur la carte de vote de la journée, toute dans la zone sûre des réseaux sociaux :
-//   « QUEL HÉROS MÉRITE SON TALENT CACHÉ ? », le score de la série, les héros de l'arc (portrait, nom en grand) qui
+//   « QUEL HÉROS DÉBLOQUE DEMAIN SON TALENT CACHÉ ? », le score de la série, les héros de l'arc (portrait, nom en grand) qui
 //   sautillent à tour de rôle, une seule ligne d'instruction « ÉCRIS LE NOM DE TON HÉROS ! » et l'heure de clôture ;
 //   fin : un rideau se ferme puis se rouvre sur la première image de la vidéo : elle boucle.
 // Le vote se fait par nom, sur les cinq vidéos de la journée ; c'est la défaite de la série qui décide quel camp reçoit
@@ -181,11 +181,11 @@ export class ResultScene extends Phaser.Scene {
 
   /**
    * Carte de vote de la journée, toute dans la zone sûre :
-   *   y 250 - 440   « QUEL HÉROS MÉRITE SON TALENT CACHÉ ? » dans sa plaque ;
+   *   y 250 - 440   « QUEL HÉROS DÉBLOQUE DEMAIN SON TALENT CACHÉ ? » dans sa plaque ;
    *   y 450 - 570   le panneau de score du combat (« 0 – 1 », vilains à gauche) et « MANCHE 1 SUR 5 » ;
    *   y 580 - 1114  les héros, un rang par camp (vilains en haut, comme dans l'arène) : pastille du numéro de vote
    *                 (1 à 6, même ordre que voteOrder) à cheval sur le cadre, portrait et nom ; ils sautillent à tour de rôle ;
-   *   y 1160 - 1235 une seule ligne d'instruction (« VOTE DE 1 À 6 EN COMMENTAIRE ! ») et l'heure de clôture.
+   *   y 1160 - 1235 l'instruction (« VOTE DE 1 À 6 EN COMMENTAIRE POUR PARTICIPER ! », deux lignes) et l'heure de clôture.
    */
   private voteCard(vote: Vote, r: ResultData): void {
     const cfg = manifest.staging.reveal;

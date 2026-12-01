@@ -302,6 +302,10 @@ function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof res
  */
 function cryCard(ctx: OpeningContext, cry: string, ms: number): void {
   const { scene } = ctx;
+  // Panneaux peints en pain d'épice (thème Noël) : ils remplacent les étiquettes de texte, tour à tour.
+  const cryKey = cry === manifest.staging.hook.cry && scene.textures.exists('ui_signCry') ? 'ui_signCry' : undefined;
+  const brawlKey = scene.textures.exists('ui_signBrawl') ? 'ui_signBrawl' : undefined;
+  if (cryKey || brawlKey) return signCards(ctx, cry, ms, cryKey, brawlKey);
   const t = labelCard(scene, cry, TEXT.L, '#ffe14a', 700, ctx.uiDepth + 70);
   const s0 = t.scale;
   sound.play('badge_in');
@@ -316,6 +320,44 @@ function cryCard(ctx: OpeningContext, cry: string, ms: number): void {
     go.setScale(fit * 1.6);
     scene.tweens.add({ targets: go, scale: fit, alpha: 1, duration: 220, ease: 'Quad.easeOut' });
     scene.tweens.add({ targets: go, alpha: 0, delay: 900, duration: 240, onComplete: () => go.destroy() });
+  });
+}
+
+/**
+ * Les deux panneaux d'affichage en pain d'épice (Clément, 01/12/2026) : le premier (« LE PÈRE NOËL A DISPARU ») tombe
+ * du haut de l'écran et se balance sur ses piquets ; `ms` plus tard il est chassé vers le haut et le second
+ * (« BAGARRE GÉNÉRALE ! », en étoile) éclate au centre avec le gong. Un panneau sans image retombe sur l'étiquette.
+ * Échelle entière (1 pixel d'art = 4 px écran, réduite si le panneau dépasse SAFE.centered).
+ */
+function signCards(ctx: OpeningContext, cry: string, ms: number, cryKey: string | undefined, brawlKey: string | undefined): void {
+  const { scene } = ctx;
+  const depth = ctx.uiDepth + 70;
+  const y = 720;
+  const fit = (img: Phaser.GameObjects.Image) => img.setScale(Math.min(4, Math.floor(((SAFE.centered.w - 20) / img.width) * 2) / 2));
+  let first: Phaser.GameObjects.GameObject;
+  if (cryKey) {
+    const sign = fit(scene.add.image(CX, -300, cryKey).setDepth(depth));
+    sign.setAngle(-6);
+    scene.tweens.add({ targets: sign, y, duration: 320, ease: 'Back.easeOut' });
+    scene.tweens.add({ targets: sign, angle: { from: -6, to: 3 }, duration: 260, delay: 320, yoyo: true, ease: 'Sine.easeInOut', onComplete: () => sign.setAngle(0) });
+    first = sign;
+  } else {
+    const t = labelCard(scene, cry, TEXT.L, '#ffe14a', 700, depth);
+    scene.tweens.add({ targets: t, alpha: 1, duration: 200 });
+    first = t;
+  }
+  sound.play('badge_in');
+  scene.time.delayedCall(ms, () => {
+    scene.tweens.add({ targets: first, y: -320, alpha: 0, duration: 220, ease: 'Quad.easeIn', onComplete: () => first.destroy() });
+    sound.play('gong');
+    scene.cameras.main.shake(160, 0.006);
+    let go: Phaser.GameObjects.Image | Phaser.GameObjects.Container;
+    if (brawlKey) go = fit(scene.add.image(CX, y + 20, brawlKey).setDepth(depth + 1).setAngle(-4).setAlpha(0));
+    else go = labelCard(scene, manifest.staging.hook.brawl, TEXT.XL, '#ff8080', 760, depth + 1).setAngle(-4);
+    const s = go.scale;
+    go.setScale(s * 0.3);
+    scene.tweens.add({ targets: go, scale: s, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+    scene.tweens.add({ targets: go, alpha: 0, scale: s * 1.15, delay: 1000, duration: 240, onComplete: () => go.destroy() });
   });
 }
 

@@ -3876,6 +3876,8 @@
         "bubble": "sprites/themes/noel/ui/comment_bubble.png",
         "curtainPortrait": "sprites/themes/noel/ui/curtain_frame.png",
         "curtainGarland": "sprites/themes/noel/ui/curtain_garland.png",
+        "signCry": "sprites/themes/noel/ui/sign_cry.png",
+        "signBrawl": "sprites/themes/noel/ui/sign_brawl.png",
         "curtainStyle": "gingerbread",
         "cloudFall": "snow",
         "slice": [
@@ -4236,7 +4238,9 @@
         "dryAfter": 3
       },
       "juice": {
-        "shotLitter": "shards"
+        "shotLitter": "trinkets",
+        "litterAlpha": 0.5,
+        "maxShotLitter": 24
       }
     }
   }

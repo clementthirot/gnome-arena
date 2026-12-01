@@ -360,7 +360,7 @@
   },
   {
     "id": "fir_sprout",
-    "label": "UNE HAIE DE SAPINS POUSSE !",
+    "label": "UN MUR DE SAPINS POUSSE !",
     "weight": 3,
     "biomes": [
       "noel"
@@ -375,12 +375,12 @@
       {
         "type": "obstacle",
         "radius": 11,
-        "duration": 10,
-        "max": 7,
+        "duration": 9,
+        "max": 10,
         "visual": "fir_tree",
-        "count": 7,
-        "spread": 32,
-        "layout": "row"
+        "count": 10,
+        "spread": 20,
+        "layout": "wall"
       },
       {
         "type": "knockback",

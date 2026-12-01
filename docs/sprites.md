@@ -501,3 +501,19 @@ sur PixelLab ; d'ici là, images existantes recolorées (champ `recolor`, qui ac
 
 Visuels à générer après la DA de Clément : La Patate Raclette (et ses petites patates en trois tailles), DJ Grelot,
 Mr Fridge en boule, Chad en mode Giga (aujourd'hui copie noir et blanc), danse et bouderie partagées.
+
+## Panneaux de fin de scénette (PixelLab, 01/12/2026)
+
+« LE PÈRE NOËL A DISPARU » puis « BAGARRE GÉNÉRALE ! » ne sont plus des étiquettes de texte : deux panneaux peints
+(`art.menu.signCry`, `art.menu.signBrawl`, `signCards` dans src/render/reveal.ts), affichés tour à tour. Le fond vient de
+PixelLab (`create-image-pixen` 192 × 112, vue `side`, sans fond, contour noir, détail moyen) ; le lettrage en glaçage a
+été posé ensuite pixel par pixel avec Pixelify Sans Bold (16 px pour le premier, 18 px pour le second, contours
+dilatés). Changer le texte = refaire le lettrage sur le fond vierge (mêmes seeds). Un titre de scénette différent de
+`staging.hook.cry` garde l'étiquette de texte.
+
+| Fichier (sous `sprites/themes/noel/`) | Seed | Prompt |
+| --- | --- | --- |
+| ui/sign_cry.png | 7301 | blank wide horizontal gingerbread cookie signboard, brown gingerbread biscuit board with thick white icing piped border and icing swirls in the corners, small holly sprig with red berries on top corner, two red and white candy cane posts below, empty plain center for text, Christmas, front view, flat |
+| ui/sign_brawl.png | 7311 | blank jagged starburst shaped gingerbread cookie sign, brown gingerbread biscuit explosion shape with spiky points, thick red and white icing piped border, little gumdrops and candy pieces on the points, empty plain center for text, Christmas, comic action sign, front view, flat |
+
+2 générations.

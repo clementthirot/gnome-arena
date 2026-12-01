@@ -102,6 +102,28 @@ function coalCrumbs(i: number): HTMLCanvasElement {
   return pixelCanvas(7, 5, sets[i % sets.length]);
 }
 
+/**
+ * Petits objets de Noël tombés au sol (shotLitter « trinkets », Clément 01/12/2026) : mini bonnets, brin de houx,
+ * étoile, sucre d'orge, nœud, miette de charbon. 4 à 5 pixels de jeu, posés en transparence (juice.litterAlpha)
+ * pour ne pas encombrer le terrain. Les lutins (boules) sèment plutôt bonnets, houx et étoiles ; les vilains
+ * (charbon) des miettes, des sucres d'orge cassés et des nœuds.
+ */
+const TRINKETS: Record<'gnomes' | 'goblins', [number, number, string][][]> = (() => {
+  const R = '#d8282e';
+  const W = '#f4f8ff';
+  const G = '#2f9a48';
+  const Y = '#ffe14a';
+  const O = '#ffb020';
+  const C = '#2a2630';
+  const bonnet = (c: string): [number, number, string][] => [[3, 0, W], [2, 1, c], [1, 2, c], [2, 2, c], [0, 3, W], [1, 3, W], [2, 3, W]];
+  const holly: [number, number, string][] = [[0, 1, G], [1, 0, G], [1, 1, G], [3, 1, G], [4, 0, G], [3, 0, G], [2, 2, R]];
+  const star: [number, number, string][] = [[2, 0, Y], [0, 1, Y], [1, 1, Y], [2, 1, O], [3, 1, Y], [4, 1, Y], [1, 2, Y], [3, 2, Y]];
+  const cane: [number, number, string][] = [[1, 0, W], [2, 0, R], [0, 1, R], [3, 1, W], [0, 2, W], [0, 3, R]];
+  const bow: [number, number, string][] = [[0, 0, R], [0, 1, R], [1, 1, Y], [2, 0, R], [2, 1, R], [1, 2, R]];
+  const coal: [number, number, string][] = [[1, 0, C], [0, 1, C], [1, 1, '#4a4652'], [2, 1, C], [3, 2, C]];
+  return { gnomes: [bonnet(R), bonnet(G), holly, star], goblins: [coal, cane, bow, bonnet(G)] };
+})();
+
 export class Juice {
   private readonly status: Phaser.GameObjects.Graphics;
   private readonly litterGfx: Phaser.GameObjects.Graphics;
@@ -124,6 +146,16 @@ export class Juice {
       if (scene.textures.exists(key)) scene.textures.remove(key);
       scene.textures.addCanvas(key, puddleCanvas(10 + i * 2, 6 + i));
       this.puddleKeys.push(key);
+    }
+    if (config.shotLitter === 'trinkets') {
+      for (const team of ['gnomes', 'goblins'] as const)
+        TRINKETS[team].forEach((px, i) => {
+          const key = `litter_${team}_${i}`;
+          if (scene.textures.exists(key)) scene.textures.remove(key);
+          const w = Math.max(...px.map(([x]) => x)) + 1;
+          const h = Math.max(...px.map(([, y]) => y)) + 1;
+          scene.textures.addCanvas(key, pixelCanvas(w, h, px));
+        });
     }
     if (config.shotLitter === 'shards') {
       for (let i = 0; i < SHARD_VARIANTS; i++) {
@@ -191,13 +223,16 @@ export class Juice {
       angle: (rand() < 0.5 ? -1 : 1) * (90 + rand() * 120),
       duration: 450,
       ease: 'Sine.easeIn',
-      onComplete: () => img.setDepth(-414),
+      onComplete: () => {
+        img.setDepth(-414);
+        this.scene.tweens.add({ targets: img, alpha: this.config.litterAlpha, duration: 300 });
+      },
     });
   }
 
   /**
-   * Débris d'un tir raté : flèche plantée (thème de base) ou, en thème Noël, éclats de boule (lutins) ou miettes de
-   * charbon (vilains) avec une bouffée de neige. Les débris de tir ont leur propre plafond : les bonnets gardent le leur.
+   * Débris d'un tir raté : flèche plantée (thème de base) ou, en thème Noël, un petit objet de Noël en transparence
+   * (« trinkets ») ou des éclats de boule / miettes de charbon (« shards »), avec une bouffée de neige. Les débris de tir ont leur propre plafond : les bonnets gardent le leur.
    */
   shotDebris(x: number, y: number, dirX: number, dirY: number, team: 'gnomes' | 'goblins'): void {
     if (this.config.shotLitter === 'arrow') return this.plantArrow(x, y, dirX, dirY);
@@ -211,10 +246,15 @@ export class Juice {
     }
     if (this.config.maxShotLitter <= 0) return;
     const kind = team === 'gnomes' ? 'bauble' : 'coal';
+    const key =
+      this.config.shotLitter === 'trinkets'
+        ? `litter_${team}_${Math.floor(rand() * TRINKETS[team].length)}`
+        : `litter_${kind}_${Math.floor(rand() * SHARD_VARIANTS)}`;
     const img = this.scene.add
-      .image(Math.round(x) * S, Math.round(y) * S, `litter_${kind}_${Math.floor(rand() * SHARD_VARIANTS)}`)
+      .image(Math.round(x) * S, Math.round(y) * S, key)
       .setScale(S)
       .setDepth(-414)
+      .setAlpha(this.config.litterAlpha)
       .setFlipX(rand() < 0.5);
     this.shotLitter.push(img);
     // Le plus ancien s'enfonce dans la neige.

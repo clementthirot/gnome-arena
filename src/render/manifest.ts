@@ -405,11 +405,11 @@ const StagingSchema = z.object({
     /** Texte incrusté dans le pan haut du rideau qui ferme le combat (épisode officiel ; {n} = nombre de héros). */
     curtainVote: z.string().default('VOTE DE 1 À {n}\nEN COMMENTAIRE'),
     /** Titre de la carte de vote de la journée. */
-    talentTitle: z.string().default('QUEL HÉROS MÉRITE\nSON TALENT CACHÉ ?'),
+    talentTitle: z.string().default('QUEL HÉROS DÉBLOQUE\nDEMAIN SON TALENT CACHÉ ?'),
     /** Ligne sous chaque héros de la carte de vote ({hero}, {kills}). */
     talentLine: z.string().default('{kills} K.O.'),
     /** La seule ligne d'instruction de la carte de vote (vote par numéro, {n} = nombre de héros). */
-    talentCall: z.string().default('VOTE DE 1 À {n} EN COMMENTAIRE !'),
+    talentCall: z.string().default('VOTE DE 1 À {n} EN COMMENTAIRE\nPOUR PARTICIPER !'),
     /** Heure de clôture sous l'instruction ({time}) ; vide : rien. */
     voteCloses: z.string().default('VOTE OUVERT JUSQU\'À {time}'),
     /** Titre qui ouvre la partie vote, après le MVP. */
@@ -605,9 +605,12 @@ const StagingSchema = z.object({
     maxLitter: z.number().int().min(0).default(60),
     /**
      * Débris des tirs ratés : « arrow » (flèche plantée, thème de base) ou « shards » (éclats de boule de Noël pour les
-     * lutins, miettes de charbon pour les vilains, bouffée de neige à l'impact).
+     * lutins, miettes de charbon pour les vilains, bouffée de neige à l'impact) ou « trinkets » (petits objets de Noël :
+     * mini bonnets, houx, étoile, sucre d'orge, nœud ; Clément 01/12/2026).
      */
-    shotLitter: z.enum(['arrow', 'shards']).default('arrow'),
+    shotLitter: z.enum(['arrow', 'shards', 'trinkets']).default('arrow'),
+    /** Opacité des débris de tir et des bonnets perdus une fois au sol (1 : opaques). */
+    litterAlpha: z.number().min(0).max(1).default(1),
     /** Plafond des débris de tir au sol (tampon circulaire : le plus ancien s'enfonce dans la neige). */
     maxShotLitter: z.number().int().min(0).default(40),
     /** Probabilité qu'une unité vaincue perde son bonnet ou son casque. */
@@ -775,6 +778,13 @@ export const ManifestSchema = z.object({
           curtainPortrait: z.string().optional(),
           /** Guirlande répétée dans la bande à double liseré du pan bas du rideau, sinon bande unie. */
           curtainGarland: z.string().optional(),
+          /**
+           * Panneaux de fin de scénette (Clément, 01/12/2026) : images qui remplacent les étiquettes de texte, avec leur
+           * texte peint dedans. signCry ne sert que si le titre est celui du thème (staging.hook.cry) ; signBrawl
+           * remplace « BAGARRE GÉNÉRALE ! ».
+           */
+          signCry: z.string().optional(),
+          signBrawl: z.string().optional(),
           /**
            * Matière du rideau : « pattern » (fond sombre, motif du thème qui défile, liserés dorés) ou « gingerbread »
            * (pâte de pain d'épice dessinée en pixels, bordures en glaçage blanc, demande de Clément du 30/11/2026).

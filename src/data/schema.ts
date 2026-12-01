@@ -343,11 +343,12 @@ const ObstacleEffect = z.object({
   max: z.number().int().positive().default(2),
   /**
    * Plusieurs obstacles à la fois (positions fixes, sans tirage) : `ring` en cercle de rayon `spread` autour du point,
-   * `row` en haie horizontale espacée de `spread` (en travers de la route entre les deux camps).
+   * `row` en haie horizontale espacée de `spread` (en travers de la route entre les deux camps), `wall` en mur serré
+   * collé à un bord du terrain (côté du point visé), qui ne laisse qu'un passage de l'autre côté.
    */
   count: z.number().int().positive().default(1),
   spread: z.number().min(0).default(0),
-  layout: z.enum(['ring', 'row']).default('ring'),
+  layout: z.enum(['ring', 'row', 'wall']).default('ring'),
   visual: visualKey,
 });
 
