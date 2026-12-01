@@ -470,3 +470,14 @@ Visuels manquants, à générer seulement après validation :
 3. Gros Glaçon en boule : une animation de rotation (aujourd'hui le sprite debout qui tourne).
 4. Animations de signature : Triple T qui arme sa batte, mage bras levés, Mimique bouche ouverte, Karl mâchoire carrée
    et regard de côté (aujourd'hui des poses par déformation du sprite et des particules).
+
+### Incidents de Noël (01/12/2026)
+
+`create-image-pixen`, sans fond, `outline: single color black outline`, `detail: medium detail`.
+
+| Fichier (sous `sprites/themes/noel/`) | Clé | Taille / seed | Prompt |
+| --- | --- | --- | --- |
+| fx/yule_log.png | `effects.yule_log` (`anchor: "roll"`, bûche qui dévale) | 32, vue `low top-down`, seed 7101 | Christmas yule log, a thick round brown birch wood log lying on its side, bark texture, snow on top, small holly sprig with red berries |
+| fx/fir_tree.png | `effects.fir_tree` (sapin obstacle, src/render/arena/obstacles.ts) | 48, vue `side`, seed 7111 | small snowy Christmas fir tree, dark green pine branches with snow, red baubles and a little gold star on top, sprouting from the ground |
+| fx/mistletoe.png | `effects.mistletoe_hearts` (sous le gui) | 32, vue `side`, seed 7121 | sprig of mistletoe hanging from a red ribbon bow, green leaves and white berries, Christmas decoration |
+| acc/turkey.png (réutilisée) | `effects.roast_turkey` (`anchor: "fly"`, dinde servie) | — | — |
