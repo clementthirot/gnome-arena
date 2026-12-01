@@ -50,6 +50,9 @@ const KEEP = new Set(['LISEZMOI.md']);
 /** Supprime les .mp3/.ogg/.wav de public/audio/ que library.json ne référence plus. */
 export function pruneUnreferenced(lib: Library): string[] {
   const referenced = new Set(Object.values(lib).flatMap((e) => e.files));
+  // Fichiers posés à la main dans le manifeste (musiques de Clément…) : jamais supprimés.
+  const m = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as Record<string, Record<string, { files?: string[] }>>;
+  for (const sec of [m.music, m.sfx]) for (const slot of Object.values(sec ?? {})) for (const f of slot.files ?? []) referenced.add(f);
   const removed: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {

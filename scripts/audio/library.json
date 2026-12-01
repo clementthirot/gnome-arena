@@ -10,51 +10,48 @@
     "files": [
       "sfx/announce_1.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#announce)"
+    "source": "Kenney music-jingles (CC0, https://kenney.nl/assets/music-jingles) : music-jingles/Audio/8-Bit jingles/jingles_NES09.ogg (filtre lowpass=f=3500)"
   },
   "arrow": {
     "files": [
       "sfx/arrow_1.mp3",
-      "sfx/arrow_2.mp3",
-      "sfx/arrow_3.mp3",
-      "sfx/arrow_4.mp3"
+      "sfx/arrow_2.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#arrow)"
+    "source": "Kenney rpg-audio (CC0, https://kenney.nl/assets/rpg-audio) : rpg-audio/Audio/cloth2.ogg, rpg-audio/Audio/cloth4.ogg (filtre highpass=f=250,lowpass=f=4000)"
   },
   "arrow_hit": {
     "files": [
       "sfx/arrow_hit_1.mp3",
       "sfx/arrow_hit_2.mp3",
-      "sfx/arrow_hit_3.mp3",
-      "sfx/arrow_hit_4.mp3"
+      "sfx/arrow_hit_3.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#arrow_hit)"
+    "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactWood_light_000.ogg, impact-sounds/Audio/impactWood_light_002.ogg, impact-sounds/Audio/impactWood_light_004.ogg (+3 demi-tons, filtre highpass=f=150)"
   },
   "badge_in": {
     "files": [
       "sfx/badge_in_1.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#badge_in)"
+    "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/maximize_007.ogg"
   },
   "bat_swing": {
     "files": [
       "sfx/bat_swing_1.mp3",
       "sfx/bat_swing_2.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#bat_swing)"
+    "source": "Kenney rpg-audio (CC0, https://kenney.nl/assets/rpg-audio) : rpg-audio/Audio/cloth1.ogg, rpg-audio/Audio/cloth3.ogg (-3 demi-tons, filtre highpass=f=150)"
   },
   "beep": {
     "files": [
       "sfx/beep_1.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#beep)"
+    "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/glass_002.ogg (-5 demi-tons)"
   },
   "bonk": {
     "files": [
       "sfx/bonk_1.mp3",
       "sfx/bonk_2.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#bonk)"
+    "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactWood_medium_002.ogg, impact-sounds/Audio/impactWood_medium_003.ogg (+7 demi-tons, filtre highpass=f=150)"
   },
   "boo": {
     "files": [
@@ -72,28 +69,32 @@
   },
   "cry_elf": {
     "files": [
-      "sfx/cry_elf_1.mp3",
-      "sfx/cry_elf_2.mp3",
-      "sfx/cry_elf_3.mp3",
-      "sfx/cry_elf_4.mp3"
+      "voice/cry_elf_1.mp3",
+      "voice/cry_elf_2.mp3",
+      "voice/cry_elf_3.mp3",
+      "voice/cry_elf_4.mp3",
+      "voice/cry_elf_5.mp3",
+      "voice/cry_elf_6.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cry_elf)"
+    "source": "Création de Clément (01/12/2026), droits du projet : scripts/audio/sources/sfx-minions.mp3, cris 1, 2, 3, 4, 5, 6 transposés de +7 demi-tons (varispeed, npm run audio:voices)"
   },
   "cry_villain": {
     "files": [
-      "sfx/cry_villain_1.mp3",
-      "sfx/cry_villain_2.mp3",
-      "sfx/cry_villain_3.mp3",
-      "sfx/cry_villain_4.mp3"
+      "voice/cry_villain_1.mp3",
+      "voice/cry_villain_2.mp3",
+      "voice/cry_villain_3.mp3",
+      "voice/cry_villain_4.mp3",
+      "voice/cry_villain_5.mp3",
+      "voice/cry_villain_6.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cry_villain)"
+    "source": "Création de Clément (01/12/2026), droits du projet : scripts/audio/sources/sfx-minions.mp3, cris 1, 2, 3, 4, 5, 6 transposés de -3 demi-tons (varispeed, npm run audio:voices)"
   },
   "ding": {
     "files": [
       "sfx/ding_1.mp3",
       "sfx/ding_2.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ding)"
+    "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/glass_001.ogg, interface-sounds/Audio/glass_003.ogg"
   },
   "explosion": {
     "files": [
@@ -104,21 +105,22 @@
   },
   "gift_open": {
     "files": [
-      "sfx/gift_open_1.mp3"
+      "sfx/gift_open_1.mp3",
+      "sfx/gift_open_2.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gift_open)"
+    "source": "Kenney casino-audio (CC0, https://kenney.nl/assets/casino-audio) : casino-audio/Audio/cards-pack-open-1.ogg, casino-audio/Audio/cards-pack-open-2.ogg (filtre highpass=f=300,lowpass=f=4000)"
   },
   "giga": {
     "files": [
       "sfx/giga_1.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#giga)"
+    "source": "Kenney music-jingles (CC0, https://kenney.nl/assets/music-jingles) : music-jingles/Audio/8-Bit jingles/jingles_NES12.ogg (filtre lowpass=f=3500)"
   },
   "gong": {
     "files": [
       "sfx/gong_1.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gong)"
+    "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactBell_heavy_000.ogg"
   },
   "hail": {
     "files": [
@@ -127,7 +129,7 @@
       "sfx/hail_3.mp3",
       "sfx/hail_4.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#hail)"
+    "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactGlass_light_000.ogg, impact-sounds/Audio/impactGlass_light_002.ogg, impact-sounds/Audio/impactGlass_light_003.ogg, impact-sounds/Audio/impactGlass_light_004.ogg (filtre lowpass=f=5000)"
   },
   "heavy": {
     "files": [
@@ -136,7 +138,7 @@
       "sfx/heavy_3.mp3",
       "sfx/heavy_4.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#heavy)"
+    "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactPunch_medium_000.ogg, impact-sounds/Audio/impactPunch_medium_001.ogg, impact-sounds/Audio/impactPunch_medium_003.ogg, impact-sounds/Audio/impactPunch_medium_004.ogg (+2 demi-tons, filtre highpass=f=150)"
   },
   "hit": {
     "files": [
@@ -145,7 +147,7 @@
       "sfx/hit_3.mp3",
       "sfx/hit_4.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#hit)"
+    "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/impactGeneric_light_000.ogg, impact-sounds/Audio/impactGeneric_light_002.ogg, impact-sounds/Audio/impactGeneric_light_003.ogg, impact-sounds/Audio/impactGeneric_light_004.ogg (filtre highpass=f=150)"
   },
   "ko_hero": {
     "files": [
@@ -160,7 +162,7 @@
       "sfx/land_3.mp3",
       "sfx/land_4.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#land)"
+    "source": "Kenney impact-sounds (CC0, https://kenney.nl/assets/impact-sounds) : impact-sounds/Audio/footstep_snow_000.ogg, impact-sounds/Audio/footstep_snow_001.ogg, impact-sounds/Audio/footstep_snow_002.ogg, impact-sounds/Audio/footstep_snow_003.ogg (filtre highpass=f=120,lowpass=f=6000)"
   },
   "laser": {
     "files": [
@@ -225,7 +227,7 @@
       "sfx/tick_1.mp3",
       "sfx/tick_2.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#tick)"
+    "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/click_002.ogg, interface-sounds/Audio/click_003.ogg"
   },
   "transform": {
     "files": [
@@ -239,14 +241,14 @@
       "sfx/vote_pop_1.mp3",
       "sfx/vote_pop_2.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#vote_pop)"
+    "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/drop_002.ogg, interface-sounds/Audio/drop_003.ogg"
   },
   "whoosh": {
     "files": [
       "sfx/whoosh_1.mp3",
       "sfx/whoosh_2.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#whoosh)"
+    "source": "Kenney rpg-audio (CC0, https://kenney.nl/assets/rpg-audio) : rpg-audio/Audio/cloth1.ogg, rpg-audio/Audio/cloth3.ogg (filtre highpass=f=200)"
   },
   "wind": {
     "files": [

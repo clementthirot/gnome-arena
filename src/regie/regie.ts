@@ -872,7 +872,7 @@ function soundSection(): HTMLElement {
   s.append(el('p', { class: 'muted' }, 'Volumes de ce navigateur (aperçu et enregistrements faits ici). Écouter chaque son, noter ceux à remplacer : ', listen, '.'));
   const base = audioManifest.mix;
   const levels: MixLevels = loadMixOverride();
-  const rows: [keyof MixLevels, string, number][] = [['master', 'Général', 1], ...SOUND_CATEGORIES.map((c) => [c, CATEGORY_LABEL[c], c === 'music' ? 1 : 2] as [keyof MixLevels, string, number])];
+  const rows: [keyof MixLevels, string, number][] = [['master', 'Général', 1], ...SOUND_CATEGORIES.map((c) => [c, CATEGORY_LABEL[c], 2] as [keyof MixLevels, string, number])];
   const inputs: [keyof MixLevels, HTMLInputElement, number][] = [];
   for (const [key, label, max] of rows) {
     const { node, input } = slider(label, levels[key] ?? base[key], 0.01, 0, max, percent);

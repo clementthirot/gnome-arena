@@ -29,7 +29,7 @@ const AudioManifestSchema = z.object({
   mix: z
     .object({
       master: z.number().min(0).max(1).default(0.5),
-      music: z.number().min(0).max(1).default(0.18),
+      music: z.number().min(0).max(2).default(1),
       sfx: z.number().min(0).max(2).default(1),
       voice: z.number().min(0).max(2).default(1),
       ui: z.number().min(0).max(2).default(1),

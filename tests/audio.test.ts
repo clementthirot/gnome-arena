@@ -56,7 +56,7 @@ describe('manifeste audio', () => {
     const t = parseAudioManifest(raw, { music: { combat_metal: { files: ['noel/riff.mp3'] } } });
     expect(t.music.combat_metal.files).toEqual(['noel/riff.mp3']);
     expect(t.music.combat_metal.loop).toBe(true);
-    expect(t.music.combat_chip.files).toEqual([]);
+    expect(t.music.combat_chip.files).toEqual(m.music.combat_chip.files);
     expect(Object.keys(t.sfx)).toEqual(Object.keys(m.sfx));
   });
 });
