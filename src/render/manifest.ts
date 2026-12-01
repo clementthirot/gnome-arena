@@ -799,6 +799,10 @@ export const ManifestSchema = z.object({
        * Nuages du Grunch (PixelLab, animés en boucle) : small au-dessus de chaque cible qui boude, big au-dessus de la
        * zone du sort. frame : côté d'une image de la sheet (px). Absent : nuages dessinés par code.
        */
+      /** Boule disco de DJ Grelot (PixelLab, sheet d'images carrées qui tourne en boucle). Absent : boule dessinée. */
+      discoBall: z
+        .object({ url: z.string(), frame: z.number().int().positive().default(48), fps: z.number().positive().default(10) })
+        .optional(),
       gloom: z
         .object({
           small: z.string(),

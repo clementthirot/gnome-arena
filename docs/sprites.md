@@ -567,3 +567,7 @@ avait des bras en brindilles, et le Grunch n'avait pas de vrais nuages au-dessus
 | fx/crater.png | `staging.juice.crater` (Juice.crater, sous l'explosion `meteor_blast`, 10 s puis fondu) | `create-image-pixen` 64, vue `high top-down`, seed 7401 (essai 7402 écarté : fond parasite) | meteor impact crater in snowy ground, round scorched dark hole with cracked earth, smoking embers and charred rocks in the center, white snow pushed up in a ring around the rim, top-down view, flat |
 
 2 générations.
+- Boule disco de DJ Grelot (`art.discoBall`) : `fx/disco_ball.png`, pixen 32 px seed 7602 (« shiny round silver disco
+  mirror ball… small red Christmas ribbon bow on top »), posée sur 48 px puis `animate-with-text-v3` 9 images seed 7611
+  (elle tourne sur elle-même). Ramenée à 20 px monde sous sa ficelle ; les taches de lumière au sol restent dessinées.
+  Son provisoire : `disco` et `gloom` passent du synthé à deux variantes jsfxr (`scripts/audio/presets.json`).

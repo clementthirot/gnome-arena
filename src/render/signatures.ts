@@ -32,7 +32,7 @@ interface Zone {
   until: number;
   g: Phaser.GameObjects.Graphics;
   lights: Phaser.GameObjects.Graphics;
-  /** Gros nuage PixelLab (art.gloom.big), sinon dessiné dans g. */
+  /** Gros nuage (art.gloom) ou boule disco (art.discoBall) PixelLab, sinon dessinés dans g. */
   cloud?: Phaser.GameObjects.Sprite;
 }
 
@@ -304,7 +304,8 @@ export class SignatureFx {
     const t = this.host.battleTime();
     const g = scene.add.graphics().setDepth(9550);
     const lights = scene.add.graphics().setDepth(0.5);
-    const cloud = e.anim === 'sulk' && scene.anims.exists('gloom_big') ? scene.add.sprite(0, 0, 'gloom_big').setDepth(9550).play('gloom_big') : undefined;
+    const big = e.anim === 'sulk' ? 'gloom_big' : 'disco_ball';
+    const cloud = scene.anims.exists(big) ? scene.add.sprite(0, 0, big).setDepth(9550).play(big) : undefined;
     this.zones.push({ anim: e.anim, x: e.x, y: e.y, radius: e.radius, from: t, until: t + e.duration, g, lights, cloud });
     // Le sort tombe : petit flash à ses couleurs.
     const color = e.anim === 'dance' ? 0xff5ad8 : 0x9a9aaa;
@@ -327,17 +328,22 @@ export class SignatureFx {
     if (z.anim === 'dance') {
       // Ficelle, boule à facettes en damier qui défile (elle tourne), reflets.
       g.lineStyle(sc, 0xd8d8e0, alpha).lineBetween(z.x * sc, (y - 60) * sc, z.x * sc, (y - 6) * sc);
-      const r = 9;
-      g.fillStyle(0x000000, alpha).fillCircle(z.x * sc, y * sc, (r + 1) * sc);
-      const shift = Math.floor(t * 10);
-      for (let fy = -r; fy < r; fy += 2)
-        for (let fx = -r; fx < r; fx += 2) {
-          if (fx * fx + fy * fy > r * r - 2) continue;
-          const k = (((fx + fy) / 2 + shift) % 3 + 3) % 3;
-          g.fillStyle(k === 0 ? 0xffffff : k === 1 ? 0xb8c0d0 : 0x6a7088, alpha).fillRect((z.x + fx) * sc, (y + fy) * sc, 2 * sc, 2 * sc);
-        }
-      // Petit nœud rouge de Noël en haut de la boule.
-      g.fillStyle(0xd83b3b, alpha).fillRect((z.x - 2) * sc, (y - r - 2) * sc, 4 * sc, 2 * sc);
+      if (z.cloud) {
+        // Boule PixelLab (environ 22 px dans l'image) ramenée à 20 px monde ; la ficelle descend jusqu'à son nœud.
+        z.cloud.setPosition(z.x * sc, y * sc).setAlpha(alpha).setScale((20 / 22) * sc);
+      } else {
+        const r = 9;
+        g.fillStyle(0x000000, alpha).fillCircle(z.x * sc, y * sc, (r + 1) * sc);
+        const shift = Math.floor(t * 10);
+        for (let fy = -r; fy < r; fy += 2)
+          for (let fx = -r; fx < r; fx += 2) {
+            if (fx * fx + fy * fy > r * r - 2) continue;
+            const k = (((fx + fy) / 2 + shift) % 3 + 3) % 3;
+            g.fillStyle(k === 0 ? 0xffffff : k === 1 ? 0xb8c0d0 : 0x6a7088, alpha).fillRect((z.x + fx) * sc, (y + fy) * sc, 2 * sc, 2 * sc);
+          }
+        // Petit nœud rouge de Noël en haut de la boule.
+        g.fillStyle(0xd83b3b, alpha).fillRect((z.x - 2) * sc, (y - r - 2) * sc, 4 * sc, 2 * sc);
+      }
       // Taches de lumière qui tournent sur la mêlée.
       for (let k = 0; k < 8; k++) {
         const a = t * 2.2 + (k * Math.PI * 2) / 8;

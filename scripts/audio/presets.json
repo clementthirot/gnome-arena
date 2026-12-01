@@ -3,6 +3,24 @@
   "seed": 1225,
   "defaults": { "maxDuration": 0.95, "filter": "highpass=f=70" },
   "sounds": {
+    "disco": {
+      "desc": "Boule disco de DJ Grelot (provisoire) : arpège carré qui monte, répété, avec une cloche brillante par-dessus.",
+      "maxDuration": 0.9,
+      "layers": [
+        { "wave_type": 0, "p_duty": 0.35, "p_base_freq": 0.42, "p_env_sustain": 0.35, "p_env_decay": 0.25, "p_arp_mod": 0.45, "p_arp_speed": 0.62, "p_repeat_speed": 0.55, "gain": 0.8 },
+        { "wave_type": 2, "p_base_freq": 0.78, "p_env_sustain": 0.08, "p_env_punch": 0.5, "p_env_decay": 0.45, "p_vib_strength": 0.3, "p_vib_speed": 0.6, "delay": 0.12, "gain": 0.45 }
+      ],
+      "variants": [{ "jitter": { "p_env_decay": 0.02 } }, { "semitones": 2, "jitter": { "p_env_decay": 0.02 } }]
+    },
+    "gloom": {
+      "desc": "Nuage du Grunch (provisoire) : note de trombone triste qui glisse vers le grave, pluie sourde dessous.",
+      "maxDuration": 0.9,
+      "layers": [
+        { "wave_type": 1, "p_base_freq": 0.3, "p_freq_ramp": -0.12, "p_env_sustain": 0.45, "p_env_decay": 0.35, "p_vib_strength": 0.25, "p_vib_speed": 0.35, "p_lpf_freq": 0.4, "gain": 0.8 },
+        { "wave_type": 3, "p_base_freq": 0.55, "p_env_sustain": 0.5, "p_env_decay": 0.3, "p_lpf_freq": 0.25, "gain": 0.35 }
+      ],
+      "variants": [{ "jitter": { "p_env_decay": 0.02 } }, { "semitones": -2, "jitter": { "p_env_decay": 0.02 } }]
+    },
     "hit": {
       "desc": "Coup léger feutré : petit « pof » de neige tassée, bruit sombre + pouce grave + clic cartoon.",
       "maxDuration": 0.4,

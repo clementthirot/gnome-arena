@@ -96,6 +96,13 @@
     ],
     "source": "Kenney interface-sounds (CC0, https://kenney.nl/assets/interface-sounds) : interface-sounds/Audio/glass_001.ogg, interface-sounds/Audio/glass_003.ogg"
   },
+  "disco": {
+    "files": [
+      "sfx/disco_1.mp3",
+      "sfx/disco_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#disco)"
+  },
   "explosion": {
     "files": [
       "sfx/explosion_1.mp3",
@@ -115,6 +122,13 @@
       "sfx/giga_1.mp3"
     ],
     "source": "Kenney music-jingles (CC0, https://kenney.nl/assets/music-jingles) : music-jingles/Audio/8-Bit jingles/jingles_NES12.ogg (filtre lowpass=f=3500)"
+  },
+  "gloom": {
+    "files": [
+      "sfx/gloom_1.mp3",
+      "sfx/gloom_2.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gloom)"
   },
   "gong": {
     "files": [

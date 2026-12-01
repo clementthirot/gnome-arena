@@ -50,6 +50,10 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(`${key}_dance`, dj.dance, { frameWidth: dj.frame, frameHeight: dj.frame });
       this.load.spritesheet(`${key}_hype`, dj.hype, { frameWidth: dj.frame, frameHeight: dj.frame });
     }
+    if (manifest.art.discoBall) {
+      const db = manifest.art.discoBall;
+      this.load.spritesheet('disco_ball', db.url, { frameWidth: db.frame, frameHeight: db.frame });
+    }
     if (manifest.art.gloom) {
       const gl = manifest.art.gloom;
       this.load.spritesheet('gloom_small', gl.small, { frameWidth: gl.smallFrame, frameHeight: gl.smallFrame });
@@ -107,6 +111,8 @@ export class BootScene extends Phaser.Scene {
         }
       }
     }
+    if (this.textures.exists('disco_ball') && !this.anims.exists('disco_ball'))
+      this.anims.create({ key: 'disco_ball', frames: this.anims.generateFrameNumbers('disco_ball'), frameRate: manifest.art.discoBall?.fps ?? 10, repeat: -1 });
     // Nuages du Grunch : boucle de pluie.
     for (const k of ['gloom_small', 'gloom_big']) {
       if (this.textures.exists(k) && !this.anims.exists(k))

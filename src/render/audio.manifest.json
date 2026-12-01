@@ -495,22 +495,28 @@
       "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#boo)"
     },
     "disco": {
-      "files": [],
+      "files": [
+        "sfx/disco_1.mp3",
+        "sfx/disco_2.mp3"
+      ],
       "volume": 0.9,
       "note": "Boule disco de DJ Grelot : les vilains se mettent à danser.",
       "category": "sfx",
       "pitch": 0.08,
       "max": 2,
-      "source": "synthé (repli de audio.ts), en attendant un vrai son"
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#disco)"
     },
     "gloom": {
-      "files": [],
+      "files": [
+        "sfx/gloom_1.mp3",
+        "sfx/gloom_2.mp3"
+      ],
       "volume": 0.9,
       "note": "Nuage de déprime du Grunch : les lutins s'assoient pour bouder (petit trombone triste).",
       "category": "sfx",
       "pitch": 0.08,
       "max": 2,
-      "source": "synthé (repli de audio.ts), en attendant un vrai son"
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#gloom)"
     },
     "potato_plop": {
       "files": [],

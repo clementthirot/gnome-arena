@@ -2896,6 +2896,11 @@
         "smallFrame": 48,
         "bigFrame": 64,
         "fps": 8
+      },
+      "discoBall": {
+        "url": "sprites/themes/noel/fx/disco_ball.png",
+        "frame": 48,
+        "fps": 10
       }
     },
     "staging": {
@@ -3249,7 +3254,9 @@
       },
       "juice": {
         "shotLitter": "trinkets",
-        "crater": { "url": "sprites/themes/noel/fx/crater.png" },
+        "crater": {
+          "url": "sprites/themes/noel/fx/crater.png"
+        },
         "litterAlpha": 0.5,
         "maxShotLitter": 24
       }
