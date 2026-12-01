@@ -182,8 +182,24 @@ export type BattleEvent =
   /** Annonce d'un incident (au moment où son télégraphe apparaît). */
   | { type: 'roller'; id: number; phase: 'start' | 'end'; visual: string; radius: number }
   | { type: 'obstacle'; id: number; phase: 'grow' | 'fall'; visual: string; x: number; y: number; radius: number }
-  | { type: 'incident'; event: string; label: string; visual: string; x: number; y: number }
+  /** twist : lancé par un retournement de situation (le rendu l'annonce avec le camp visé). */
+  | { type: 'incident'; event: string; label: string; visual: string; x: number; y: number; twist?: boolean }
+  /**
+   * Retournement de situation : `warn` l'annonce (bulle du public, bandeau), `go` le déclenche. `team` : le camp mené,
+   * qui en profite. Pour le levier « incident », l'annonce est l'ombre au sol de l'incident (événement incident).
+   */
+  | { type: 'twist'; phase: 'warn' | 'go'; lever: TwistLever; team: TeamId; index: number; event?: string }
   | { type: 'end'; winner: TeamId | 'draw'; reason: 'elimination' | 'timeout' };
+
+export type TwistLever = 'incident' | 'reinforcement' | 'rage';
+
+/** Retournement joué (pour le scout et le fichier d'arc). */
+export interface TwistRecord {
+  t: number;
+  lever: TwistLever;
+  /** Camp mené, qui en profite. */
+  team: TeamId;
+}
 
 export interface BeamSegment {
   fromX: number;

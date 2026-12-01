@@ -1,6 +1,7 @@
 // Mesures d'un combat et d'une série de combats (mode accéléré, sans rendu).
 import type { GameData, TeamId } from '../data/schema';
 import { Battle, opposingTeam, type BattleSetup } from '../sim/battle';
+import type { TwistRecord } from '../sim/types';
 
 export interface BattleSummary {
   seed: string | number;
@@ -16,6 +17,8 @@ export interface BattleSummary {
   lastStand: boolean;
   /** Plus long moment sans temps fort (signature, talent, incident, retournement de jauge), en s. */
   maxQuiet: number;
+  /** Retournements de situation joués (src/sim/twists.ts) : heure, levier, camp mené. */
+  twists: TwistRecord[];
 }
 
 export interface BenchReport {
@@ -29,6 +32,10 @@ export interface BenchReport {
   timeoutRate: number;
   lastStandRate: number;
   avgSurvivors: number;
+  /** Part des combats à 0, 1, 2 et 3 retournements de situation. */
+  twistCounts: number[];
+  /** Victoires du camp aidé par le dernier retournement, parmi les combats qui en ont. */
+  twistWinRate: number;
 }
 
 /** Avance relative du futur perdant à partir de laquelle on parle de retournement (0.2 = 20 % plus fort). */
@@ -89,6 +96,7 @@ export function simulate(data: GameData, setup: BattleSetup): BattleSummary {
     heroKills,
     lastStand,
     maxQuiet: Math.max(maxQuiet, result.duration - lastHighlight),
+    twists: [...battle.twists],
   };
 }
 
@@ -112,6 +120,11 @@ export function aggregate(summaries: readonly BattleSummary[]): BenchReport {
     timeoutRate: count((s) => s.reason === 'timeout'),
     lastStandRate: count((s) => s.lastStand),
     avgSurvivors: summaries.reduce((a, s) => a + s.survivors, 0) / n,
+    twistCounts: [0, 1, 2, 3].map((k) => count((s) => (s.twists?.length ?? 0) === k)),
+    twistWinRate: (() => {
+      const withTwist = summaries.filter((s) => s.twists?.length);
+      return withTwist.length ? withTwist.filter((s) => s.twists[s.twists.length - 1].team === s.winner).length / withTwist.length : 0;
+    })(),
   };
 }
 
@@ -126,12 +139,16 @@ export function endType(s: BattleSummary): 'lastStand' | 'comeback' | 'timeout' 
 
 export const END_LABEL = { lastStand: 'héros seul contre tous', comeback: 'retournement', timeout: 'aux points', blowout: 'écrasement', close: 'serré' } as const;
 
+/** Un combat sans retournement de situation reste possible, mais le scout ne le choisit pas en priorité. */
+export const NO_TWIST_FACTOR = 0.6;
+
 /**
- * Score du scout : spectacle, divisé par deux si la fin ressemble à celle de la manche précédente, et réduit si le
- * combat reste plus de 12 s sans temps fort.
+ * Score du scout : spectacle, divisé par deux si la fin ressemble à celle de la manche précédente, réduit si le
+ * combat reste plus de 12 s sans temps fort, et si aucun retournement de situation n'y a été joué. Le scout lit le
+ * nombre de retournements tiré par la seed, il ne le fixe jamais.
  */
 export function scoutScore(s: BattleSummary, previous?: string): number {
-  return spectacleScore(s) * (previous && endType(s) === previous ? 0.5 : 1) * (s.maxQuiet > MAX_QUIET ? 0.5 : 1);
+  return spectacleScore(s) * (previous && endType(s) === previous ? 0.5 : 1) * (s.maxQuiet > MAX_QUIET ? 0.5 : 1) * (s.twists?.length ? 1 : NO_TWIST_FACTOR);
 }
 
 /** Note de spectacle : sert à repérer les seeds à rejouer (retournement, héros seul contre tous). */
@@ -153,6 +170,8 @@ export function formatReport(r: BenchReport): string {
     `Héros seul contre 3+: ${pct(r.lastStandRate)}`,
     `Fins aux points     : ${pct(r.timeoutRate)}`,
     `Survivants moyens   : ${r.avgSurvivors.toFixed(1)}`,
+    `Retournements joués : 0 → ${pct(r.twistCounts[0])} · 1 → ${pct(r.twistCounts[1])} · 2 → ${pct(r.twistCounts[2])} · 3 → ${pct(r.twistCounts[3])}`,
+    `Camp aidé gagnant   : ${pct(r.twistWinRate)} (dernier retournement)`,
   ].join('\n');
 }
 

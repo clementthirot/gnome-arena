@@ -25,6 +25,8 @@ export const PRIORITY = {
   minor: 1,
   /** Incidents d'arène, héros en feu, retournement, événement final. */
   incident: 2,
+  /** Retournement de situation (annonce et effet) : passe devant un incident ordinaire. */
+  twist: 2.5,
   /** Héros K.O. */
   heroDown: 3,
   /** Dernier K.O., victoire. */

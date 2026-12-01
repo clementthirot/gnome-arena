@@ -532,6 +532,9 @@ export class ArenaScene extends Phaser.Scene {
     this.topHud.update();
     this.watchLastStand();
     this.juice.drawStatus(this.battle.units, this.views, this.time.now);
+    const twistCfg = manifest.staging.twists;
+    const rage = this.battle.rage && this.battle.time < this.battle.rage.until && !this.battle.result ? this.battle.rage.team : null;
+    this.juice.drawRage(this.battle.units, this.views, this.time.now, this.battle.result ? { gnomes: 0, goblins: 0 } : this.battle.fury, twistCfg.haloAt, Number.parseInt(twistCfg.haloColor.slice(1), 16), rage);
     this.show.update();
     this.topHud.draw();
     this.confetti.draw();

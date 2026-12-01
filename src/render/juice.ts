@@ -126,6 +126,8 @@ const TRINKETS: Record<'gnomes' | 'goblins', [number, number, string][][]> = (()
 
 export class Juice {
   private readonly status: Phaser.GameObjects.Graphics;
+  /** Halo rouge au sol sous les unités enragées (retournement « rage », ou camp mené de loin). */
+  private readonly halo: Phaser.GameObjects.Graphics;
   private readonly litterGfx: Phaser.GameObjects.Graphics;
   private litter = 0;
   /** Débris de tir posés (tampon circulaire, shotLitter « shards »). */
@@ -140,6 +142,7 @@ export class Juice {
     private readonly gore: Staging['gore'],
   ) {
     this.status = scene.add.graphics().setDepth(9700);
+    this.halo = scene.add.graphics().setDepth(-405);
     this.litterGfx = scene.add.graphics().setDepth(-415);
     for (let i = 0; i < 4; i++) {
       const key = `puddle_${i}`;
@@ -273,6 +276,34 @@ export class Juice {
     const l = Math.hypot(dirX, dirY) || 1;
     g.lineStyle(S, 0x6a4a2a, 1).lineBetween(x * S, y * S, (x - (dirX / l) * 3) * S, (y - (dirY / l) * 3 - 2) * S);
     g.fillStyle(0xf4f0e0, 1).fillRect((x - (dirX / l) * 3) * S - S / 2, (y - (dirY / l) * 3 - 2) * S - S / 2, S, S);
+  }
+
+  /**
+   * Rage du camp mené (brief des retournements, 01/12/2026) : halo rouge qui pulse au sol sous chaque unité du camp,
+   * et petites braises qui montent, dès que son bonus de dégâts atteint `haloAt` (plus vif pendant un retournement).
+   */
+  drawRage(units: readonly Unit[], views: { sprite: Phaser.GameObjects.Sprite }[], now: number, fury: Readonly<Record<'gnomes' | 'goblins', number>>, haloAt: number, color: number, burst: 'gnomes' | 'goblins' | null): void {
+    const g = this.halo;
+    const S = this.scale;
+    g.clear();
+    for (const team of ['gnomes', 'goblins'] as const) {
+      const on = burst === team || (haloAt > 0 && fury[team] >= haloAt);
+      if (!on) continue;
+      const strong = burst === team;
+      for (const u of units) {
+        if (u.team !== team || u.state === 'dead' || !views[u.index]) continue;
+        const sp = views[u.index].sprite;
+        const pulse = 0.5 + 0.5 * Math.sin(now / 140 + u.index);
+        const r = u.radius * S * (1.5 + 0.25 * pulse);
+        g.fillStyle(color, (strong ? 0.38 : 0.2) + 0.12 * pulse).fillEllipse(sp.x, sp.y, r * 2, r);
+        g.lineStyle(S / 2, color, strong ? 0.9 : 0.5).strokeEllipse(sp.x, sp.y, r * 2, r);
+        if (strong && Math.floor(now / 90 + u.index * 7) % 5 === 0) {
+          const ex = sp.x + Math.sin(u.index * 13 + now / 300) * u.radius * S;
+          const ey = sp.y - ((now / 6 + u.index * 31) % (sp.displayHeight * 0.9));
+          this.status.fillStyle(color, 1).fillRect(ex, ey, S, S);
+        }
+      }
+    }
   }
 
   /** Étoiles au-dessus des étourdis, goutte de sueur sur les fuyards. */

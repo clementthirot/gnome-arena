@@ -476,6 +476,31 @@ const StagingSchema = z.object({
     })).default([]),
   }).default({}),
   /** Onomatopées (src/render/comic.ts) : petites, pour ponctuer sans distraire. */
+  /**
+   * Retournements de situation (src/sim/twists.ts) : annonce dans le bandeau ({team} = camp mené, qui en profite ;
+   * {foe} = camp en tête ; {event} = nom de l'incident), cri du public dans les gradins du camp mené, halo de rage.
+   */
+  twists: z
+    .object({
+      warn: z
+        .object({
+          reinforcement: z.string().default('LES SUPPORTERS DES {team} S\'AGITENT…'),
+          rage: z.string().default('LES {team} PERDENT PATIENCE…'),
+        })
+        .default({}),
+      go: z
+        .object({
+          incident: z.string().default('{event} SUR LES {foe} !'),
+          reinforcement: z.string().default('RENFORT DES {team} !'),
+          rage: z.string().default('LES {team} ENRAGENT !'),
+        })
+        .default({}),
+      shout: z.object({ reinforcement: z.string().default('ON ARRIVE !'), rage: z.string().default('OH NON !') }).default({}),
+      /** Halo rouge sous les unités du camp mené dès que sa rage dépasse ce bonus (rage passive comprise). */
+      haloAt: z.number().min(0).default(0.8),
+      haloColor: color.default('#ff3030'),
+    })
+    .default({}),
   comic: z
     .object({
       /** Taille du texte (px canvas) de toutes les onomatopées ; multiple de 8 pour la police pixel. */

@@ -49,6 +49,8 @@ export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
   transform: 'transform',
   disableZone: (e) => (e.anim === 'dance' ? 'disco' : 'gloom'),
   incident: 'ooh',
+  // Retournement de situation : rumeur du public à l'annonce, cri à l'effet (l'incident a déjà le sien).
+  twist: (e) => (e.lever === 'incident' ? undefined : e.phase === 'warn' ? 'ooh' : 'cheer'),
   // Préparation d'un talent caché (aura et zoom, voir talents.ts).
   special: (e) => (e.talent ? 'talent_charge' : undefined),
   // Héros K.O. : le son du K.O. et la foule ; une troupe : le cri de son camp (lutins aigus, vilains graves),

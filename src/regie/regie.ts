@@ -787,7 +787,7 @@ function nextSection(a: Arc): HTMLElement {
   if (!plan) return s;
   const p = plan;
   s.append(el('p', {}, p.suspense ? 'Série à égalité avant la dernière manche : match décisif.' : 'Pas d’égalité possible avant la dernière manche avec ces combats.'));
-  const table = el('table', {}, el('thead', {}, el('tr', {}, ...['Manche', 'Heure', 'Seed', 'Vainqueur', 'Durée', 'Fin', 'Temps mort', 'Série', ''].map((h) => el('th', {}, h)))));
+  const table = el('table', {}, el('thead', {}, el('tr', {}, ...['Manche', 'Heure', 'Seed', 'Vainqueur', 'Durée', 'Fin', 'Retournements', 'Temps mort', 'Série', ''].map((h) => el('th', {}, h)))));
   const tbody = el('tbody');
   p.rows.forEach((r, i) => {
     const m = n + i;
@@ -806,6 +806,7 @@ function nextSection(a: Arc): HTMLElement {
         el('td', { class: r.winner === 'draw' ? '' : r.winner }, r.winner === 'draw' ? 'nul' : teamName(r.winner)),
         el('td', {}, `${r.duration.toFixed(1)} s`),
         el('td', {}, END_LABEL[r.endType]),
+        el('td', {}, String(r.twists?.length ?? 0)),
         el('td', {}, `${r.maxQuiet.toFixed(0)} s`),
         el('td', {}, `${p.scores[i].gnomes}–${p.scores[i].goblins}`),
         el('td', {}, voir),

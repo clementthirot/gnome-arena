@@ -20,9 +20,10 @@ import { clampToField, move } from './movement';
 import { updateProjectiles } from './projectiles';
 import { Rng, hashSeed } from './rng';
 import { spawnArmies } from './spawn';
-import type { BattleEvent, BattleResult, FieldRect, Obstacle, Projectile, Roller, Unit } from './types';
+import type { BattleEvent, BattleResult, FieldRect, Obstacle, Projectile, Roller, TwistRecord, Unit } from './types';
 import { updateRollers } from './effects/roller';
 import { updateObstacles } from './effects/obstacle';
+import { planTwists, updateTwists, type PlannedTwist } from './twists';
 
 export const TEAMS: readonly TeamId[] = ['gnomes', 'goblins'];
 
@@ -149,6 +150,12 @@ export class Battle {
   rangedHit = false;
   /** @internal Bagarre générale en cours ce tick (invasion, ou derniers combattants d'une pluie de cadeaux). */
   brawling = false;
+  /** @internal Plan des retournements de situation (src/sim/twists.ts), tiré au départ. */
+  twistPlan: PlannedTwist[] = [];
+  /** Retournements joués jusqu'ici (heure, levier, camp mené). */
+  readonly twists: TwistRecord[] = [];
+  /** Rage d'un retournement en cours : le camp mené frappe plus fort jusqu'à `until` (halo rouge au rendu). */
+  rage: { team: TeamId; until: number; bonus: number } | null = null;
 
   constructor(
     readonly data: GameData,
@@ -170,6 +177,7 @@ export class Battle {
     const forced = setup.finale ? finales.find((f) => f.id === setup.finale) : undefined;
     this.finale = forced ?? this.pickFinale(setup.seed);
     spawnArmies(this, setup.heroes ?? data.heroes.filter((h) => h.active));
+    this.twistPlan = planTwists(this, setup.seed);
     sampleStrength(this);
   }
 
@@ -235,6 +243,7 @@ export class Battle {
     updateProjectiles(this);
     noteHighlights(this);
     updateIncidents(this);
+    updateTwists(this);
     updateFinale(this);
     updateObstacles(this);
     updateRollers(this);

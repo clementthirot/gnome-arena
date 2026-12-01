@@ -12,6 +12,12 @@ import type { ArenaScene } from '../scenes/ArenaScene';
 import { hex, SCALE } from './constants';
 import type { EventHandlers } from './events';
 
+/** Nom d'un incident sans le point d'exclamation, pour « CHUTE DE ROCHE SUR LES LUTINS ! ». */
+function incidentName(s: ArenaScene, id: string | undefined): string {
+  const def = s.battle.data.events.find((d) => d.id === id);
+  return (def?.label ?? '').replace(/\s*!+\s*$/, '').toUpperCase();
+}
+
 export function arenaEventFx(s: ArenaScene): EventHandlers {
   const gore = manifest.staging.gore;
   const ctx: BrickContext = {
@@ -227,8 +233,28 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
 
     incident: (e) => {
       // La tomate du public n'est plus annoncée (demande de Clément du 30/11/2026) : le jet suffit.
-      if (e.event !== 'tomato') s.toast(e.label, PRIORITY.incident);
+      // Un incident de retournement est annoncé par l'événement twist (avec le camp visé).
+      if (e.event !== 'tomato' && !e.twist) s.toast(e.label, PRIORITY.incident);
       cheerBoth(0.3);
+    },
+
+    twist: (e) => {
+      // Retournement de situation : bandeau en deux temps (annonce puis effet), cri dans les gradins du camp mené.
+      const cfg = manifest.staging.twists;
+      const foe = opposingTeam(e.team);
+      const label = (t: string) =>
+        t.replace('{team}', TEAM_COLORS[e.team].label).replace('{foe}', TEAM_COLORS[foe].label).replace('{event}', incidentName(s, e.event));
+      const color = TEAM_COLORS[e.team].main;
+      const f = s.battle.field;
+      if (e.phase === 'warn' && e.lever !== 'incident') {
+        s.banner(label(cfg.warn[e.lever]), color, 1700, PRIORITY.twist);
+        s.comic(f.x + f.width / 2, e.team === 'gnomes' ? f.y + f.height + 18 : f.y - 6, cfg.shout[e.lever], color);
+        s.crowd.cheer(e.team, 0.8);
+      } else if (e.phase === 'go') {
+        s.banner(label(cfg.go[e.lever]), color, 1800, PRIORITY.twist);
+        s.crowd.cheer(e.team, 1);
+        if (e.lever === 'rage') s.cameras.main.shake(160, 0.004);
+      }
     },
 
     end: () => s.finish(),

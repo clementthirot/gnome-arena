@@ -33,6 +33,7 @@ export function freezeEpisode(arc: Arc, n: number, seed: string, data: GameData,
     talents: talentsAt(arc, n, data),
     heroKills: summary.heroKills,
     endType: endType(summary),
+    twists: summary.twists,
     settings: setup.settings,
   });
   return { arc: parseArc(next, data), summary };

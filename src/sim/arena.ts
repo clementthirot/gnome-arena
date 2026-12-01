@@ -34,10 +34,14 @@ function eligibleNow(b: Battle, e: ArenaEventDef): boolean {
 
 /** Lance un incident : point visé, départ des gradins, ombre jusqu'à l'impact. */
 function launchIncident(b: Battle, def: ArenaEventDef): void {
-  const cfg = b.data.battle.events;
   const target = incidentPoint(b, def);
   if (!target) return;
-  const [x, y] = target;
+  launchIncidentAt(b, def, target[0], target[1]);
+}
+
+/** Lance un incident sur un point donné (retournements : sur le camp en tête). */
+export function launchIncidentAt(b: Battle, def: ArenaEventDef, x: number, y: number, twist = false): void {
+  const cfg = b.data.battle.events;
   // Les projectiles d'incident tombent des gradins, du côté le plus proche.
   const f = b.field;
   const fromX = x + b.rng.range(-cfg.launchSpread, cfg.launchSpread);
@@ -46,7 +50,7 @@ function launchIncident(b: Battle, def: ArenaEventDef): void {
   const projectile = def.effects.find((e) => e.type === 'projectile');
   const flight = projectile ? (projectile.duration ?? Math.max(0.1, hypot(x - fromX, y - fromY) / projectile.speed)) : 0;
   b.pendingIncidents.push({ def, x, y, fromX, fromY, at: b.time + def.telegraph });
-  b.events.push({ type: 'incident', event: def.id, label: def.label, visual: def.visual, x, y });
+  b.events.push({ type: 'incident', event: def.id, label: def.label, visual: def.visual, x, y, ...(twist ? { twist } : {}) });
   b.lastHighlightAt = b.time;
   if (def.telegraph + flight > 0) {
     b.events.push({ type: 'telegraph', event: def.id, visual: def.visual, x, y, radius: def.telegraphRadius, duration: def.telegraph + flight });

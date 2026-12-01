@@ -160,6 +160,9 @@ export function updateFury(b: Battle): void {
     const deficit = team === 'gnomes' ? sb - sg : sg - sb;
     b.fury[team] = maxBonus * Math.min(1, Math.max(0, (deficit - threshold) / (fullAt - threshold)));
   }
+  // Retournement « rage » : le camp mené frappe plus fort quelques secondes, au moins de ce bonus.
+  if (b.rage && b.time < b.rage.until) b.fury[b.rage.team] = Math.max(b.fury[b.rage.team], b.rage.bonus);
+  else if (b.rage) b.rage = null;
 }
 
 /** silent : dégâts continus (zone) sans événement 'hit', pour ne pas noyer le rendu sous les flashs. */

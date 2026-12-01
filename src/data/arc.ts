@@ -104,6 +104,14 @@ export const EpisodeSchema = z.object({
   /** K.O. de chaque héros dans ce combat (statistiques cumulées de l'arc, départage du vote). */
   heroKills: z.record(z.string(), z.number().int().min(0)).optional(),
   endType: EndType.optional(),
+  /**
+   * Retournements de situation joués (heure, levier, camp mené) : tirés par la seed, recopiés ici pour vérifier que
+   * l'épisode rejoue à l'identique (src/sim/twists.ts).
+   */
+  twists: z
+    .array(z.object({ t: z.number().min(0), lever: z.enum(['incident', 'reinforcement', 'rage']), team: TeamId }))
+    .max(3)
+    .optional(),
   /** Réglages au moment où l'épisode a été figé. */
   settings: ArcSettingsSchema.optional(),
 });

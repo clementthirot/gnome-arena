@@ -172,7 +172,7 @@ function scout() {
   console.log(`Journée ${dayOf(n)} : ${runs} seeds simulées (${from} à ${from + runs - 1})${plan.suspense ? ' · 2–2 avant la dernière manche' : ''}\n`);
   plan.rows.forEach((r, i) => {
     const sc = plan.scores[i];
-    console.log(`  manche ${roundOf(n + i)} · seed ${String(r.seed).padEnd(6)} ${WINNER_LABEL[r.winner].padEnd(9)} ${r.duration.toFixed(1)} s · ${END_LABEL[r.endType]} · temps mort ${r.maxQuiet.toFixed(0)} s · série ${sc.gnomes}–${sc.goblins}`);
+    console.log(`  manche ${roundOf(n + i)} · seed ${String(r.seed).padEnd(6)} ${WINNER_LABEL[r.winner].padEnd(9)} ${r.duration.toFixed(1)} s · ${END_LABEL[r.endType]} · ${r.twists.length} retournement(s) · temps mort ${r.maxQuiet.toFixed(0)} s · série ${sc.gnomes}–${sc.goblins}`);
   });
   console.log(`\nFiger : npm run episode -- plan --seeds ${plan.rows.map((r) => r.seed).join(',')}`);
   console.log(`Revoir : http://localhost:5173/?arc=${arc.id}&ep=${n}&seed=<seed>`);

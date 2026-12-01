@@ -917,6 +917,38 @@ export const BattleConfigSchema = z.object({
     /** Un créneau attend qu'une signature de héros date d'au moins ce délai (s) : pas d'incident par-dessus. */
     signatureGuard: z.number().min(0).default(0),
   }),
+  /**
+   * Retournements de situation (brief de Clément du 01/12/2026) : 0 à 3 par combat, nombre et leviers tirés de la seed
+   * (tirage à part, comme la finale : il ne décale pas le reste du combat avant le premier retournement). Chacun profite
+   * au camp mené, s'annonce `warn` s avant son effet et passe dans le bandeau. Leviers : incident sur le camp en tête,
+   * renfort de supporters pour le camp mené, rage du camp mené (halo rouge).
+   */
+  twists: z
+    .object({
+      /** Poids du nombre de retournements : 0, 1, 2, 3. */
+      count: z.tuple([z.number().min(0), z.number().min(0), z.number().min(0), z.number().min(0)]).default([1, 2, 2, 1]),
+      /** Poids de chaque levier ; 0 le coupe. */
+      levers: z
+        .object({ incident: z.number().min(0).default(1), reinforcement: z.number().min(0).default(1), rage: z.number().min(0).default(1) })
+        .default({}),
+      /** Fenêtre des retournements (s de combat), partagée en tranches égales : un retournement par tranche. */
+      window: range.default([12, 32]),
+      /** Annonce avant l'effet (s) : bulle du public, bandeau. L'incident annonce par son ombre au sol. */
+      warn: z.number().min(0).default(2),
+      /** Plus de retournement quand il reste moins de combattants (fin lisible). */
+      minAlive: z.number().int().min(0).default(8),
+      /** Incidents du levier « événement » (ids d'events.json), lancés sur le camp en tête, même désactivés du tirage normal. */
+      incidents: z.array(id).default(['rock_fall', 'meteor']),
+      reinforcement: z
+        .object({
+          count: z.number().int().positive().default(4),
+          units: z.record(TeamId, id).default({ gnomes: 'gnome_fan', goblins: 'goblin_fan' }),
+          jump: z.number().min(0).default(140),
+        })
+        .default({}),
+      rage: z.object({ bonus: z.number().min(0).default(0.7), duration: positive.default(6) }).default({}),
+    })
+    .default({}),
   /** Fin de combat maîtrisée : l'arène rétrécit, puis on tranche aux points. */
   ending: z.object({
     shrinkStart: positive,
