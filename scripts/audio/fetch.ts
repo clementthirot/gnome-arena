@@ -1,66 +1,50 @@
 /**
- * Télécharge les packs audio Kenney (CC0) dans assets-src/audio/<pack>/ (dossier gitignoré).
+ * Importe les packs audio Kenney (CC0) dans assets-src/audio/<pack>/ (dossier gitignoré).
+ *
+ * Kenney n'a pas de lien direct (bouton + fenêtre de don, robots refusés) : les zips se téléchargent à la main
+ * depuis kenney.nl/assets/<pack> et se déposent tels quels dans assets-src/audio/a-trier/. Le script les
+ * reconnaît à leur nom ; s'il en manque, il liste les pages à ouvrir.
  *
  *   npm run audio:fetch                    # tous les packs
  *   npm run audio:fetch -- impact-sounds   # seulement ceux-là
- *   npm run audio:fetch -- --force         # retélécharge même si déjà présent
+ *   npm run audio:fetch -- --force         # réimporte même si déjà présent
  *
- * Pour chaque pack : récupère la page kenney.nl/assets/<pack>, y trouve le lien .zip, le télécharge,
- * le dézippe avec `unzip` (présent sur macOS et la plupart des Linux), puis vérifie qu'un fichier de
+ * Pour chaque pack : prend le zip déposé, le dézippe avec `unzip` (présent sur macOS et la plupart des Linux), puis vérifie qu'un fichier de
  * licence est présent et mentionne CC0. Sinon : arrêt avec un message clair (on ne cherche pas
  * d'autre source). Ensuite : remplir scripts/audio/selection.json et lancer `npm run audio:build`.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './library';
 
 export const PACKS = ['rpg-audio', 'impact-sounds', 'casino-audio', 'music-jingles', 'interface-sounds'] as const;
 const PAGE = (pack: string) => `https://kenney.nl/assets/${pack}`;
 const DEST = join(ROOT, 'assets-src/audio');
-const USER_AGENT = 'gnome-arena-audio-fetch/1.0';
+const INBOX = join(DEST, 'a-trier');
 
 class FetchError extends Error {}
 
-async function getText(url: string): Promise<string> {
-  let res: Response;
-  try {
-    res = await fetch(url, { headers: { 'user-agent': USER_AGENT }, redirect: 'follow' });
-  } catch (e) {
-    const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-    throw new FetchError(
-      `Réseau : impossible de joindre ${url} (${(e as Error).message}).` +
-        (proxy ? ' Un proxy est configuré (HTTPS_PROXY) : le fetch de Node 22 ne l\'utilise pas, lancer depuis un réseau direct.' : ''),
-    );
-  }
-  if (!res.ok) throw new FetchError(`HTTP ${res.status} ${res.statusText} sur ${url}.`);
-  return res.text();
+/** Zip déposé à la main dans assets-src/audio/a-trier/ : reconnu à son nom (« kenney_rpg-audio.zip », « rpg-audio.zip »…). */
+export function localZip(pack: string, dir = INBOX): string | null {
+  if (!existsSync(dir)) return null;
+  const key = pack.replace(/[-_ ]/g, '');
+  const f = readdirSync(dir).find((n) => /\.zip$/i.test(n) && n.toLowerCase().replace(/[-_ ]/g, '').includes(key));
+  return f ? join(dir, f) : null;
 }
 
-/** Cherche le lien de téléchargement .zip dans la page d'un pack. */
-export function findZipUrl(html: string, pageUrl: string): string | null {
-  const links = [...html.matchAll(/href\s*=\s*["']([^"']+?\.zip(?:\?[^"']*)?)["']/gi)].map((m) => m[1]!.replace(/&amp;/g, '&'));
-  if (!links.length) return null;
-  // Préfère un lien « kenney_<pack>.zip » s'il y en a plusieurs.
-  const best = links.find((l) => /kenney[_-]/i.test(l)) ?? links[0]!;
-  return new URL(best, pageUrl).toString();
-}
-
-async function download(url: string, file: string): Promise<number> {
-  let res: Response;
-  try {
-    res = await fetch(url, { headers: { 'user-agent': USER_AGENT }, redirect: 'follow' });
-  } catch (e) {
-    throw new FetchError(`Réseau : téléchargement impossible de ${url} (${(e as Error).message}).`);
-  }
-  if (!res.ok) throw new FetchError(`HTTP ${res.status} ${res.statusText} sur ${url}.`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50) {
-    throw new FetchError(`${url} n'est pas une archive zip (${buf.length} octets reçus).`);
-  }
-  writeFileSync(file, buf);
-  return buf.length;
+function manualHelp(pack: string): string {
+  const missing = PACKS.filter((p) => !localZip(p));
+  return (
+    `zip introuvable dans ${relative(ROOT, INBOX)}/.\n\n` +
+    `Kenney ne propose pas de lien de téléchargement direct (bouton + fenêtre de don, et le site refuse les robots) :\n` +
+    `les zips se téléchargent à la main, une fois pour toutes.\n\n` +
+    `  1. Ouvrir chaque page ci-dessous, cliquer « Download » (la fenêtre de don peut être passée).\n` +
+    `  2. Déposer les zips tels quels (sans les renommer ni les dézipper) dans ${relative(ROOT, INBOX)}/\n` +
+    `  3. Relancer npm run audio:fetch : il les dézippe dans assets-src/audio/<pack>/ et vérifie la licence CC0.\n\n` +
+    `Zips manquants :\n${missing.map((p) => `  - ${PAGE(p)}`).join('\n')}\n(premier manquant : ${pack})`
+  );
 }
 
 function unzip(zip: string, dir: string): void {
@@ -96,23 +80,25 @@ async function fetchPack(pack: string, force: boolean): Promise<void> {
   const dir = join(DEST, pack);
   if (!force && existsSync(dir) && walk(dir).some((f) => !f.endsWith('.zip'))) {
     const lic = checkLicense(dir);
-    console.log(`= ${pack} : déjà présent (licence ${relative(ROOT, lic)}). --force pour retélécharger.`);
+    console.log(`= ${pack} : déjà présent (licence ${relative(ROOT, lic)}). --force pour réimporter.`);
     return;
   }
   const page = PAGE(pack);
-  console.log(`> ${pack} : lecture de ${page}`);
-  const html = await getText(page);
-  const zipUrl = findZipUrl(html, page);
-  if (!zipUrl) throw new FetchError(`Pas de lien .zip trouvé sur ${page} (la page a peut-être changé).`);
+  const local = localZip(pack);
+  if (!local) throw new FetchError(manualHelp(pack));
+  console.log(`> ${pack} : ${relative(ROOT, local)}`);
+  const buf = readFileSync(local);
+  if (buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50) throw new FetchError(`${relative(ROOT, local)} n'est pas une archive zip.`);
   if (force && existsSync(dir)) rmSync(dir, { recursive: true });
   mkdirSync(dir, { recursive: true });
   const zipFile = join(dir, `${pack}.zip`);
-  console.log(`  téléchargement ${zipUrl}`);
-  const size = await download(zipUrl, zipFile);
+  writeFileSync(zipFile, buf);
+  const size = buf.length;
+  const zipUrl = basename(local);
   unzip(zipFile, dir);
   const lic = checkLicense(dir);
   const audio = walk(dir).filter((f) => /\.(ogg|wav|mp3|flac)$/i.test(f)).length;
-  writeFileSync(join(dir, 'SOURCE.txt'), `${page}\n${zipUrl}\nTéléchargé le ${new Date().toISOString()}\n`);
+  writeFileSync(join(dir, 'SOURCE.txt'), `${page}\n${zipUrl}\nImporté le ${new Date().toISOString()}\n`);
   console.log(`  ok : ${(size / 1e6).toFixed(1)} Mo, ${audio} fichiers audio, licence ${relative(ROOT, lic)}`);
 }
 

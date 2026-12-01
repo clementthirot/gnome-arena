@@ -13,7 +13,7 @@
 ### Packs prévus — pas encore importés : réseau bloqué
 
 Packs [Kenney](https://kenney.nl), licence **CC0 1.0** (domaine public), à importer avec
-`npm run audio:fetch` puis `npm run audio:build` (la licence de chaque pack est vérifiée à l'import) :
+zips téléchargés à la main dans `assets-src/audio/a-trier/`, puis `npm run audio:fetch` et `npm run audio:build` (la licence de chaque pack est vérifiée à l'import) :
 
 | Pack | URL | Licence | État |
 | --- | --- | --- | --- |
