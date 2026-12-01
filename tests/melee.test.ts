@@ -68,7 +68,8 @@ describe('mêlée vivante', () => {
 
 describe('durée des combats', () => {
   it(`les réglages livrés visent ${TARGET_WINDOW[0]}–${TARGET_WINDOW[1]} s`, () => {
-    const report = aggregate(Array.from({ length: 30 }, (_, i) => simulate(data, { seed: 1000 + i })));
+    // 60 combats : sur 30, l'écart-type de la part de victoires (≈ 9 points) faisait échouer le seuil de 25 % par hasard.
+    const report = aggregate(Array.from({ length: 60 }, (_, i) => simulate(data, { seed: 1000 + i })));
     expect(report.avgDuration).toBeGreaterThan(TARGET_WINDOW[0] - 3);
     expect(report.avgDuration).toBeLessThan(TARGET_WINDOW[1]);
     expect(report.maxDuration).toBeLessThanOrEqual(data.battle.ending.hardCap + 0.05);
