@@ -15,7 +15,20 @@ export function transformUnit(b: Battle, u: Unit, duration: number, skin: string
   if (u.state === 'dead') return;
   u.transformUntil = Math.max(u.transformUntil, b.time + duration);
   u.transformSkin = skin;
+  u.disableAnim = '';
   u.charging = false;
   u.castUntil = 0;
   b.events.push({ type: 'transform', unit: u.index, skin, duration });
+}
+
+/** Hors jeu (danse, bouderie) : comme une transformation, immobile et inoffensive, mais l'unité garde son apparence. */
+export function disableUnit(b: Battle, u: Unit, duration: number, anim: 'dance' | 'sulk'): void {
+  if (u.state === 'dead') return;
+  u.transformUntil = Math.max(u.transformUntil, b.time + duration);
+  u.transformSkin = '';
+  u.disableAnim = anim;
+  u.charging = false;
+  u.castUntil = 0;
+  if (u.gag === 'dance') u.gag = 'none';
+  b.events.push({ type: 'disable', unit: u.index, anim, duration });
 }

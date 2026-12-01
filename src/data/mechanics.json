@@ -175,16 +175,14 @@
       "assets": []
     },
     {
-      "id": "transform",
+      "id": "disable",
       "category": "Combat : physique",
-      "name": "Transformation",
-      "what": "Nuage « POUF ! » : 3 à 5 ennemis deviennent biscuits ou charbons, inoffensifs ; immunité pendant l'effet.",
-      "data": "effet transform",
+      "name": "Danse et bouderie",
+      "what": "Boule disco (DJ Grelot) ou nuage gris (le Grunch) : 3 à 5 ennemis dansent ou boudent assis sous un petit nuage, sans bouger ni attaquer ; mêmes réglages des deux côtés, immunité pendant l'effet.",
+      "data": "effet disable",
       "assets": [
-        "skin_gingerbread",
-        "skin_coal",
-        "poof_gingerbread",
-        "poof_coal"
+        "disco_flash",
+        "gloom_puff"
       ]
     },
     {
@@ -196,14 +194,6 @@
       "assets": [
         "snow_burst"
       ]
-    },
-    {
-      "id": "swallow",
-      "category": "Combat : physique",
-      "name": "Bouchée",
-      "what": "Une cible disparaît dans le lanceur puis est recrachée en vrille.",
-      "data": "effet swallow",
-      "assets": []
     },
     {
       "id": "buff",
@@ -281,7 +271,7 @@
       "id": "dance",
       "category": "Gags",
       "name": "Danse de victoire",
-      "what": "Un vainqueur isolé danse trop tôt ; interrompue par un coup. Gros Glaçon danse après une belle roulade.",
+      "what": "Un vainqueur isolé danse trop tôt ; interrompue par un coup. Mr Fridge danse après une belle roulade.",
       "data": "battle.json gags.victoryDance",
       "assets": []
     },
@@ -315,8 +305,27 @@
       "id": "aura",
       "category": "Gags",
       "name": "Pose « aura farming »",
-      "what": "Le Grunge prend une pose satisfaite après chaque sort.",
+      "what": "Le Grunch prend une pose satisfaite après chaque sort.",
       "data": "manifest assets.hero_grunge.afterCast",
+      "assets": []
+    },
+    {
+      "id": "potato_merge",
+      "category": "Gags",
+      "name": "Patates qui fusionnent",
+      "what": "Deux petites patates de la Patate Raclette tombées au même endroit fusionnent en une plus grosse (rendu seulement).",
+      "data": "manifest effects.potato_splat.merge",
+      "assets": [
+        "potato",
+        "potato_splat"
+      ]
+    },
+    {
+      "id": "fridge_gags",
+      "category": "Gags",
+      "name": "Lunettes et tête de Mr Fridge",
+      "what": "Des lunettes de soleil tombent sur son nez avant la roulade ; une fois par combat au plus, après un gros coup, sa tête roule toute seule et son corps la cherche (rendu seulement).",
+      "data": "manifest assets.hero_glacon.windupProp / headCut",
       "assets": []
     },
     {

@@ -1,4 +1,4 @@
-// Bonus temporaire du lanceur (mode Giga de Karl) : dégâts, cadence, vitesse, armure, soin au déclenchement.
+// Bonus temporaire du lanceur (mode Giga de Chad) : dégâts, cadence, vitesse, armure, soin au déclenchement.
 import type { Battle } from '../battle';
 import type { Unit } from '../types';
 import { emitVisual } from './shared';

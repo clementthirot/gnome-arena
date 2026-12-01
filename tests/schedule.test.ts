@@ -5,7 +5,7 @@ import { Battle } from '../src/sim/battle';
 import { pushOutOfObstacles } from '../src/sim/movement';
 
 const data = loadGameData();
-const heroes = ['carl', 'triple_t', 'pain_epices', 'mimic', 'glacon', 'gobbo'].map((id) => data.heroes.find((h) => h.id === id)!);
+const heroes = ['carl', 'triple_t', 'dj_grelot', 'patate', 'glacon', 'gobbo'].map((id) => data.heroes.find((h) => h.id === id)!);
 
 describe('planning des incidents', () => {
   it('un incident toutes les 5 à 6 s, rien avant 5 s, un météore à chaque combat', () => {

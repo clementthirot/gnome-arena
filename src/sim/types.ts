@@ -85,6 +85,8 @@ export interface Unit extends GearBonuses {
   /** Transformation en cours (pain d'épices, charbon) : jusqu'à ce moment du combat, et apparence. */
   transformUntil: number;
   transformSkin: string;
+  /** Hors jeu (effet disable) : animation jouée tant que transformUntil n'est pas passé ; '' = transformation classique. */
+  disableAnim: '' | 'dance' | 'sulk';
   /** Ralentissement en cours (glu, boue). */
   slowUntil: number;
   slowFactor: number;
@@ -171,6 +173,10 @@ export type BattleEvent =
   | { type: 'gag'; unit: number; kind: 'dance' | 'danceInterrupted' | 'weaponLost' | 'weaponFound' | 'headClash' | 'bowled'; x: number; y: number }
   | { type: 'stun'; unit: number; duration: number }
   | { type: 'transform'; unit: number; skin: string; duration: number }
+  /** Unité mise hors jeu (danse ou bouderie). */
+  | { type: 'disable'; unit: number; anim: 'dance' | 'sulk'; duration: number }
+  /** Sort de mise hors jeu lancé : boule disco ou nuage gris au-dessus de la zone, le temps de l'effet. */
+  | { type: 'disableZone'; anim: 'dance' | 'sulk'; x: number; y: number; radius: number; duration: number; source: number }
   | { type: 'land'; unit: number; x: number; y: number; impact: number; dead: boolean }
   | { type: 'telegraph'; event: string; visual: string; x: number; y: number; radius: number; duration: number }
   /** Annonce d'un incident (au moment où son télégraphe apparaît). */

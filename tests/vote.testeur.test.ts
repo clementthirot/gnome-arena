@@ -36,7 +36,7 @@ describe('vote : cas limites (bugs testeur)', () => {
 });
 
 describe('vote par numéro (carte de vote 1 à 6)', () => {
-  const ids = ['carl', 'triple_t', 'pain_epices', 'mimic', 'glacon', 'gobbo'].filter((id) => data.heroes.some((h) => h.id === id));
+  const ids = ['carl', 'triple_t', 'dj_grelot', 'patate', 'glacon', 'gobbo'].filter((id) => data.heroes.some((h) => h.id === id));
   const roster6 = voteRoster(data, ids);
 
   it('numérote les vilains d’abord (rang du haut de la carte), puis les lutins', () => {

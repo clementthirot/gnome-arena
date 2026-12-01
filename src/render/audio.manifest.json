@@ -282,7 +282,7 @@
         "sfx/swallow_1.mp3"
       ],
       "volume": 1,
-      "note": "Le Mimique avale un lutin (glouf).",
+      "note": "Bouchée (effet swallow, plus utilisé par aucun héros depuis le 01/12/2026).",
       "category": "sfx",
       "pitch": 0.04,
       "max": 2,
@@ -293,7 +293,7 @@
         "sfx/spit_1.mp3"
       ],
       "volume": 1,
-      "note": "Le Mimique recrache (rot).",
+      "note": "Recrachée après une bouchée (rot).",
       "category": "sfx",
       "pitch": 0.04,
       "max": 2,
@@ -304,7 +304,7 @@
         "sfx/roll_1.mp3"
       ],
       "volume": 1,
-      "note": "Départ d'une roulade (Gros Glaçon, luge).",
+      "note": "Départ d'une roulade (Mr Fridge, luge).",
       "category": "sfx",
       "pitch": 0.05,
       "max": 2,
@@ -315,7 +315,7 @@
         "sfx/giga_1.mp3"
       ],
       "volume": 1,
-      "note": "Karl passe en mode Giga.",
+      "note": "Chad passe en mode Giga.",
       "category": "sfx",
       "pitch": 0.02,
       "max": 1,
@@ -327,7 +327,7 @@
         "sfx/transform_2.mp3"
       ],
       "volume": 1,
-      "note": "Nuage qui transforme (pain d'épices, charbon) : pouf.",
+      "note": "Nuage qui transforme (effet transform, plus utilisé par aucun héros depuis le 01/12/2026) : pouf.",
       "category": "sfx",
       "pitch": 0.06,
       "max": 2,
@@ -493,6 +493,42 @@
       "max": 1,
       "note": "Foule qui hue : victoire des vilains (gobelins), à la place de l'acclamation.",
       "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#boo)"
+    },
+    "disco": {
+      "files": [],
+      "volume": 0.9,
+      "note": "Boule disco de DJ Grelot : les vilains se mettent à danser.",
+      "category": "sfx",
+      "pitch": 0.08,
+      "max": 2,
+      "source": "synthé (repli de audio.ts), en attendant un vrai son"
+    },
+    "gloom": {
+      "files": [],
+      "volume": 0.9,
+      "note": "Nuage de déprime du Grunch : les lutins s'assoient pour bouder (petit trombone triste).",
+      "category": "sfx",
+      "pitch": 0.08,
+      "max": 2,
+      "source": "synthé (repli de audio.ts), en attendant un vrai son"
+    },
+    "potato_plop": {
+      "files": [],
+      "volume": 0.9,
+      "note": "Petite patate de la Patate Raclette qui tombe (plop rigolo).",
+      "category": "sfx",
+      "pitch": 0.08,
+      "max": 3,
+      "source": "synthé (repli de audio.ts), en attendant un vrai son"
+    },
+    "potato_merge": {
+      "files": [],
+      "volume": 0.9,
+      "note": "Deux petites patates qui fusionnent en une plus grosse.",
+      "category": "sfx",
+      "pitch": 0.08,
+      "max": 2,
+      "source": "synthé (repli de audio.ts), en attendant un vrai son"
     }
   }
 }

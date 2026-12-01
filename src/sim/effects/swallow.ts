@@ -1,4 +1,4 @@
-// Bouchée (Le Mimique) : la victime quitte le combat dans la bouche du lanceur, puis est recrachée.
+// Bouchée (brique libre ; ancienne signature du Mimique) : la victime quitte le combat dans la bouche du lanceur, puis est recrachée.
 // Tant que `u.swallowed` est défini, Battle.step la colle à son mangeur et la grille l'ignore.
 import { releaseTarget } from '../ai';
 import type { Battle } from '../battle';

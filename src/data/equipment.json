@@ -296,9 +296,9 @@
     }
   },
   {
-    "id": "gingerbread_cloud",
-    "label": "Nuage pain d'épices",
-    "short": "pouf",
+    "id": "disco_ball",
+    "label": "Boule disco",
+    "short": "disco",
     "visual": "acc_none",
     "innate": true,
     "special": {
@@ -309,20 +309,20 @@
       "windup": 0.5,
       "effects": [
         {
-          "type": "transform",
+          "type": "disable",
           "radius": 20,
           "minTargets": 3,
           "maxTargets": 5,
           "duration": 3.5,
-          "skin": "skin_gingerbread",
-          "visual": "poof_gingerbread"
+          "anim": "dance",
+          "visual": "disco_flash"
         }
       ]
     }
   },
   {
-    "id": "coal_cloud",
-    "label": "Nuage de charbon",
+    "id": "gloom_cloud",
+    "label": "Nuage de déprime",
     "short": "pouf",
     "visual": "acc_none",
     "innate": true,
@@ -334,13 +334,13 @@
       "windup": 0.5,
       "effects": [
         {
-          "type": "transform",
+          "type": "disable",
           "radius": 20,
           "minTargets": 3,
           "maxTargets": 5,
           "duration": 3.5,
-          "skin": "skin_coal",
-          "visual": "poof_coal"
+          "anim": "sulk",
+          "visual": "gloom_puff"
         }
       ]
     }
@@ -373,25 +373,130 @@
     }
   },
   {
-    "id": "swallow",
-    "label": "Bouchée gourmande",
-    "short": "miam",
+    "id": "potato_rain",
+    "label": "Pluie de patates",
+    "short": "patates",
     "visual": "acc_none",
     "innate": true,
     "special": {
-      "maxRange": 5,
+      "maxRange": 30,
       "cooldown": 9,
       "maxUses": 4,
-      "windup": 0.35,
+      "windup": 0.4,
       "effects": [
         {
-          "type": "swallow",
-          "duration": 2.2,
-          "reach": 6,
-          "force": 240,
-          "lift": 170,
-          "power": 1.6,
-          "heroes": false
+          "type": "projectile",
+          "speed": 100,
+          "duration": 0.75,
+          "arc": 240,
+          "fromSky": true,
+          "spread": 20,
+          "visual": "potato",
+          "effects": [
+            {
+              "type": "damage",
+              "power": 0.55,
+              "radius": 9,
+              "edge": 0.5,
+              "knockback": 70,
+              "visual": "potato_splat"
+            }
+          ]
+        },
+        {
+          "type": "projectile",
+          "speed": 100,
+          "duration": 0.85,
+          "arc": 240,
+          "fromSky": true,
+          "spread": 20,
+          "visual": "potato",
+          "effects": [
+            {
+              "type": "damage",
+              "power": 0.55,
+              "radius": 9,
+              "edge": 0.5,
+              "knockback": 70,
+              "visual": "potato_splat"
+            }
+          ]
+        },
+        {
+          "type": "projectile",
+          "speed": 100,
+          "duration": 0.95,
+          "arc": 240,
+          "fromSky": true,
+          "spread": 20,
+          "visual": "potato",
+          "effects": [
+            {
+              "type": "damage",
+              "power": 0.55,
+              "radius": 9,
+              "edge": 0.5,
+              "knockback": 70,
+              "visual": "potato_splat"
+            }
+          ]
+        },
+        {
+          "type": "projectile",
+          "speed": 100,
+          "duration": 1.05,
+          "arc": 240,
+          "fromSky": true,
+          "spread": 20,
+          "visual": "potato",
+          "effects": [
+            {
+              "type": "damage",
+              "power": 0.55,
+              "radius": 9,
+              "edge": 0.5,
+              "knockback": 70,
+              "visual": "potato_splat"
+            }
+          ]
+        },
+        {
+          "type": "projectile",
+          "speed": 100,
+          "duration": 1.15,
+          "arc": 240,
+          "fromSky": true,
+          "spread": 20,
+          "visual": "potato",
+          "effects": [
+            {
+              "type": "damage",
+              "power": 0.55,
+              "radius": 9,
+              "edge": 0.5,
+              "knockback": 70,
+              "visual": "potato_splat"
+            }
+          ]
+        },
+        {
+          "type": "projectile",
+          "speed": 100,
+          "duration": 1.25,
+          "arc": 240,
+          "fromSky": true,
+          "spread": 20,
+          "visual": "potato",
+          "effects": [
+            {
+              "type": "damage",
+              "power": 0.55,
+              "radius": 9,
+              "edge": 0.5,
+              "knockback": 70,
+              "visual": "potato_splat"
+            }
+          ]
         }
       ]
     }

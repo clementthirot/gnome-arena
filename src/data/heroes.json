@@ -90,12 +90,12 @@
     }
   },
   {
-    "id": "pain_epices",
-    "name": "Le Pain d'épices mage",
-    "aliases": ["pain d'épices", "pain d'épice", "pain d epice", "pain epice", "mage", "bonhomme pain d'épice"],
-    "label": "le fuyard",
+    "id": "dj_grelot",
+    "name": "DJ Grelot",
+    "aliases": ["grelot", "dj", "dj grelot", "disco", "gnome disco", "le gnome disco"],
+    "label": "le lutin disco",
     "base": "gnome_mage",
-    "visual": "hero_pain_epices",
+    "visual": "hero_dj_grelot",
     "personality": "cautious",
     "stats": {
       "hp": 2.8,
@@ -105,15 +105,15 @@
       "mass": 1.5
     },
     "upgrades": [
-      "gingerbread_cloud"
+      "disco_ball"
     ],
     "roleSpell": false,
     "active": false
   },
   {
     "id": "carl",
-    "name": "Karl",
-    "aliases": ["carl", "karl le méga lutin", "méga lutin", "mega lutin"],
+    "name": "Chad",
+    "aliases": ["chad", "karl", "carl", "chad le méga lutin", "méga lutin", "mega lutin"],
     "label": "le Méga lutin",
     "base": "gnome_melee",
     "visual": "hero_carl",
@@ -152,8 +152,8 @@
   },
   {
     "id": "glacon",
-    "name": "Gros Glaçon",
-    "aliases": ["glaçon", "glacon", "gros glacon", "bonhomme de neige"],
+    "name": "Mr Fridge",
+    "aliases": ["fridge", "mr fridge", "mister fridge", "monsieur fridge", "glaçon", "glacon", "gros glaçon", "bonhomme de neige"],
     "label": "le bonhomme de neige",
     "base": "goblin_melee",
     "visual": "hero_glacon",
@@ -171,12 +171,12 @@
     "active": false
   },
   {
-    "id": "mimic",
-    "name": "Le Mimique",
-    "aliases": ["mimique", "mimic", "mimik", "le mimic"],
-    "label": "le cadeau gourmand",
+    "id": "patate",
+    "name": "La Patate Raclette",
+    "aliases": ["patate", "patate raclette", "raclette", "la patate", "potato"],
+    "label": "la fondue",
     "base": "goblin_melee",
-    "visual": "hero_mimic",
+    "visual": "hero_patate",
     "personality": "valiant",
     "stats": {
       "hp": 3.2,
@@ -186,14 +186,14 @@
       "mass": 1.8
     },
     "upgrades": [
-      "swallow"
+      "potato_rain"
     ],
     "active": false
   },
   {
     "id": "gobbo",
-    "name": "Le Grunge",
-    "aliases": ["grunge", "gobbo", "le grunch", "grunch"],
+    "name": "Le Grunch",
+    "aliases": ["grunch", "grunge", "gobbo", "le grunge"],
     "label": "le sournois",
     "base": "goblin_shaman",
     "visual": "hero_grunge",
@@ -206,7 +206,7 @@
       "mass": 1.5
     },
     "upgrades": [
-      "coal_cloud"
+      "gloom_cloud"
     ],
     "active": false,
     "roleSpell": false

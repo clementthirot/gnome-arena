@@ -148,6 +148,7 @@ export function createUnit(b: Battle, team: TeamId, def: UnitDef, x: number, y: 
     specialCooldowns: abilities.map(() => b.rng.range(...b.tuning.specialStartCooldown)),
     transformUntil: 0,
     transformSkin: '',
+    disableAnim: '',
     slowUntil: 0,
     slowFactor: 1,
     specialUses: abilities.map(() => 0),

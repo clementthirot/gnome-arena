@@ -13,6 +13,9 @@ export interface RecolorRule {
   light?: number;
   /** Saturation minimale d'un pixel pour être recoloré (défaut 0.15). */
   minSat?: number;
+  /** Plage de luminosité visée (0-1). */
+  minLight?: number;
+  maxLight?: number;
 }
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
@@ -38,7 +41,7 @@ export function recolorPixels(d: Uint8ClampedArray, rules: readonly RecolorRule[
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
     let [h, s, l] = rgbToHsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
-    const rule = rules.find((r) => s >= (r.minSat ?? 0.15) && (r.hue[0] <= r.hue[1] ? h >= r.hue[0] && h <= r.hue[1] : h >= r.hue[0] || h <= r.hue[1]));
+    const rule = rules.find((r) => s >= (r.minSat ?? 0.15) && l >= (r.minLight ?? 0) && l <= (r.maxLight ?? 1) && (r.hue[0] <= r.hue[1] ? h >= r.hue[0] && h <= r.hue[1] : h >= r.hue[0] || h <= r.hue[1]));
     if (!rule) continue;
     if (rule.to !== undefined) h = rule.to;
     h = (((h + (rule.shift ?? 0)) % 360) + 360) % 360;
@@ -90,7 +93,7 @@ export function recolorInPlace(scene: Phaser.Scene, key: string, rules: readonly
 }
 
 /**
- * Noir et blanc contrasté (mode Giga de Karl) : mêmes images, en niveaux de gris poussés vers le noir et le blanc,
+ * Noir et blanc contrasté (mode Giga de Chad) : mêmes images, en niveaux de gris poussés vers le noir et le blanc,
  * contour noir intact.
  */
 export function monoTexture(scene: Phaser.Scene, key: string): string | undefined {

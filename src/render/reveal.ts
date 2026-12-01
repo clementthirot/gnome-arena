@@ -1,6 +1,6 @@
 // Ouverture d'une manche : titre lisible dès la première image, puis, dans la première manche de la journée, la
 // révélation du vote de la veille en une ou deux secondes, pendant le dézoom (« Hier, les vilains ont perdu 2–3.
-// Vous avez choisi le Grunge ! »), et le héros choisi scintille dans l'arène.
+// Vous avez choisi le Grunch ! »), et le héros choisi scintille dans l'arène.
 // Avec le face-à-face (staging.faceoff), le titre se pose d'abord sur les héros alignés au centre, caméra zoomée,
 // qui échangent leurs répliques ; le dézoom lance ensuite le combat (ou la révélation).
 // La première image est aussi photographiée : l'écran de fin s'y refond pour boucler la vidéo.

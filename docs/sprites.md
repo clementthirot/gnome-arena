@@ -481,3 +481,23 @@ Visuels manquants, à générer seulement après validation :
 | fx/fir_tree.png | `effects.fir_tree` (sapin obstacle, src/render/arena/obstacles.ts) | 48, vue `side`, seed 7111 | small snowy Christmas fir tree, dark green pine branches with snow, red baubles and a little gold star on top, sprouting from the ground |
 | fx/mistletoe.png | `effects.mistletoe_hearts` (sous le gui) | 32, vue `side`, seed 7121 | sprig of mistletoe hanging from a red ribbon bow, green leaves and white berries, Christmas decoration |
 | acc/turkey.png (réutilisée) | `effects.roast_turkey` (`anchor: "fly"`, dinde servie) | — | — |
+
+## Nouvelle distribution des héros de Noël (01/12/2026)
+
+Brief mis à jour : Karl → Chad, Le Pain d'épices mage → DJ Grelot, Le Mimique → La Patate Raclette (le Mimique redevient
+une troupe), Gros Glaçon → Mr Fridge, Le Grunge → Le Grunch. Toujours aucune génération : Clément cherche d'abord la DA
+sur PixelLab ; d'ici là, images existantes recolorées (champ `recolor`, qui accepte maintenant `minLight` / `maxLight`).
+- Chad : `hero_carl` recoloré (peau grise, barbe presque noire, bonnet et pantalon verts ; les rayures blanches restent).
+  Kevin le porte aussi en thème Noël.
+- DJ Grelot : `hero_dj_grelot` = `gnome_mage.png` du thème, bandeau et liserés passés en rose disco ; `groove` le fait
+  danser en permanence. Boule disco dessinée par code (src/render/signatures.ts).
+- La Patate Raclette : `hero_patate` = `hero_mimic.png` recoloré en patate dorée, ruban et langue en fromage
+  (provisoire, en attendant les visuels de Clément). Petites patates et grosse patate fusionnée dessinées par code.
+- Le Mimique en troupe : `troopLooks.goblin_melee` du thème, un Charbonneux sur six prend `hero_mimic` à 22 px (rendu seul).
+- Mr Fridge : `hero_glacon`. Lunettes de soleil (`windupProp: shades`) et tête qui roule (`headCut: 0.5`, découpe du
+  sprite) dessinées par code.
+- Le Grunch : `hero_grunge` inchangé (gris et violet). Nuage de déprime et petits nuages de pluie dessinés par code.
+- Supprimés : `skin_gingerbread`, `skin_coal`, `poof_gingerbread`, `poof_coal` et leurs images (fx/skin_*.png, fx/poof.png).
+
+Visuels à générer après la DA de Clément : La Patate Raclette (et ses petites patates en trois tailles), DJ Grelot,
+Mr Fridge en boule, Chad en mode Giga (aujourd'hui copie noir et blanc), danse et bouderie partagées.

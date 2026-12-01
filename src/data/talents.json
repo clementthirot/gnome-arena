@@ -123,8 +123,8 @@
   "heroes": {
     "carl": { "talents": ["t_onde", "t_colere", "t_glissade", "t_renforts"], "reserve": ["t_carapace"] },
     "triple_t": { "talents": ["t_glissade", "t_onde", "t_petards", "t_colere"], "reserve": ["t_givre"] },
-    "pain_epices": { "talents": ["t_givre", "t_etoile", "t_renforts", "t_petards"], "reserve": ["t_carapace"] },
-    "mimic": { "talents": ["t_carapace", "t_onde", "t_glissade", "t_colere"], "reserve": ["t_renforts"] },
+    "dj_grelot": { "talents": ["t_givre", "t_etoile", "t_renforts", "t_petards"], "reserve": ["t_carapace"] },
+    "patate": { "talents": ["t_carapace", "t_onde", "t_glissade", "t_colere"], "reserve": ["t_renforts"] },
     "glacon": { "talents": ["t_givre", "t_glissade", "t_onde", "t_carapace"], "reserve": ["t_colere"] },
     "gobbo": { "talents": ["t_petards", "t_etoile", "t_renforts", "t_givre"], "reserve": ["t_carapace"] },
     "bob": { "talents": ["t_glissade", "t_onde", "t_colere", "t_carapace"], "reserve": ["t_renforts"] },

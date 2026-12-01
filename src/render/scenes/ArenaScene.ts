@@ -399,10 +399,14 @@ export class ArenaScene extends Phaser.Scene {
   // ---------------------------------------------------------------- création
 
   private createUnitView(u: Unit): void {
-    let entry = resolveAsset(u.visual, u.team);
+    // Variante de troupe (manifeste troopLooks) : même unité pour la simulation, autre apparence.
+    const look = u.hero ? undefined : manifest.troopLooks[u.visual];
+    const visual = look && u.index % look.every === 0 ? look.visual : u.visual;
+    let entry = resolveAsset(visual, u.team);
+    if (look && visual !== u.visual && entry.type === 'spritesheet') entry = { ...entry, size: look.size };
     const failed = this.registry.get('fallbackVisuals') as Set<string> | undefined;
-    if (entry.type === 'spritesheet' && failed?.has(u.visual)) entry = asPlaceholder(entry) ?? entry;
-    const key = `unit_${u.visual}`;
+    if (entry.type === 'spritesheet' && failed?.has(visual)) entry = asPlaceholder(entry) ?? entry;
+    const key = `unit_${visual}`;
     // Clé absente du manifeste : on génère le placeholder de secours à la volée.
     if (!this.textures.exists(key) && entry.type === 'placeholder') this.textures.addCanvas(key, drawPlaceholder(entry));
     const sprite = this.add.sprite(u.x * SCALE, u.y * SCALE, this.textures.exists(key) ? key : '__MISSING');

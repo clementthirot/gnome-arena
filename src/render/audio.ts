@@ -45,6 +45,10 @@ export type SoundKind =
   | 'vote_pop'
   | 'badge_in'
   | 'announce'
+  | 'disco'
+  | 'gloom'
+  | 'potato_plop'
+  | 'potato_merge'
   | 'boo';
 
 /** Écart minimal entre deux sons identiques (ms), pour ne pas saturer pendant la mêlée. */
@@ -63,6 +67,8 @@ const GAP: Partial<Record<SoundKind, number>> = {
   hail: 55,
   angry: 400,
   transform: 120,
+  potato_plop: 70,
+  potato_merge: 200,
   ko_hero: 600,
   bat_swing: 150,
   talent_charge: 300,
@@ -503,6 +509,29 @@ export class Sound {
         this.tone('sawtooth', 110, 440, 0.5, 0.14);
         this.tone('square', 220, 880, 0.5, 0.08, 0.05);
         this.burst(0.3, 0.3, 'lowpass', 1500, 200, 0.45);
+        break;
+      case 'disco':
+        // Boule disco : petit arpège qui monte, cloche brillante.
+        this.tone('square', 523, 523, 0.08, 0.07);
+        this.tone('square', 659, 659, 0.08, 0.07, 0.09);
+        this.tone('square', 784, 784, 0.08, 0.07, 0.18);
+        this.tone('triangle', 1568, 1568, 0.3, 0.08, 0.27);
+        break;
+      case 'gloom':
+        // Trombone triste : trois notes qui descendent, la dernière qui traîne.
+        this.tone('sawtooth', 294, 290, 0.18, 0.07);
+        this.tone('sawtooth', 277, 273, 0.18, 0.07, 0.2);
+        this.tone('sawtooth', 262, 220, 0.5, 0.07, 0.4);
+        break;
+      case 'potato_plop':
+        // Plop : petite note qui saute vers le grave, étouffée.
+        this.tone('sine', 520, 180, 0.09, 0.18);
+        this.burst(0.05, 0.08, 'lowpass', 900, 300);
+        break;
+      case 'potato_merge':
+        // Fusion : « bloup » qui monte puis petite clochette.
+        this.tone('sine', 160, 480, 0.18, 0.22);
+        this.tone('triangle', 1175, 1175, 0.15, 0.07, 0.16);
         break;
       case 'transform':
         // Pouf : souffle doux et clochette.

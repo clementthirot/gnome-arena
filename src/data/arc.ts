@@ -165,7 +165,18 @@ export const ArcSchema = z.object({
 });
 export type Arc = z.infer<typeof ArcSchema>;
 
-export function parseArc(raw: unknown, data: GameData): Arc {
+/** Héros remplacés par le brief « Mécaniques uniques » (01/12/2026) : un arc qui cite l'ancien identifiant passe au nouveau. */
+const RENAMED_HEROES: Record<string, string> = { pain_epices: 'dj_grelot', mimic: 'patate' };
+
+function migrateHeroIds(raw: unknown): unknown {
+  if (Array.isArray(raw)) return raw.map(migrateHeroIds);
+  if (typeof raw === 'string') return RENAMED_HEROES[raw] ?? raw;
+  if (!raw || typeof raw !== 'object') return raw;
+  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [RENAMED_HEROES[k] ?? k, migrateHeroIds(v)]));
+}
+
+export function parseArc(input: unknown, data: GameData): Arc {
+  const raw = migrateHeroIds(input);
   const eps = (raw as { episodes?: Record<string, unknown>[] } | undefined)?.episodes ?? [];
   if (eps.some((e) => e && 'options' in e && !('candidates' in e))) {
     throw new Error('Arc à l’ancien format (vote pour une upgrade) : les arcs votent désormais pour un héros (talents cachés). Repartir d’un arc sans épisode.');
@@ -474,8 +485,8 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/
 const ARTICLE = /^(le|la|les|l')\s*/;
 
 /**
- * Noms qui comptent pour un héros dans les commentaires : son nom affiché (thème compris), sans l'article (« Grunge »
- * pour « Le Grunge »), son identifiant, et ses surnoms (heroes.json, aliases). Majuscules et accents ignorés.
+ * Noms qui comptent pour un héros dans les commentaires : son nom affiché (thème compris), sans l'article (« Grunch »
+ * pour « Le Grunch »), son identifiant, et ses surnoms (heroes.json, aliases). Majuscules et accents ignorés.
  */
 export function heroNames(data: GameData, heroId: string, displayName?: string): string[] {
   const hero = data.heroes.find((h) => h.id === heroId);

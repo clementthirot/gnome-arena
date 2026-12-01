@@ -18,7 +18,7 @@ export const transform: EffectHandler<EffectOf<'transform'>> = {
 };
 
 /** Cibles d'une transformation, les plus proches du centre d'abord (à égalité, l'ordre de création). */
-function transformTargets(b: Battle, effect: EffectOf<'transform'>, ctx: EffectContext): Unit[] {
+export function transformTargets(b: Battle, effect: EffectOf<'transform' | 'disable'>, ctx: EffectContext): Unit[] {
   const found: { u: Unit; d: number }[] = [];
   b.queryUnits(ctx.x, ctx.y, effect.radius + b.maxRadius, (u) => {
     if (!canHit(u, ctx, effect.friendlyFire) || u === ctx.source || (u.hero && !effect.heroes) || spellbound(b, u)) return;

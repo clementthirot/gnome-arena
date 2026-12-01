@@ -93,9 +93,18 @@ const SpriteSheetSchema = z.object({
   rollOnCharge: z.boolean().optional(),
   /** Gag joué après chacun de ses sorts : « aura » = pose ultra satisfaite face caméra (rendu seulement). */
   afterCast: z.enum(['aura']).optional(),
+  /** Danse en permanence (DJ Grelot) : balancement et petits sauts quand il ne fait rien d'autre (rendu seulement). */
+  groove: z.boolean().optional(),
+  /** Accessoire qui tombe du ciel sur son nez pendant l'anticipation de sa signature : « shades » = lunettes de soleil (rendu seulement). */
+  windupProp: z.enum(['shades']).optional(),
+  /**
+   * Gag rare de la tête qui se détache (Mr Fridge) : part de la hauteur de l'image, depuis le haut, qui forme la tête.
+   * Au plus une fois par combat, après un gros coup encaissé (rendu seulement).
+   */
+  headCut: z.number().min(0.1).max(0.9).optional(),
   /**
    * Recoloration au chargement (src/render/recolor.ts) : une même image sert un autre personnage sans régénération
-   * (mage pain d'épices tiré du mage, Grunge tiré du faux Père Noël).
+   * (DJ Grelot tiré du mage, le Grunch tiré du faux Père Noël, Chad en peau grise).
    */
   recolor: z
     .array(
@@ -106,6 +115,9 @@ const SpriteSheetSchema = z.object({
         sat: z.number().min(0).optional(),
         light: z.number().min(0).optional(),
         minSat: z.number().min(0).max(1).optional(),
+        /** Plage de luminosité visée (0-1) : sépare une barbe sombre d'une peau de même teinte. */
+        minLight: z.number().min(0).max(1).optional(),
+        maxLight: z.number().min(0).max(1).optional(),
       }),
     )
     .optional(),
@@ -184,6 +196,8 @@ const EffectVisualSchema = z.object({
   word: z.object({ text: z.string(), color }).optional(),
   /** Trace laissée au sol après l'effet (clé d'un autre effet, en général une flaque) : cratère… */
   decal: z.string().optional(),
+  /** Petits impacts qui fusionnent (pluie de patates) : deux impacts proches en peu de temps font apparaître une plus grosse forme. */
+  merge: z.boolean().default(false),
   /** Image facultative (PixelLab) jouée par-dessus le dessin par code : grossit puis s'efface. */
   sprite: z
     .object({
@@ -686,6 +700,11 @@ export const ManifestSchema = z.object({
   effects: z.record(z.string(), EffectVisualSchema),
   staging: StagingSchema,
   overlays: z.record(z.string(), OverlaySchema).default({}),
+  /**
+   * Variantes de troupe à l'image (rendu seulement) : une unité sur `every` de ce visuel prend l'apparence `visual`,
+   * à la taille `size` (px monde). Le Mimique, devenu une troupe des vilains, se glisse parmi les Charbonneux.
+   */
+  troopLooks: z.record(z.string(), z.object({ visual: z.string(), every: z.number().int().min(2), size: z.number().positive() })).default({}),
   /** Illustrations PixelLab facultatives ; sans elles, titre en texte et sol dessiné par code. */
   art: z
     .object({
@@ -799,7 +818,7 @@ export function resolveAsset(key: string, team: 'gnomes' | 'goblins'): AssetEntr
     : { type: 'placeholder', body: 'goblin', size: 12, color: '#9ab88a', accent: '#7a4a26', mark: 'none' };
 }
 
-const FALLBACK_EFFECT: EffectVisual = { kind: 'spark', color: '#ffffff', size: 2, duration: 0.35, spinSource: false };
+const FALLBACK_EFFECT: EffectVisual = { kind: 'spark', color: '#ffffff', size: 2, duration: 0.35, spinSource: false, merge: false };
 
 export function hasEffect(key: string): boolean {
   return key in manifest.effects;

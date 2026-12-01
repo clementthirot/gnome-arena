@@ -29,8 +29,11 @@ export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
   effect: (e) => {
     // Coup de batte (signature de Triple T) : l'élan, puis le gros coup.
     if (e.visual === 'bat_bonk') return ['bat_swing', 'heavy'];
+    // Boule disco et nuage de déprime : leur son vient du sort lui-même (disableZone).
+    if (e.visual === 'disco_flash' || e.visual === 'gloom_puff') return undefined;
     if (e.radius >= manifest.staging.camera.bigImpactRadius) return 'explosion';
     if (e.radius >= 12) return 'heavy';
+    if (e.visual === 'potato_splat') return 'potato_plop';
     return e.visual === 'tomato_splat' ? 'splat' : undefined;
   },
   beamCharge: 'laserCharge',
@@ -44,6 +47,7 @@ export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
   roll: (e) => (e.phase === 'start' ? 'roll' : e.phase === 'bounce' ? 'land' : undefined),
   buff: 'giga',
   transform: 'transform',
+  disableZone: (e) => (e.anim === 'dance' ? 'disco' : 'gloom'),
   incident: 'ooh',
   // Préparation d'un talent caché (aura et zoom, voir talents.ts).
   special: (e) => (e.talent ? 'talent_charge' : undefined),

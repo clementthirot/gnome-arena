@@ -247,6 +247,26 @@ const TransformEffect = z.object({
 });
 
 /**
+ * Mise hors jeu (boule disco, nuage de déprime) : quelques ennemis s'arrêtent de bouger et d'attaquer pendant
+ * `duration` et jouent l'animation `anim` (danse ou bouderie), mais restent vulnérables et aux couleurs de leur camp.
+ * Mêmes règles de cibles que la transformation : les plus proches du centre, entre minTargets et maxTargets ;
+ * une unité déjà hors jeu, transformée ou avalée n'est jamais reprise.
+ */
+const DisableEffect = z.object({
+  type: z.literal('disable'),
+  at,
+  radius: positive,
+  maxTargets: z.number().int().positive(),
+  minTargets: z.number().int().positive().default(1),
+  duration: positive,
+  /** Animation jouée pendant l'effet (rendu) : danse (boule disco) ou bouderie assise sous un petit nuage. */
+  anim: z.enum(['dance', 'sulk']),
+  heroes: z.boolean().default(false),
+  friendlyFire: z.boolean().default(false),
+  visual: visualKey.optional(),
+});
+
+/**
  * Roulade : le lanceur se déplace comme un projectile pendant `duration` (vers sa cible au départ), rebondit sur
  * les murs du terrain comme une boule de billard et renverse chaque ennemi touché (une fois par roulade).
  * Il finit étourdi `stun` secondes ; après au moins `dance` victimes, il fait une petite danse de victoire.
@@ -360,6 +380,7 @@ const EFFECT_SCHEMAS = [
   SpawnEffect,
   StunEffect,
   TransformEffect,
+  DisableEffect,
   RollEffect,
   SwallowEffect,
   BuffEffect,

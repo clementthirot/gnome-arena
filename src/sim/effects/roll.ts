@@ -1,4 +1,4 @@
-// Roulade (Gros Glaçon) : le lanceur devient une boule de billard qui rebondit sur les murs et renverse
+// Roulade (Mr Fridge) : le lanceur devient une boule de billard qui rebondit sur les murs et renverse
 // chaque ennemi touché. Tant que `u.roll` est défini, Battle.step appelle updateRoll au lieu de la décision.
 import type { Battle } from '../battle';
 import { applyDamage, rollDamage } from '../combat';

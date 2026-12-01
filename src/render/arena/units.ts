@@ -203,7 +203,7 @@ export class UnitAnimator {
         if (u.state !== 'dead') s.overlays.drawHud(u, v);
         continue;
       }
-      // Avalée par le Mimique : hors de l'écran jusqu'à être recrachée.
+      // Avalée (brique swallow) : hors de l'écran jusqu'à être recrachée.
       if (u.swallowed) {
         v.sprite.setVisible(false);
         continue;

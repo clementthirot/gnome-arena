@@ -1,18 +1,38 @@
 // Rendu des signatures des héros (brief « Mécaniques uniques des héros ») : uniquement visuel, la simulation décide.
 // - anticipation avant chaque signature (batte armée, prise d'élan, bras levés, bouche ouverte) ;
-// - roulade de Gros Glaçon (boule qui tourne, traînée de neige, rebonds sur les murs) ;
-// - bouchée du Mimique (la victime disparaît, recrachée en vrille avec un rot et une bulle) ;
-// - mode Giga de Karl (copie noir et blanc de ses propres sprites, plus gros, annoncé dans le bandeau) ;
-// - pose « aura farming » après un sort (gag du Grunge, `afterCast` dans le manifeste).
+// - roulade de Mr Fridge (boule qui tourne, traînée de neige, rebonds sur les murs) ;
+// - bouchée (brique swallow, plus portée par un héros : la victime disparaît, recrachée en vrille) ;
+// - mode Giga de Chad (copie noir et blanc de ses propres sprites, plus gros, annoncé dans le bandeau) ;
+// - pose « aura farming » après un sort (gag du Grunch, `afterCast` dans le manifeste) ;
+// - boule disco (DJ Grelot) et nuage de déprime (le Grunch) au-dessus de la zone, unités qui dansent ou boudent
+//   assises sous un petit nuage de pluie, aux couleurs de leur camp ;
+// - lunettes de soleil qui tombent sur le nez de Mr Fridge avant sa roulade (`windupProp`), tête qui roule (`headCut`) ;
+// - petites patates qui fusionnent en une plus grosse (effet visuel `merge`, pluie de la Patate Raclette) ;
+// - DJ Grelot qui danse en permanence (`groove`).
 // Aucun texte dans l'arène : tout passe par l'animation et les effets (seul le nuage « POUF ! » garde un mot).
 import type Phaser from 'phaser';
 import type { BattleEvent, Unit } from '../sim/types';
 import type { Particle, UnitView } from './animations';
+import { sound } from './audio';
 import { manifest } from './manifest';
 import { monoTexture } from './recolor';
 import { randAt, streamFrom } from './random';
 
 export type WindupKind = 'swing' | 'run' | 'cast' | 'gulp';
+
+/** Couleurs des lumières de la boule disco. */
+const DISCO = [0xff5ad8, 0x5ae8ff, 0xffe14a, 0x7ee07e];
+
+interface Zone {
+  anim: 'dance' | 'sulk';
+  x: number;
+  y: number;
+  radius: number;
+  from: number;
+  until: number;
+  g: Phaser.GameObjects.Graphics;
+  lights: Phaser.GameObjects.Graphics;
+}
 
 /** Ce que le module demande à la scène. */
 export interface SignatureHost {
@@ -36,7 +56,7 @@ export function windupKind(u: Unit, ability: string): WindupKind {
   const first = u.abilities.find((a) => a.id === ability)?.special?.effects[0];
   if (first?.type === 'roll') return 'run';
   if (first?.type === 'swallow') return 'gulp';
-  if (first?.type === 'transform' || first?.type === 'projectile') return 'cast';
+  if (first?.type === 'transform' || first?.type === 'disable' || first?.type === 'projectile') return 'cast';
   return 'swing';
 }
 
@@ -47,7 +67,22 @@ export class SignatureFx {
   /** Héros en mode Giga : texture d'origine à remettre à la fin. */
   private readonly giga = new Map<number, string>();
 
-  constructor(private readonly host: SignatureHost) {}
+  /** Boules disco et nuages de déprime en cours, au-dessus de leur zone. */
+  private zones: Zone[] = [];
+  /** Petit nuage de pluie au-dessus de chaque lutin qui boude. */
+  private readonly sulkClouds = new Map<number, Phaser.GameObjects.Graphics>();
+  /** Lunettes de soleil sur le nez (Mr Fridge), jusqu'à ce moment du combat. */
+  private readonly shades = new Map<number, { g: Phaser.GameObjects.Graphics; from: number; until: number }>();
+  /** Tête qui roule toute seule : une fois par unité et par combat au plus. */
+  private readonly heads = new Map<number, { img: Phaser.GameObjects.Image; from: number; until: number; dir: number }>();
+  private readonly headDone = new Set<number>();
+  /** Derniers impacts qui peuvent fusionner (patates). */
+  private impacts: { x: number; y: number; t: number; used: boolean }[] = [];
+
+  constructor(private readonly host: SignatureHost) {
+    host.scene.events.on('update', this.update, this);
+    host.scene.events.once('shutdown', () => host.scene.events.off('update', this.update, this));
+  }
 
   onEvent(e: BattleEvent): void {
     const h = this.host;
@@ -55,7 +90,20 @@ export class SignatureFx {
     const views = h.views();
     switch (e.type) {
       case 'special':
-        if (e.windup) this.windups.set(e.unit, { from: h.battleTime(), until: h.battleTime() + e.windup, kind: windupKind(units[e.unit], e.ability) });
+        if (e.windup) {
+          const kind = windupKind(units[e.unit], e.ability);
+          this.windups.set(e.unit, { from: h.battleTime(), until: h.battleTime() + e.windup, kind });
+          if (kind === 'run' && this.entry(units[e.unit])?.windupProp === 'shades') this.dropShades(e.unit, e.windup);
+        }
+        break;
+      case 'disableZone':
+        this.openZone(e);
+        break;
+      case 'effect':
+        if (manifest.effects[e.visual]?.merge) this.mergeImpact(e.x, e.y);
+        break;
+      case 'hit':
+        this.maybeLoseHead(units[e.unit], e.damage, e.knockback);
         break;
       case 'cast': {
         const w = this.windups.get(e.unit);
@@ -69,6 +117,9 @@ export class SignatureFx {
       }
       case 'roll':
         if (e.phase === 'start') this.windups.delete(e.unit);
+        if (e.phase === 'start' && this.shades.has(e.unit)) this.shades.get(e.unit)!.until = Infinity;
+        // Fin de roulade : les lunettes restent encore un instant, le temps de la frime.
+        if (e.phase === 'end' && this.shades.has(e.unit)) this.shades.get(e.unit)!.until = h.battleTime() + 1.4;
         if (e.phase === 'bounce') {
           const u = units[e.unit];
           h.shake(70, 0.004);
@@ -128,6 +179,12 @@ export class SignatureFx {
     const h = this.host;
     const t = h.battleTime();
     const s = v.sprite;
+    this.poseHead(u, v, t);
+    if (u.disableAnim && u.transformUntil > t) {
+      this.poseDisabled(u, v, t);
+      this.poseShades(u, v, t);
+      return;
+    }
     // Fin du mode Giga : retour à ses couleurs.
     const original = this.giga.get(u.index);
     if (original && !(u.buff && u.buff.until > t)) {
@@ -148,6 +205,7 @@ export class SignatureFx {
       s.setScale(Math.sign(s.scaleX || 1) * k, k);
       const rnd = streamFrom(randAt(u.index, Math.round(t * 60)));
       h.particles.push({ x: u.x - u.vx * 0.04 + (rnd() - 0.5) * 6, y: u.y + 2, vx: (rnd() - 0.5) * 20, vy: -rnd() * 15, life: 0.4, maxLife: 0.4, color: rnd() < 0.7 ? 0xffffff : 0xcfe8ff, size: rnd() < 0.5 ? 2 : 1 });
+      this.poseShades(u, v, t);
       return;
     }
     const w = this.windups.get(u.index);
@@ -172,6 +230,7 @@ export class SignatureFx {
         s.setScale(s.scaleX * (1 - 0.08 * p), s.scaleY * (1 + 0.22 * p));
         s.setAngle(Math.sin(t * 60) * 4 * p);
       }
+      this.poseShades(u, v, t);
       return;
     }
     if (w) this.windups.delete(u.index);
@@ -182,12 +241,268 @@ export class SignatureFx {
       s.setAngle(-6 * (u.facing >= 0 ? 1 : -1));
       if (Math.floor(t * 30) % 2 === 0) this.spark(u, 0xc89bff);
     } else if (aura !== undefined && t >= aura) this.auras.delete(u.index);
+    else if (this.entry(u)?.groove && u.stunTimer <= 0 && !original) {
+      // DJ Grelot danse en permanence : balancement des hanches et petits sauts en rythme.
+      const beat = t * 7 + u.index;
+      s.setAngle(s.angle + Math.sin(beat) * 10);
+      s.y -= Math.round(Math.abs(Math.sin(beat)) * 2) * h.scale;
+      if (Math.floor(t * 12) % 9 === 0) this.spark(u, DISCO[Math.floor(t * 3 + u.index) % DISCO.length]);
+    }
+    this.poseShades(u, v, t);
   }
 
   /** Gag de pose après un sort, déclaré dans le manifeste (afterCast) pour le visuel de l'unité. */
   private afterCast(u: Unit): boolean {
+    return this.entry(u)?.afterCast === 'aura';
+  }
+
+  /** Entrée de sheet du manifeste pour le visuel de l'unité. */
+  private entry(u: Unit): Extract<(typeof manifest.assets)[string], { type: 'spritesheet' }> | undefined {
     const entry = manifest.assets[u.visual];
-    return entry?.type === 'spritesheet' && entry.afterCast === 'aura';
+    return entry?.type === 'spritesheet' ? entry : undefined;
+  }
+
+  /** Une image : chaque sort de mise hors jeu, les petits nuages des boudeurs, et le ménage des unités tombées. */
+  private update(): void {
+    const t = this.host.battleTime();
+    const units = this.host.units();
+    this.zones = this.zones.filter((z) => {
+      if (t > z.until + 0.4 || t < z.from - 0.1) {
+        z.g.destroy();
+        z.lights.destroy();
+        return false;
+      }
+      this.drawZone(z, t);
+      return true;
+    });
+    for (const [i, g] of this.sulkClouds) {
+      const u = units[i];
+      if (!u || u.state === 'dead' || u.disableAnim !== 'sulk' || u.transformUntil <= t) {
+        g.destroy();
+        this.sulkClouds.delete(i);
+      }
+    }
+    for (const [i, sh] of this.shades) {
+      const u = units[i];
+      if (!u || u.state === 'dead' || t > sh.until || t < sh.from - 0.1) {
+        sh.g.destroy();
+        this.shades.delete(i);
+      }
+    }
+    for (const [i, hd] of this.heads) {
+      if (t > hd.until || t < hd.from - 0.1 || units[i]?.state === 'dead') this.dropHead(i);
+    }
+  }
+
+  // ------------------------------------------------------------ danse et bouderie
+
+  private openZone(e: Extract<BattleEvent, { type: 'disableZone' }>): void {
+    const scene = this.host.scene;
+    const t = this.host.battleTime();
+    const g = scene.add.graphics().setDepth(9550);
+    const lights = scene.add.graphics().setDepth(0.5);
+    this.zones.push({ anim: e.anim, x: e.x, y: e.y, radius: e.radius, from: t, until: t + e.duration, g, lights });
+    // Le sort tombe : petit flash à ses couleurs.
+    const color = e.anim === 'dance' ? 0xff5ad8 : 0x9a9aaa;
+    this.burst(e.x, e.y - 30, 14, color, 70);
+  }
+
+  /** Boule disco qui descend et tourne (taches de lumière sur la neige), ou gros nuage gris qui pleut. */
+  private drawZone(z: Zone, t: number): void {
+    const sc = this.host.scale;
+    const { g, lights } = z;
+    g.clear();
+    lights.clear();
+    // Descend en 0,35 s, remonte (ou se dissipe) dans les 0,4 dernières secondes.
+    const down = Math.min(1, (t - z.from) / 0.35);
+    const up = Math.max(0, (t - z.until) / 0.4);
+    const ease = 1 - (1 - down) * (1 - down);
+    const hover = z.y - 34;
+    const y = hover - (1 - ease) * 50 - up * 50;
+    const alpha = 1 - up;
+    if (z.anim === 'dance') {
+      // Ficelle, boule à facettes en damier qui défile (elle tourne), reflets.
+      g.lineStyle(sc, 0xd8d8e0, alpha).lineBetween(z.x * sc, (y - 60) * sc, z.x * sc, (y - 6) * sc);
+      const r = 9;
+      g.fillStyle(0x000000, alpha).fillCircle(z.x * sc, y * sc, (r + 1) * sc);
+      const shift = Math.floor(t * 10);
+      for (let fy = -r; fy < r; fy += 2)
+        for (let fx = -r; fx < r; fx += 2) {
+          if (fx * fx + fy * fy > r * r - 2) continue;
+          const k = (((fx + fy) / 2 + shift) % 3 + 3) % 3;
+          g.fillStyle(k === 0 ? 0xffffff : k === 1 ? 0xb8c0d0 : 0x6a7088, alpha).fillRect((z.x + fx) * sc, (y + fy) * sc, 2 * sc, 2 * sc);
+        }
+      // Petit nœud rouge de Noël en haut de la boule.
+      g.fillStyle(0xd83b3b, alpha).fillRect((z.x - 2) * sc, (y - r - 2) * sc, 4 * sc, 2 * sc);
+      // Taches de lumière qui tournent sur la mêlée.
+      for (let k = 0; k < 8; k++) {
+        const a = t * 2.2 + (k * Math.PI * 2) / 8;
+        const d = z.radius * (0.45 + 0.4 * ((k % 2) ? 1 : 0.5));
+        lights.fillStyle(DISCO[k % DISCO.length], 0.55 * alpha * down).fillRect(Math.round(z.x + Math.cos(a) * d) * sc, Math.round(z.y + Math.sin(a) * d * 0.55) * sc, 4 * sc, 3 * sc);
+      }
+      return;
+    }
+    // Nuage gris : grappe de boules sombres, liseré clair, pluie fine en dessous.
+    const puffs = [[-9, 1, 6], [-3, -2, 7], [4, -1, 7], [10, 1, 5], [0, 2, 6]];
+    for (const [dx, dy, r] of puffs) g.fillStyle(0x000000, alpha).fillCircle((z.x + dx) * sc, (y + dy) * sc, (r + 1) * sc);
+    for (const [dx, dy, r] of puffs) g.fillStyle(0x6a6a78, alpha).fillCircle((z.x + dx) * sc, (y + dy) * sc, r * sc);
+    for (const [dx, dy, r] of puffs) g.fillStyle(0x8a8a98, alpha).fillCircle((z.x + dx - 1) * sc, (y + dy - 2) * sc, (r - 3) * sc);
+    for (let k = 0; k < 10; k++) {
+      const rx = z.x - 12 + ((k * 7) % 25);
+      const fall = ((t * 60 + k * 13) % 26);
+      g.fillStyle(0x9ab8e8, 0.8 * alpha).fillRect(rx * sc, (y + 6 + fall) * sc, sc, 2 * sc);
+    }
+  }
+
+  /** Danse (aux couleurs de son camp, notes qui volent) ou bouderie (assis, tête basse, petit nuage de pluie). */
+  private poseDisabled(u: Unit, v: UnitView, t: number): void {
+    const s = v.sprite;
+    const sc = this.host.scale;
+    if (u.disableAnim === 'dance') {
+      const beat = t * 12 + u.index * 0.9;
+      s.setAngle(Math.sin(beat) * 18);
+      s.y -= Math.round(Math.abs(Math.sin(beat)) * 3) * sc;
+      if (Math.floor(t * 20 + u.index) % 7 === 0) this.spark(u, DISCO[(u.index + Math.floor(t * 4)) % DISCO.length]);
+      return;
+    }
+    // Assis par terre, face à nous, qui boude.
+    if (v.dir !== undefined) v.dir = 0;
+    s.setAngle(0);
+    s.setScale(s.scaleX * 1.08, s.scaleY * 0.7);
+    let g = this.sulkClouds.get(u.index);
+    if (!g) {
+      g = this.host.scene.add.graphics().setDepth(9540);
+      this.sulkClouds.set(u.index, g);
+    }
+    g.clear();
+    const x = s.x / sc;
+    const top = (s.y - Math.abs(s.displayHeight) * 0.75) / sc - 5;
+    g.fillStyle(0x000000, 1).fillRect((x - 5) * sc, (top - 3) * sc, 10 * sc, 5 * sc).fillRect((x - 3) * sc, (top - 5) * sc, 6 * sc, 3 * sc);
+    g.fillStyle(0x7a7a88, 1).fillRect((x - 4) * sc, (top - 2) * sc, 8 * sc, 3 * sc).fillRect((x - 2) * sc, (top - 4) * sc, 4 * sc, 3 * sc);
+    for (let k = 0; k < 3; k++) {
+      const fall = (t * 30 + k * 4 + u.index * 3) % 8;
+      g.fillStyle(0x9ab8e8, 1).fillRect((x - 3 + k * 3) * sc, (top + 2 + fall) * sc, sc, sc * 2);
+    }
+  }
+
+  // ------------------------------------------------------------ Mr Fridge
+
+  /** Des lunettes de soleil tombent du ciel sur son nez pendant la prise d'élan (« Deal with it »). */
+  private dropShades(unit: number, windup: number): void {
+    const t = this.host.battleTime();
+    this.shades.get(unit)?.g.destroy();
+    // Si la roulade ne part pas (sonné pendant l'élan), elles s'en vont peu après.
+    this.shades.set(unit, { g: this.host.scene.add.graphics().setDepth(9560), from: t, until: t + windup + 1 });
+  }
+
+  private poseShades(u: Unit, v: UnitView, t: number, early = false): void {
+    const sh = this.shades.get(u.index);
+    if (!sh || early) return;
+    const s = v.sprite;
+    const sc = this.host.scale;
+    const fall = Math.min(1, (t - sh.from) / Math.max(0.05, Math.min(0.4, sh.until - sh.from)));
+    const dh = Math.abs(s.displayHeight);
+    // Les yeux : un peu au-dessus de l'origine (0,75 de la hauteur), sur la tête, qui tourne avec la boule.
+    const d = dh * (0.75 - (this.entry(u)?.headCut ?? 0.5) * 0.62);
+    const a = (s.angle * Math.PI) / 180;
+    const drop = (1 - fall) * (1 - fall) * 50 * sc;
+    const g = sh.g;
+    g.clear();
+    g.setPosition(s.x + Math.sin(a) * d, s.y - Math.cos(a) * d - drop).setAngle(s.angle);
+    const w = Math.max(3, Math.round(dh / sc / 14));
+    const f = u.facing >= 0 ? 1 : -1;
+    // Monture noire en pixels : deux verres carrés, un pont, un reflet blanc sur chaque verre.
+    g.fillStyle(0x000000, 1).fillRect(-(w * 2 + 1) * sc, -sc, (w * 4 + 2) * sc, sc);
+    g.fillRect(-(w * 2 + 1) * sc, 0, w * 2 * sc, w * sc).fillRect(sc, 0, w * 2 * sc, w * sc);
+    g.fillStyle(0xffffff, 1).fillRect((f > 0 ? -w * 2 : 2) * sc, 0, sc, sc).fillRect((f > 0 ? 2 : -w * 2) * sc + w * 2 * sc - 2 * sc, 0, sc, sc);
+  }
+
+  /** Gag rare : après un gros coup, sa tête se détache et roule, son corps la cherche à tâtons. Une fois par combat au plus. */
+  private maybeLoseHead(u: Unit | undefined, damage: number, knockback: number): void {
+    if (!u || u.state === 'dead' || u.roll || this.headDone.has(u.index)) return;
+    const cut = this.entry(u)?.headCut;
+    if (!cut || (damage < 8 && knockback < 100)) return;
+    const t = this.host.battleTime();
+    if (t < 8) return;
+    this.headDone.add(u.index);
+    // Pas à chaque combat : la moitié des seeds environ (tirage pur, même vidéo à chaque lecture).
+    if (randAt(u.index * 97 + 11, 4242) >= 0.55) return;
+    const v = this.host.views()[u.index];
+    const s = v.sprite;
+    const fh = s.frame.height;
+    const img = this.host.scene.add.image(s.x, s.y, s.texture.key, s.frame.name).setScale(s.scaleX, s.scaleY).setOrigin(0.5, cut / 2).setDepth(s.depth + 0.002);
+    img.setCrop(0, 0, s.frame.width, fh * cut);
+    s.setCrop(0, fh * cut, s.frame.width, fh * (1 - cut));
+    this.heads.set(u.index, { img, from: t, until: t + 2.4, dir: knockback >= 0 && u.facing < 0 ? 1 : -1 });
+    sound.play('bonk');
+  }
+
+  private poseHead(u: Unit, v: UnitView, t: number): void {
+    const hd = this.heads.get(u.index);
+    if (!hd) return;
+    const s = v.sprite;
+    const sc = this.host.scale;
+    const cut = this.entry(u)?.headCut ?? 0.5;
+    const p = (t - hd.from) / (hd.until - hd.from);
+    // La tête file, rebondit et tourne ; dans le dernier quart, elle revient se poser sur le corps.
+    const away = p < 0.75 ? Math.sin(Math.min(1, p / 0.5) * Math.PI * 0.5) : 1 - (p - 0.75) / 0.25;
+    const dist = 26 * sc * away * hd.dir;
+    const hop = Math.abs(Math.sin(p * Math.PI * 4)) * 4 * sc * (1 - p);
+    const dh = Math.abs(s.displayHeight);
+    const headY = s.y - dh * (0.75 - cut / 2);
+    hd.img.setPosition(s.x + dist, headY - hop + (p < 0.75 ? dh * cut * 0.5 * Math.min(1, p * 4) : dh * cut * 0.5 * (1 - (p - 0.75) / 0.25))).setAngle(p < 0.75 ? p * 900 * hd.dir : 0).setDepth(s.depth + 0.002);
+    // Le corps cherche à tâtons : il pivote d'un côté à l'autre.
+    s.setAngle(Math.sin(t * 6) * 9);
+  }
+
+  private dropHead(i: number): void {
+    const hd = this.heads.get(i);
+    if (!hd) return;
+    hd.img.destroy();
+    this.heads.delete(i);
+    this.host.views()[i]?.sprite.setCrop();
+  }
+
+  // ------------------------------------------------------------ Patate Raclette
+
+  /** Petite patate posée à l'impact ; si une autre est tombée tout près juste avant, les deux fusionnent. */
+  private mergeImpact(x: number, y: number): void {
+    const t = this.host.battleTime();
+    this.impacts = this.impacts.filter((i) => t - i.t < 0.8 && t >= i.t);
+    const twin = this.impacts.find((i) => !i.used && Math.hypot(i.x - x, i.y - y) < 14);
+    if (twin) {
+      twin.used = true;
+      this.potato((twin.x + x) / 2, (twin.y + y) / 2, 2, true);
+      sound.play('potato_merge');
+      return;
+    }
+    this.impacts.push({ x, y, t, used: false });
+    this.potato(x, y, 1, false);
+  }
+
+  /** Patate en pixels (dorée, taches, fromage qui coule) : petite, ou grosse quand deux ont fusionné. */
+  private potato(x: number, y: number, k: number, big: boolean): void {
+    const scene = this.host.scene;
+    const sc = this.host.scale;
+    const g = scene.add.graphics().setDepth(y * sc * 0.01 + 0.005);
+    const w = 5 * k;
+    const hgt = 4 * k;
+    const p = (px: number, py: number, pw: number, ph: number, c: number) => g.fillStyle(c, 1).fillRect(px * sc, py * sc, pw * sc, ph * sc);
+    p(-w / 2 - 1, -hgt, w + 2, hgt + 1, 0x000000);
+    p(-w / 2, -hgt + 1, w, hgt - 1, 0xc8903a);
+    p(-w / 2 + 1, -hgt + 1, w - 2, 1, 0xe8b860);
+    p(-w / 2 + 1, -1, 1, 1, 0x7a5020);
+    p(w / 2 - 2, -hgt + 2, 1, 1, 0x7a5020);
+    // Fromage fondu sur le dessus, qui coule sur un côté.
+    p(-w / 2, -hgt, w - 1, 1, 0xffd84a);
+    p(-w / 2 + 1, -hgt + 1, 1, Math.max(1, k), 0xffd84a);
+    g.setPosition(x * sc, y * sc);
+    if (big) {
+      g.setScale(0.4);
+      scene.tweens.add({ targets: g, scale: 1, duration: 260, ease: 'Back.easeOut' });
+      this.burst(x, y - 3, 10, 0xffd84a, 50);
+    }
+    scene.tweens.add({ targets: g, alpha: 0, delay: big ? 900 : 450, duration: 300, onComplete: () => g.destroy() });
   }
 
   private spark(u: Unit, color: number): void {

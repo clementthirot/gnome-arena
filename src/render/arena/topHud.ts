@@ -68,7 +68,7 @@ export class TopHud {
       clock: s.add.text(BALANCE.x - 16, cy + 30, '', textStyle(TEXT.XS, '#ffffff')).setOrigin(1, 0).setDepth(9903).setAlpha(0.7).setVisible(!s.params.record),
     };
     this.announcer = new Announcer(s, { x: s.scale.width / 2, y: CHARTE.banner.y, w: CHARTE.banner.w, h: CHARTE.banner.h, depth: 9960 }, CHARTE.banner, (text) => {
-      // Le héros dont le nom figure dans l'annonce (le plus long d'abord : « Gros Glaçon » avant « Glaçon »).
+      // Le héros dont le nom figure dans l'annonce (le plus long d'abord : « Mr Fridge » avant « Fridge »).
       const lower = text.toLowerCase();
       const hero = s.battle.units
         .filter((u) => u.hero && lower.includes(u.hero.name.toLowerCase()))
