@@ -186,16 +186,7 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
         const sp = view(e.unit).sprite;
         s.director.request('misfire', () => sp, s.battle.time);
       }
-      // Actions courantes (capacités innées : roulade, batte…) : plus de texte, l'animation suffit.
-      // Sorts des mini-boss (upgrades votées) : annoncés dans le bandeau, une fois de temps en temps.
-      const def = u.equipment.find((x) => x.id === e.ability);
-      if (!e.misfire && eq && def && u.hero && !def.innate) {
-        const key = `${u.index}:${eq.id}`;
-        if (s.battle.time >= (s.spellSaidAt.get(key) ?? -Infinity)) {
-          s.spellSaidAt.set(key, s.battle.time + 14);
-          s.banner(`${u.hero.name} : ${def.label.toUpperCase()} !`, TEAM_COLORS[u.team].main, 1500, PRIORITY.spell);
-        }
-      }
+      // Sorts et capacités : plus d'annonce dans le bandeau (seuls incidents d'arène et K.O., Clément 01/12/2026).
       // Coup spécial au contact (batte de Triple T) : le héros frappe avec son animation de coup.
       const first = eq?.special?.effects[0];
       if (!e.misfire && first?.type === 'damage' && first.radius === 0) s.unitAnim.playStrike(view(e.unit), 'attack', 0);
@@ -246,12 +237,14 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
         t.replace('{team}', TEAM_COLORS[e.team].label).replace('{foe}', TEAM_COLORS[foe].label).replace('{event}', incidentName(s, e.event));
       const color = TEAM_COLORS[e.team].main;
       const f = s.battle.field;
+      // Bandeau réservé aux incidents d'arène et aux K.O. (Clément, 01/12/2026) : seuls l'incident et le renfort
+      // (des supporters qui sautent dans l'arène) y passent, à l'effet. L'annonce reste le cri du public ; la rage
+      // se lit au halo rouge.
       if (e.phase === 'warn' && e.lever !== 'incident') {
-        s.banner(label(cfg.warn[e.lever]), color, 1700, PRIORITY.twist);
         s.comic(f.x + f.width / 2, e.team === 'gnomes' ? f.y + f.height + 18 : f.y - 6, cfg.shout[e.lever], color);
         s.crowd.cheer(e.team, 0.8);
       } else if (e.phase === 'go') {
-        s.banner(label(cfg.go[e.lever]), color, 1800, PRIORITY.twist);
+        if (e.lever !== 'rage') s.banner(label(cfg.go[e.lever]), color, 1800, PRIORITY.twist);
         s.crowd.cheer(e.team, 1);
         if (e.lever === 'rage') s.cameras.main.shake(160, 0.004);
       }

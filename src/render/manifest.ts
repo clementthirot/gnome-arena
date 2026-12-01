@@ -410,8 +410,8 @@ const StagingSchema = z.object({
     talentLine: z.string().default('{kills} K.O.'),
     /** La seule ligne d'instruction de la carte de vote (vote par numéro, {n} = nombre de héros). */
     talentCall: z.string().default('VOTE DE 1 À {n} EN COMMENTAIRE\nPOUR PARTICIPER !'),
-    /** Heure de clôture sous l'instruction ({time}) ; vide : rien. */
-    voteCloses: z.string().default('VOTE OUVERT JUSQU\'À {time}'),
+    /** Heure de clôture sous l'instruction ({time}) ; vide : rien (retirée à la demande de Clément, 01/12/2026). */
+    voteCloses: z.string().default(''),
     /** Titre qui ouvre la partie vote, après le MVP. */
     giftsTitle: z.string().default('ROULETTE\nDES UPGRADES'),
     /**
@@ -593,6 +593,8 @@ const StagingSchema = z.object({
   }),
   /** Spectacle : empereur, commentateur, répliques, prono, compte à rebours, célébration. */
   show: z.object({
+    /** Commentaires du DJ dans le bandeau (premier sang, triplé, en feu…) ; coupés par défaut (Clément, 01/12/2026). */
+    commentary: z.boolean().default(false),
     lines: z.object({
       start: z.string(),
       firstBlood: z.string(),

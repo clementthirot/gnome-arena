@@ -150,7 +150,7 @@ export class SignatureFx {
       case 'buff': {
         const u = units[e.unit];
         const v = views[e.unit];
-        if (u.hero) h.announce(`${u.hero.name.toUpperCase()} PASSE EN MODE GIGA !`, u.team);
+        // Plus d'annonce dans le bandeau (seuls incidents et K.O., Clément 01/12/2026) : la transformation suffit.
         const key = v.sprite.texture.key;
         const mono = monoTexture(h.scene, key);
         if (mono) {

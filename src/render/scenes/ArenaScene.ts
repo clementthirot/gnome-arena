@@ -350,7 +350,7 @@ export class ArenaScene extends Phaser.Scene {
     if (round?.decisive) this.intro.decisiveCard(cfg.decisiveCard);
     // « MANCHE 3 » dans le bandeau au coup d'envoi (le panneau de score ne montre que les chiffres).
     else if (round) this.banner(roundLabel(round), CHARTE.palette.accent, 1300, PRIORITY.incident + 1);
-    this.banner(cfg.prono, CHARTE.palette.accent, 2400, PRIORITY.incident);
+    // Plus d'appel au pronostic : pendant le combat, le bandeau ne garde que les incidents et les K.O. (Clément, 01/12/2026).
   }
 
   /**
