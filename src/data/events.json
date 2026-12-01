@@ -359,22 +359,22 @@
   },
   {
     "id": "fir_sprout",
-    "label": "UN SAPIN SORT DE TERRE !",
-    "weight": 2,
+    "label": "DES SAPINS SORTENT DE TERRE !",
+    "weight": 3,
     "biomes": [
       "noel"
     ],
     "from": 8,
-    "until": 30,
+    "until": 34,
     "target": "densest",
     "telegraph": 1.0,
-    "telegraphRadius": 14,
+    "telegraphRadius": 28,
     "visual": "fir_burst",
     "effects": [
       {
         "type": "damage",
         "amount": 6,
-        "radius": 14,
+        "radius": 28,
         "knockback": 90,
         "friendlyFire": true,
         "visual": "fir_burst"
@@ -383,16 +383,18 @@
         "type": "launch",
         "force": 110,
         "lift": 170,
-        "radius": 14,
+        "radius": 28,
         "edge": 0.4,
         "friendlyFire": true
       },
       {
         "type": "obstacle",
-        "radius": 10,
-        "duration": 8,
-        "max": 2,
-        "visual": "fir_tree"
+        "radius": 8,
+        "duration": 10,
+        "max": 3,
+        "visual": "fir_tree",
+        "count": 3,
+        "spread": 20
       }
     ]
   },

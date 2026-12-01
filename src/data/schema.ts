@@ -321,6 +321,9 @@ const ObstacleEffect = z.object({
   radius: positive,
   duration: positive,
   max: z.number().int().positive().default(2),
+  /** Bosquet : `count` obstacles posés en cercle à `spread` px autour du point (positions fixes, sans tirage). */
+  count: z.number().int().positive().default(1),
+  spread: z.number().min(0).default(0),
   visual: visualKey,
 });
 
