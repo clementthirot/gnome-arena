@@ -186,7 +186,7 @@ export function lastOpeningTitle(scene: Phaser.Scene): OpeningTitle | undefined 
 /** Le vote de la veille (talent débloqué), résolu en données d'affichage ; undefined s'il est inutilisable. */
 function resolveVote(ctx: OpeningContext) {
   const pv = ctx.episode?.previousVote;
-  if (!pv) return undefined;
+  if (!pv || !manifest.staging.series.revealVote) return undefined;
   const talent = ctx.data.equipment.find((e) => e.id === pv.talent);
   const id = pv.recipient.toLowerCase();
   const unit = ctx.units.find((u) => u.hero && (u.hero.id === id || u.hero.name.toLowerCase() === id));

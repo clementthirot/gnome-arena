@@ -337,6 +337,8 @@ export class ArenaScene extends Phaser.Scene {
       this.show.start();
       sound.startMusic(manifest.staging.combatMusic);
       if (this.params.seek === undefined) this.kickoff();
+      // Saut dans le combat (tête de lecture) : le panneau de score reste caché, comme après le coup d'envoi.
+      else this.board?.setShown(false, 0);
     } else this.intro.play();
     this.routeCameras();
     // Première image de la vidéo : l'enregistrement peut commencer (main.ts).

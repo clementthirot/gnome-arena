@@ -128,6 +128,11 @@ export class Juice {
   private readonly status: Phaser.GameObjects.Graphics;
   /** Halo rouge au sol sous les unités enragées (retournement « rage », ou camp mené de loin). */
   private readonly halo: Phaser.GameObjects.Graphics;
+  /** Bulles de rage qui montent des unités enragées (px monde), comme si elles bouillaient. */
+  private embers: { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; hot: boolean }[] = [];
+  private emberAt = 0;
+  /** Générateur à part : les bulles ne consomment pas le hasard du rendu (random.ts), tiré au tick. */
+  private emberSeed = 0x2545f491;
   private readonly litterGfx: Phaser.GameObjects.Graphics;
   private litter = 0;
   /** Débris de tir posés (tampon circulaire, shotLitter « shards »). */
@@ -173,6 +178,21 @@ export class Juice {
       const key = `lost_hat_${team}`;
       if (!scene.textures.exists(key)) scene.textures.addCanvas(key, hatCanvas(color));
     }
+  }
+
+  /**
+   * Cratère d'un gros impact (météore) : il se creuse d'un coup sous l'explosion, couché dans la perspective du sol,
+   * puis s'efface au bout de `seconds` s. Sans image (thème de base), rien.
+   */
+  crater(x: number, y: number, visual: string): void {
+    const c = this.config.crater;
+    if (!c || !c.on.includes(visual) || !this.scene.textures.exists('crater')) return;
+    const S = this.scale;
+    const img = this.scene.add.image(x * S, y * S, 'crater').setDepth(-416);
+    const k = (c.size * S) / img.width;
+    img.setScale(k * 0.4, k * 0.25);
+    this.scene.tweens.add({ targets: img, scaleX: k, scaleY: k * 0.62, duration: 180, ease: 'Quad.easeOut' });
+    this.scene.tweens.add({ targets: img, alpha: 0, delay: c.seconds * 1000, duration: 1500, onComplete: () => img.destroy() });
   }
 
   /** Flaque qui s'étale puis sèche et vire au brun. */
@@ -286,6 +306,10 @@ export class Juice {
     const g = this.halo;
     const S = this.scale;
     g.clear();
+    // Pas de temps des bulles (horloge de la scène), et nombre de bulles à semer par unité ce frame-ci (≈ 10/s).
+    const dt = this.emberAt ? Math.min(0.1, (now - this.emberAt) / 1000) : 0;
+    this.emberAt = now;
+    const spawn = Math.floor(dt * 18 + this.emberRand());
     for (const team of ['gnomes', 'goblins'] as const) {
       const on = burst === team || (haloAt > 0 && fury[team] >= haloAt);
       if (!on) continue;
@@ -297,13 +321,49 @@ export class Juice {
         const r = u.radius * S * (1.5 + 0.25 * pulse);
         g.fillStyle(color, (strong ? 0.38 : 0.2) + 0.12 * pulse).fillEllipse(sp.x, sp.y, r * 2, r);
         g.lineStyle(S / 2, color, strong ? 0.9 : 0.5).strokeEllipse(sp.x, sp.y, r * 2, r);
-        if (strong && Math.floor(now / 90 + u.index * 7) % 5 === 0) {
-          const ex = sp.x + Math.sin(u.index * 13 + now / 300) * u.radius * S;
-          const ey = sp.y - ((now / 6 + u.index * 31) % (sp.displayHeight * 0.9));
-          this.status.fillStyle(color, 1).fillRect(ex, ey, S, S);
+        // Bouillonnement : des bulles rouges et orange montent du corps (Clément, 01/12/2026).
+        if (strong && spawn > 0) {
+          for (let k = 0; k < spawn; k++) {
+            if (this.emberRand() > 0.7) continue;
+            this.embers.push({
+              x: u.x + (this.emberRand() - 0.5) * u.radius * 2.2,
+              y: u.y - this.emberRand() * u.radius * 1.5,
+              vx: (this.emberRand() - 0.5) * 6,
+              vy: -(22 + this.emberRand() * 22),
+              age: 0,
+              life: 0.5 + this.emberRand() * 0.5,
+              size: this.emberRand() < 0.6 ? 2 : 1,
+              hot: this.emberRand() < 0.5,
+            });
+          }
         }
       }
     }
+    this.drawEmbers(dt);
+  }
+
+  /** Bulles de rage : elles montent en ondulant, rapetissent et s'effacent (dessinées au-dessus des unités). */
+  private drawEmbers(dt: number): void {
+    const S = this.scale;
+    for (let i = this.embers.length - 1; i >= 0; i--) {
+      const e = this.embers[i];
+      e.age += dt;
+      if (e.age >= e.life) {
+        this.embers.splice(i, 1);
+        continue;
+      }
+      e.x += (e.vx + Math.sin(e.age * 18 + i) * 8) * dt;
+      e.y += e.vy * dt;
+      const k = 1 - e.age / e.life;
+      const size = Math.max(1, Math.round(e.size * (0.5 + k))) * S;
+      this.status.fillStyle(0x000000, 0.6 * k).fillRect(Math.round(e.x * S) - S / 2, Math.round(e.y * S) - S / 2, size + S, size + S);
+      this.status.fillStyle(e.hot ? 0xff8a2a : 0xff2a2a, Math.min(1, k * 1.4)).fillRect(Math.round(e.x * S), Math.round(e.y * S), size, size);
+    }
+  }
+
+  private emberRand(): number {
+    this.emberSeed = (Math.imul(this.emberSeed, 1664525) + 1013904223) >>> 0;
+    return this.emberSeed / 4294967296;
   }
 
   /** Étoiles au-dessus des étourdis, goutte de sueur sur les fuyards. */

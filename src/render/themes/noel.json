@@ -2903,6 +2903,9 @@
         "enabled": true,
         "cry": "LE PÈRE NOËL A DISPARU"
       },
+      "series": {
+        "revealVote": false
+      },
       "combatMusic": "metal",
       "faceoff": {
         "exchanges": [
@@ -3246,6 +3249,7 @@
       },
       "juice": {
         "shotLitter": "trinkets",
+        "crater": { "url": "sprites/themes/noel/fx/crater.png" },
         "litterAlpha": 0.5,
         "maxShotLitter": 24
       }

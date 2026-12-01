@@ -195,6 +195,7 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
     effect: (e) => {
       const look = effectVisual(e.visual);
       s.fxLayer.effect(e.visual, e.x, e.y, e.radius);
+      s.juice.crater(e.x, e.y, e.visual);
       if (look.word) s.effectWord(e.x, e.y - e.radius * 0.6, look.word);
       if (e.source >= 0 && look.spinSource) view(e.source).whirlUntil = s.time.now + look.duration * 1000;
       s.crowd.hitStands(e.x, e.y, e.radius + 6, e.radius >= 12);
@@ -237,14 +238,13 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
         t.replace('{team}', TEAM_COLORS[e.team].label).replace('{foe}', TEAM_COLORS[foe].label).replace('{event}', incidentName(s, e.event));
       const color = TEAM_COLORS[e.team].main;
       const f = s.battle.field;
-      // Bandeau réservé aux incidents d'arène et aux K.O. (Clément, 01/12/2026) : seuls l'incident et le renfort
-      // (des supporters qui sautent dans l'arène) y passent, à l'effet. L'annonce reste le cri du public ; la rage
-      // se lit au halo rouge.
+      // Bandeau réservé aux événements d'arène et aux K.O. (Clément, 01/12/2026) : incident, renfort et rage y passent
+      // à l'effet ; l'annonce reste le cri du public.
       if (e.phase === 'warn' && e.lever !== 'incident') {
         s.comic(f.x + f.width / 2, e.team === 'gnomes' ? f.y + f.height + 18 : f.y - 6, cfg.shout[e.lever], color);
         s.crowd.cheer(e.team, 0.8);
       } else if (e.phase === 'go') {
-        if (e.lever !== 'rage') s.banner(label(cfg.go[e.lever]), color, 1800, PRIORITY.twist);
+        s.banner(label(cfg.go[e.lever]), color, 1800, PRIORITY.twist);
         s.crowd.cheer(e.team, 1);
         if (e.lever === 'rage') s.cameras.main.shake(160, 0.004);
       }

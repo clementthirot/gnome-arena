@@ -352,6 +352,11 @@ const StagingSchema = z.object({
       /** Carton du match décisif, au coup d'envoi de la cinquième manche à 2–2. */
       decisiveCard: z.string().default('MATCH DÉCISIF !'),
       /** Révélation du vote de la veille, pendant le dézoom de l'accroche ({team}, {lost}, {won}, {hero}). */
+      /**
+       * Révélation du vote de la veille en ouverture (« VOUS AVEZ CHOISI… », étiquette NOUVEAU). false : les panneaux de
+       * la scénette restent, le talent voté joue quand même (première journée publiée, Clément 01/12/2026).
+       */
+      revealVote: z.boolean().default(true),
       revealLost: z.string().default('HIER, LES {team} ONT PERDU {lost}–{won}.'),
       revealChose: z.string().default('VOUS AVEZ CHOISI {hero} !'),
       /** Appel au pronostic dans le bandeau, dès le début du combat. */
@@ -636,6 +641,13 @@ const StagingSchema = z.object({
      * mini bonnets, houx, étoile, sucre d'orge, nœud ; Clément 01/12/2026).
      */
     shotLitter: z.enum(['arrow', 'shards', 'trinkets']).default('arrow'),
+    /**
+     * Cratère laissé au sol par les gros impacts (météore ; Clément, 01/12/2026) : image, effets visuels qui le
+     * déclenchent, diamètre au sol (px monde) et durée avant qu'il s'efface (s).
+     */
+    crater: z
+      .object({ url: z.string(), on: z.array(z.string()).default(['meteor_blast']), size: z.number().positive().default(46), seconds: z.number().positive().default(10) })
+      .optional(),
     /** Opacité des débris de tir et des bonnets perdus une fois au sol (1 : opaques). */
     litterAlpha: z.number().min(0).max(1).default(1),
     /** Plafond des débris de tir au sol (tampon circulaire : le plus ancien s'enfonce dans la neige). */

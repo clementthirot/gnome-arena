@@ -63,6 +63,7 @@ export class BootScene extends Phaser.Scene {
     manifest.staging.gas.sprites.forEach((url, i) => this.load.image(`gas_puff_${i}`, url));
     manifest.staging.crowd.props.forEach((prop) => this.load.image(`crowd_prop_${prop.url}`, prop.url));
     if (manifest.staging.gas.freeze.sprite) this.load.image('ice_block', manifest.staging.gas.freeze.sprite);
+    if (manifest.staging.juice.crater) this.load.image('crater', manifest.staging.juice.crater.url);
     // Cadre de la machine à sous : image facultative, sinon dessiné par slotMachine.ts.
     if (manifest.staging.reveal.slot.url) this.load.image('ui_slot_frame', manifest.staging.reveal.slot.url);
   }

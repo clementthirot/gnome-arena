@@ -559,3 +559,11 @@ avait des bras en brindilles, et le Grunch n'avait pas de vrais nuages au-dessus
   df7d0e4b-b861-4eb8-9866-e3fbeaa75103. Les gabarits perdaient ou amincissaient les bras : course, marche, garde, coup de
   poing (hit 3) et mort (il s'écroule en tas de neige, le chapeau tombe) sont en v3, 8 directions, seeds 7501 à 7505 ;
   cheer (`jumping-1`), toast et sulk au sud. Cases de 92 px, taille 41 → 59 (même échelle), `headCut` 0.5 inchangé.
+
+## Cratère de météore (PixelLab, 01/12/2026)
+
+| Fichier (sous `sprites/themes/noel/`) | Clé | Génération | Prompt |
+| --- | --- | --- | --- |
+| fx/crater.png | `staging.juice.crater` (Juice.crater, sous l'explosion `meteor_blast`, 10 s puis fondu) | `create-image-pixen` 64, vue `high top-down`, seed 7401 (essai 7402 écarté : fond parasite) | meteor impact crater in snowy ground, round scorched dark hole with cracked earth, smoking embers and charred rocks in the center, white snow pushed up in a ring around the rim, top-down view, flat |
+
+2 générations.
