@@ -502,6 +502,20 @@ sur PixelLab ; d'ici là, images existantes recolorées (champ `recolor`, qui ac
 Visuels à générer après la DA de Clément : La Patate Raclette (et ses petites patates en trois tailles), DJ Grelot,
 Mr Fridge en boule, Chad en mode Giga (aujourd'hui copie noir et blanc), danse et bouderie partagées.
 
+### Chad, DJ Grelot et La Patate Raclette : personnages de Clément (PixelLab, 01/12/2026)
+
+Personnages faits par Clément sur PixelLab (32 px, `low top-down`), animés par l'API v2 (`POST /characters/animations`) puis
+assemblés en sheets 8 directions (colonne 0 rotation, puis walk, attack, death, stroll, guard, cheer, toast, sulk, throw ;
+images de 48 ou 44 px, les canevas d'animation étant plus grands). Environ 137 générations.
+
+| Clé (aussi) | character_id | Animations |
+| --- | --- | --- |
+| hero_chad (hero_carl, hero_kevin) | eac9c653-5745-47f0-a625-a1f3dde858d3 | templates `running-6-frames`, `walking-6-frames`, `cross-punch` (hit 3), `falling-back-death`, `fight-stance-idle-8-frames`, `throw-object` (hit 3), `jumping-1` (sud) ; toast et sulk en v3 (sud, 8 images) |
+| hero_dj_grelot | 1a08687e-c747-4d00-ab7d-ec759e2d37dc | mêmes templates sans coup de poing ni lancer ; attaque v3 « casting a magic spell: raising the candy cane staff high and swinging it forward, sparkles bursting from its tip » (6 images, hit 4) |
+| hero_patate (hero_snik) | 10e27a9c-8875-4e57-a167-fab5f6262ebf | personnage sans squelette (template `custom`) : tout en v3, 8 directions (course, marche, coup de poing, mort, garde, lancer) + cheer, toast, sulk au sud |
+
+Les recolorations provisoires de Chad (peau grise) et de la Patate (cadeau doré) sont retirées : le modèle de Clément fait foi.
+
 ## Panneaux de fin de scénette (PixelLab, 01/12/2026)
 
 « LE PÈRE NOËL A DISPARU » puis « BAGARRE GÉNÉRALE ! » ne sont plus des étiquettes de texte : deux panneaux peints
