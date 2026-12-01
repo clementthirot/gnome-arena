@@ -55,6 +55,9 @@ La régie liste tous les emplacements (section Mécaniques du jeu, catégories S
 - **Régie, section SON** : curseurs des cinq volumes, gardés dans ce navigateur (`localStorage`) ; l'aperçu les
   prend aussitôt. Ils valent aussi pour les enregistrements faits depuis ce navigateur. « Volumes du manifeste »
   revient aux valeurs du fichier.
+- **Intention (Clément, 01/12/2026)** : ensemble léger. La musique est un petit thème de fond qui ne passe jamais
+  devant (fichier normalisé vers −18 LUFS, bus musique 0,18, soit ~9 dB sous les bruitages) ; les bruitages restent
+  doux (bus 0,6, voix et interface 0,7), jamais « plein pot ».
 - **Ducking** : la musique baisse de `mix.duck` dB (−6 par défaut), avec des rampes douces, pendant le bandeau
   d'annonce, les répliques (face-à-face, scénette d'ouverture) et la révélation du vote.
 - **Plafonds** (`VoiceLimiter`, `src/render/audioMix.ts`) : au plus **8 bruitages** en même temps (les musiques et

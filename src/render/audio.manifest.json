@@ -4,27 +4,31 @@
   "mix": {
     "master": 0.5,
     "music": 0.18,
-    "sfx": 1,
-    "voice": 1,
-    "ui": 1,
+    "sfx": 0.6,
+    "voice": 0.7,
+    "ui": 0.7,
     "duck": -6
   },
   "music": {
     "combat_chip": {
-      "files": [],
+      "files": [
+        "music/christmas_arena.mp3"
+      ],
       "volume": 1,
       "loop": true,
-      "note": "Boucle de combat du thème de base (chiptune, 128 bpm).",
+      "note": "Boucle de combat du thème de base (chiptune, 128 bpm). Thème de fond « christmas arena » de Clément : discret, sous les bruitages.",
       "category": "music",
-      "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+      "source": "Composée et fournie par Clément (01/12/2026), droits du projet. Normalisée −18 LUFS, silence de tête coupé."
     },
     "combat_metal": {
-      "files": [],
+      "files": [
+        "music/christmas_arena.mp3"
+      ],
       "volume": 1,
       "loop": true,
-      "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël).",
+      "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël). Thème de fond « christmas arena » de Clément : discret, sous les bruitages.",
       "category": "music",
-      "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+      "source": "Composée et fournie par Clément (01/12/2026), droits du projet. Normalisée −18 LUFS, silence de tête coupé."
     },
     "music_box": {
       "files": [],

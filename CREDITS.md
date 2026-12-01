@@ -27,4 +27,5 @@ Le CC0 n'impose pas d'attribution ; on crédite Kenney par courtoisie une fois l
 
 ### Musiques
 
-- Synthétisées dans le code du jeu (`src/render/audio.ts`, Web Audio), aucune piste externe.
+- Musique de combat « christmas arena » (`public/audio/music/christmas_arena.mp3`) : composée et fournie par Clément, droits du projet.
+- Autres musiques (boîte à musique, fanfare, roulement) : synthétisées dans le code du jeu (`src/render/audio.ts`, Web Audio).
