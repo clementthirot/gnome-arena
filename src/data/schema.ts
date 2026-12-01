@@ -321,9 +321,32 @@ const ObstacleEffect = z.object({
   radius: positive,
   duration: positive,
   max: z.number().int().positive().default(2),
-  /** Bosquet : `count` obstacles posés en cercle à `spread` px autour du point (positions fixes, sans tirage). */
+  /**
+   * Plusieurs obstacles à la fois (positions fixes, sans tirage) : `ring` en cercle de rayon `spread` autour du point,
+   * `row` en haie horizontale espacée de `spread` (en travers de la route entre les deux camps).
+   */
   count: z.number().int().positive().default(1),
   spread: z.number().min(0).default(0),
+  layout: z.enum(['ring', 'row']).default('ring'),
+  visual: visualKey,
+});
+
+/**
+ * Rouleau (bûche qui dévale) : un objet part des gradins (point de lancement de l'incident) vers la cible et traverse
+ * tout le terrain à `speed`, en renversant chaque unité au sol qu'il touche (une fois). `delay` : sa trace se dessine
+ * avant le départ (on peut l'esquiver).
+ */
+const RollerEffect = z.object({
+  type: z.literal('roller'),
+  speed: positive,
+  /** Demi-largeur de l'objet (px monde). */
+  radius: positive,
+  amount: z.number().min(0).default(0),
+  knockback: z.number().min(0).default(0),
+  /** Envol des victimes (px/s, divisé par la racine de la masse). */
+  lift: z.number().min(0).default(0),
+  delay: z.number().min(0).default(0),
+  friendlyFire: z.boolean().default(true),
   visual: visualKey,
 });
 
@@ -341,6 +364,7 @@ const EFFECT_SCHEMAS = [
   SwallowEffect,
   BuffEffect,
   ObstacleEffect,
+  RollerEffect,
 ] as const;
 
 export type EffectDef = z.infer<(typeof EFFECT_SCHEMAS)[number]> | ProjectileEffectDef | FuseEffectDef;

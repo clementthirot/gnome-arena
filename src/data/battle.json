@@ -238,8 +238,8 @@
     "signatureGuard": 1.5
   },
   "ending": {
-    "shrinkStart": 31,
-    "shrinkEnd": 40,
+    "shrinkStart": 33,
+    "shrinkEnd": 42,
     "minScale": 0.25,
     "zoneDamage": 0.2,
     "hardCap": 48,

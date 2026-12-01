@@ -20,7 +20,8 @@ import { clampToField, move } from './movement';
 import { updateProjectiles } from './projectiles';
 import { Rng, hashSeed } from './rng';
 import { spawnArmies } from './spawn';
-import type { BattleEvent, BattleResult, FieldRect, Obstacle, Projectile, Unit } from './types';
+import type { BattleEvent, BattleResult, FieldRect, Obstacle, Projectile, Roller, Unit } from './types';
+import { updateRollers } from './effects/roller';
 import { updateObstacles } from './effects/obstacle';
 
 export const TEAMS: readonly TeamId[] = ['gnomes', 'goblins'];
@@ -120,6 +121,10 @@ export class Battle {
   obstacles: Obstacle[] = [];
   /** @internal */
   nextObstacleId = 0;
+  /** Objets qui roulent à travers le terrain (bûches). */
+  rollers: Roller[] = [];
+  /** @internal */
+  nextRollerId = 0;
   /** @internal Prochain créneau du planning des incidents (indice dans events.schedule). */
   nextSlot = 0;
   /** @internal Aucune signature de héros avant cet instant : une seule à la fois, toutes les 6 à 8 s (tuning.signatureGap). */
@@ -232,6 +237,7 @@ export class Battle {
     updateIncidents(this);
     updateFinale(this);
     updateObstacles(this);
+    updateRollers(this);
     this.runDeferred();
     if (this.tick % this.data.battle.tickRate === 0) sampleStrength(this);
     checkEnd(this);

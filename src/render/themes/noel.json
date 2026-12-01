@@ -4,8 +4,8 @@
   "teams": {
     "gnomes": {
       "label": "LUTINS",
-      "main": "#ff6b6b",
-      "bar": "#d83b3b"
+      "main": "#7ee07e",
+      "bar": "#2e9e4a"
     },
     "goblins": {
       "label": "VILAINS",
@@ -3857,7 +3857,7 @@
       "balance": {
         "stripes": {
           "gnomes": [
-            "#d83b3b",
+            "#2e9e4a",
             "#f4f0e8"
           ],
           "goblins": [

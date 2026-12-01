@@ -41,6 +41,13 @@ interface Ribbon {
   sway: number;
 }
 
+/** Pluie en cours, passée de l'arène à l'écran de vote. */
+export interface ConfettiSnapshot {
+  cfg: ConfettiConfig;
+  bits: Bit[];
+  ribbons: Ribbon[];
+}
+
 const PIXEL = 4;
 const GRAVITY = 300;
 /** Vitesse limite de chute (frottement de l'air) des confettis et des rubans. */
@@ -55,6 +62,8 @@ export class ConfettiRain {
   private bitDebt = 0;
   private ribbonDebt = 0;
   private cfg: ConfettiConfig = { colors: [0xffffff], ribbons: [0xffe14a] };
+  /** Confettis et rubans lancés par seconde pendant la pluie. */
+  private rate = { bits: 120, ribbons: 4 };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -107,6 +116,25 @@ export class ConfettiRain {
     return { x, y, vx, vy, t: rand() * 10, color: c[Math.floor(rand() * c.length)], segments: 8 + Math.floor(rand() * 4), sway: 20 + rand() * 20 };
   }
 
+  /** État de la pluie, pour qu'elle continue telle quelle sur l'écran de vote (ResultScene). */
+  snapshot(): ConfettiSnapshot {
+    return { cfg: this.cfg, bits: this.bits.map((b) => ({ ...b })), ribbons: this.ribbons.map((r) => ({ ...r })) };
+  }
+
+  /** Reprend une pluie commencée dans l'arène, et la fait durer encore `rain` secondes. */
+  resume(snap: ConfettiSnapshot, rain: number, rate = { bits: 40, ribbons: 1.5 }): void {
+    this.cfg = snap.cfg;
+    this.rate = rate;
+    this.bits = snap.bits.map((b) => ({ ...b }));
+    this.ribbons = snap.ribbons.map((r) => ({ ...r }));
+    this.rainLeft = rain;
+  }
+
+  /** Arrête d'en lancer : ceux qui tombent encore finissent leur chute avant de disparaître. */
+  stopRain(): void {
+    this.rainLeft = 0;
+  }
+
   get active(): boolean {
     return this.bits.length > 0 || this.ribbons.length > 0 || this.rainLeft > 0;
   }
@@ -117,8 +145,8 @@ export class ConfettiRain {
     const { width: w, height: h } = this.scene.scale;
     if (this.rainLeft > 0) {
       this.rainLeft -= dt;
-      this.bitDebt += dt * 120;
-      this.ribbonDebt += dt * 4;
+      this.bitDebt += dt * this.rate.bits;
+      this.ribbonDebt += dt * this.rate.ribbons;
       while (this.bitDebt >= 1) {
         this.bitDebt--;
         this.bits.push(this.bit(rand() * w, -20 - rand() * 180, (rand() - 0.5) * 60, 40 + rand() * 80));
@@ -148,6 +176,11 @@ export class ConfettiRain {
     }
     this.bits = this.bits.filter((b) => b.y < h + 30);
     this.ribbons = this.ribbons.filter((r) => r.y - r.segments * 8 < h + 30);
+  }
+
+  /** Plan de dessin (au-dessus du rideau pendant qu'il s'ouvre, puis derrière les cartes de vote). */
+  setDepth(depth: number): void {
+    this.g.setDepth(depth);
   }
 
   /** Dessin à chaque image, sur la grille de pixels du jeu. */

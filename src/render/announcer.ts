@@ -7,7 +7,7 @@
 import type Phaser from 'phaser';
 import { sound } from './audio';
 import { CHARTE } from './charte';
-import { goldFrame } from './frame';
+import { FRAME_INSET, goldFrame } from './frame';
 import { fitIcon } from './slotMachine';
 import { textStyle } from './text';
 
@@ -118,9 +118,11 @@ export class Announcer {
     else objects.push(scene.add.rectangle(layout.x, cy, layout.w, layout.h, 0x2a1a10, 0.92).setStrokeStyle(4, 0x000000).setDepth(layout.depth));
     // Annonce qui concerne un héros : son portrait à gauche, le texte centré dans la place restante.
     const portrait = this.portraitOf?.(item.text);
-    const pic = portrait && scene.textures.exists(portrait.texture) ? layout.h - 22 : 0;
+    // Vignette tout entière dans le fond du cadre : elle ne recouvre jamais sa bordure.
+    const inset = frame ? FRAME_INSET : { x: 8, y: 8 };
+    const pic = portrait && scene.textures.exists(portrait.texture) ? layout.h - 2 * inset.y - 8 : 0;
     if (portrait && pic) {
-      const px = layout.x - layout.w / 2 + 26 + pic / 2;
+      const px = layout.x - layout.w / 2 + inset.x + 8 + pic / 2;
       objects.push(scene.add.rectangle(px, cy, pic, pic, 0xcfe3f2).setStrokeStyle(4, 0x000000).setDepth(layout.depth + 1));
       const face = scene.add.sprite(px, cy + pic * 0.12, portrait.texture, portrait.frame).setDepth(layout.depth + 1);
       fitIcon(face, pic * 1.25);

@@ -8,6 +8,10 @@ import { SCALE } from './constants';
 export class Obstacles {
   private readonly items = new Map<number, Phaser.GameObjects.Image | Phaser.GameObjects.Graphics>();
 
+  /** Pousses d'une même haie (même instant) : décalées pour une vague de gauche à droite. */
+  private wave = 0;
+  private waveAt = -1e9;
+
   constructor(private readonly scene: Phaser.Scene) {}
 
   event(e: EventOf<'obstacle'>): void {
@@ -36,10 +40,30 @@ export class Obstacles {
       item = g;
     }
     item.setDepth(y * 0.01);
+    // Les sapins d'une même haie poussent l'un après l'autre, de gauche à droite : ils sortent du sol.
+    const now = s.time.now;
+    this.wave = now - this.waveAt < 50 ? this.wave + 1 : 0;
+    this.waveAt = now;
+    const delay = this.wave * 90;
     const base = item.scaleY;
-    item.setScale(item.scaleX, base * 0.1);
-    s.tweens.add({ targets: item, scaleY: base, duration: 400, ease: 'Back.easeOut' });
-    s.cameras.main.shake(140, 0.004);
+    item.setScale(item.scaleX, 0.001);
+    s.tweens.add({ targets: item, scaleY: base, duration: 700, delay, ease: 'Back.easeOut' });
+    // Mottes de neige soulevées au pied.
+    for (let k = 0; k < 6; k++) {
+      const clod = s.add.rectangle(x, y, 8, 8, 0xffffff).setStrokeStyle(2, 0x000000).setDepth(y * 0.01 + 0.001).setAlpha(0);
+      const a = -Math.PI / 2 + (k - 2.5) * 0.45;
+      s.tweens.add({
+        targets: clod,
+        alpha: { from: 1, to: 0 },
+        x: x + Math.cos(a) * 60,
+        y: { from: y, to: y + Math.sin(a) * 40 + 20 },
+        duration: 500,
+        delay,
+        ease: 'Quad.easeOut',
+        onComplete: () => clod.destroy(),
+      });
+    }
+    if (this.wave === 0) s.cameras.main.shake(260, 0.005);
     this.items.set(e.id, item);
   }
 

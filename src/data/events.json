@@ -308,12 +308,13 @@
     "visual": "yule_log",
     "effects": [
       {
-        "type": "beam",
-        "width": 16,
+        "type": "roller",
+        "speed": 120,
+        "radius": 14,
         "amount": 8,
-        "knockback": 220,
-        "bounces": 0,
-        "delay": 1.2,
+        "knockback": 200,
+        "lift": 150,
+        "delay": 1.0,
         "friendlyFire": true,
         "visual": "yule_log"
       }
@@ -359,42 +360,33 @@
   },
   {
     "id": "fir_sprout",
-    "label": "DES SAPINS SORTENT DE TERRE !",
+    "label": "UNE HAIE DE SAPINS POUSSE !",
     "weight": 3,
     "biomes": [
       "noel"
     ],
     "from": 8,
     "until": 34,
-    "target": "densest",
+    "target": "random_point",
     "telegraph": 1.0,
-    "telegraphRadius": 28,
+    "telegraphRadius": 30,
     "visual": "fir_burst",
     "effects": [
       {
-        "type": "damage",
-        "amount": 6,
-        "radius": 28,
-        "knockback": 90,
-        "friendlyFire": true,
-        "visual": "fir_burst"
-      },
-      {
-        "type": "launch",
-        "force": 110,
-        "lift": 170,
-        "radius": 28,
-        "edge": 0.4,
-        "friendlyFire": true
-      },
-      {
         "type": "obstacle",
-        "radius": 8,
+        "radius": 11,
         "duration": 10,
-        "max": 3,
+        "max": 7,
         "visual": "fir_tree",
-        "count": 3,
-        "spread": 20
+        "count": 7,
+        "spread": 32,
+        "layout": "row"
+      },
+      {
+        "type": "knockback",
+        "force": 90,
+        "radius": 30,
+        "friendlyFire": true
       }
     ]
   },

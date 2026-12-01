@@ -12,6 +12,7 @@ import { sound } from '../audio';
 import { closeCurtain, type CurtainPortrait, heroPortrait, openCurtain } from '../curtain';
 import { FRAME_INSET, FRAME_SCALE, goldFrame, hasGoldFrame } from '../frame';
 import { CHARTE } from '../charte';
+import { ConfettiRain, type ConfettiSnapshot } from '../confetti';
 import { manifest } from '../manifest';
 import { drawOpeningTitle, fill, lastOpeningTitle, OPENING_FRAME } from '../reveal';
 import { SAFE } from '../safeZone';
@@ -31,6 +32,8 @@ export interface ResultData {
   friendlyFireName?: string;
   /** MVP désigné dans l'arène (plan du vainqueur), repris tel quel sur l'écran de fin. */
   mvpName?: string;
+  /** Pluie de confettis de l'arène, qui continue sur l'écran de vote. */
+  confetti?: ConfettiSnapshot;
   /** Arrivée depuis le rideau : il se rouvre sur l'écran. */
   curtain?: boolean;
   /** Score de la série une fois cette manche comptée (journée en 5 manches). */
@@ -65,12 +68,17 @@ type Vote = NonNullable<NonNullable<ArenaParams['episode']>['vote']>;
 
 export class ResultScene extends Phaser.Scene {
   private pattern?: Phaser.GameObjects.TileSprite;
+  private confetti?: ConfettiRain;
 
   constructor() {
     super('result');
   }
 
-  update(): void {
+  update(_time: number, delta: number): void {
+    if (this.confetti) {
+      this.confetti.tick(Math.min(0.05, delta / 1000));
+      this.confetti.draw();
+    }
     // Motif du fond qui glisse en diagonale, en boucle, calé sur l'horloge comme le rideau de la roulette.
     if (!this.pattern) return;
     const off = ((performance.now() / 1000) * manifest.art.menu.scroll) / this.pattern.tileScaleX;
@@ -84,9 +92,19 @@ export class ResultScene extends Phaser.Scene {
     if (vote?.heroes.length) this.voteCard(vote, r);
     else this.noVote(r);
     // Même rideau que celui qui a fermé l'arène (« VOTE EN COMMENTAIRE » incrusté), qui se rouvre.
-    const engraved = r.winner !== 'draw' ? manifest.staging.reveal.curtainVote : undefined;
+    // Même texte que celui de l'arène, {n} rempli (sinon « 1 À {N} » apparaît le temps de la réouverture).
+    const engraved = r.winner !== 'draw' ? fill(manifest.staging.reveal.curtainVote, { n: vote?.heroes.length ?? 6 }) : undefined;
     if (r.curtain) openCurtain(this, 150, OPEN_MS, { title: null, frame: false, engraved });
     const hold = vote?.heroes.length ? RESULT_HOLD_MS : RESULT_HOLD_NO_VOTE_MS;
+    // Les confettis de l'arène continuent de tomber tant que la carte est là : au-dessus du rideau qui s'ouvre, puis
+    // derrière les cartes. Ils cessent d'en lancer avant le rideau de boucle et ne disparaissent qu'une fois tombés.
+    this.confetti = undefined;
+    if (r.confetti && vote?.heroes.length) {
+      const rain = new ConfettiRain(this, 9995);
+      rain.resume(r.confetti, (hold - LOOP_MS) / 1000 - 1.5);
+      this.time.delayedCall(150 + OPEN_MS, () => rain.setDepth(-5));
+      this.confetti = rain;
+    }
     // Rideau de boucle : un héros du camp vainqueur de la manche dans le cadre, en couleurs.
     const loopPortrait = heroPortrait(r.params, vote?.heroes.find((h) => h.team === r.winner)?.name ?? vote?.heroes[0]?.name);
     this.time.delayedCall(hold - LOOP_MS, () => this.loopToFirstFrame(loopPortrait));
@@ -234,7 +252,8 @@ export class ResultScene extends Phaser.Scene {
     const bubbleSize = this.textures.exists('ui_bubble') ? 72 : 0;
     const callW = band.w - 2 * FRAME_INSET.x - 24 - bubbleSize - (bubbleSize ? 16 : 0);
     const call = this.add.text(0, callY - (close ? 20 : 0), fill(cfg.talentCall, { n: vote.heroes.length }), textStyle(38, '#ffe14a', { align: 'center' })).setOrigin(0.5);
-    this.fitWidth(call, callW - 20);
+    // Marge franche à l'intérieur de la bordure en pain d'épice (le texte ne doit jamais la toucher).
+    this.fitWidth(call, callW - 64);
     const sub = close ? this.add.text(0, callY + 30, close, textStyle(24, '#ffffff', { align: 'center' })).setOrigin(0.5) : undefined;
     if (sub) this.fitWidth(sub, callW - 20);
     const textW = Math.max(call.displayWidth, sub?.displayWidth ?? 0);
@@ -257,7 +276,8 @@ export class ResultScene extends Phaser.Scene {
     call.setScale(call.scale * 0.4);
     const at = 150 + tiles.length * 110 + 350;
     this.tweens.add({ targets: callItems, alpha: 1, duration: 200, delay: at });
-    this.tweens.add({ targets: call, scale: call.scale / 0.4, duration: 300, ease: 'Back.easeOut', delay: at });
+    // Sans dépassement d'échelle : le texte ne déborde pas du cadre pendant son apparition.
+    this.tweens.add({ targets: call, scale: call.scale / 0.4, duration: 300, ease: 'Quad.easeOut', delay: at });
   }
 
   /** Pas de vote : match nul (vote reporté) ou plus aucun héros à proposer. */

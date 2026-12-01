@@ -174,6 +174,7 @@ export type BattleEvent =
   | { type: 'land'; unit: number; x: number; y: number; impact: number; dead: boolean }
   | { type: 'telegraph'; event: string; visual: string; x: number; y: number; radius: number; duration: number }
   /** Annonce d'un incident (au moment où son télégraphe apparaît). */
+  | { type: 'roller'; id: number; phase: 'start' | 'end'; visual: string; radius: number }
   | { type: 'obstacle'; id: number; phase: 'grow' | 'fall'; visual: string; x: number; y: number; radius: number }
   | { type: 'incident'; event: string; label: string; visual: string; x: number; y: number }
   | { type: 'end'; winner: TeamId | 'draw'; reason: 'elimination' | 'timeout' };
@@ -207,4 +208,17 @@ export interface Obstacle {
   radius: number;
   until: number;
   visual: string;
+}
+
+/** Objet qui roule à travers le terrain (bûche) : position suivie par le rendu. */
+export interface Roller {
+  id: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  /** Distance parcourue (px monde) : le rendu en tire la rotation. */
+  travelled: number;
+  effect: Extract<EffectDef, { type: 'roller' }>;
+  hit: number[];
 }

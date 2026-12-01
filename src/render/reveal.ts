@@ -11,7 +11,7 @@ import { sound } from './audio';
 import { CHARTE } from './charte';
 import { manifest } from './manifest';
 import { SAFE } from './safeZone';
-import { TEAM_COLORS, textStyle } from './text';
+import { TEAM_COLORS, TEXT, textStyle } from './text';
 
 export type { PreviousVote } from '../data/arc';
 import type { PreviousVote } from '../data/arc';
@@ -114,12 +114,15 @@ export function drawOpeningTitle(scene: Phaser.Scene, title: OpeningTitle, depth
   return items;
 }
 
-/** Titre de la scénette, discret : une petite étiquette sous le compteur de la série, la scène reste visible. */
+/** Titre de la scénette : une étiquette lisible sous la jauge (taille M, agrandie à la demande de Clément le 01/12/2026). */
 function drawHookTitle(scene: Phaser.Scene, t: { title: string; part: string }, depth: number): Phaser.GameObjects.GameObject[] {
   const items: Phaser.GameObjects.GameObject[] = [];
   // Sous la jauge (le compteur et la jauge occupent le haut de la zone sûre).
   const y = CHARTE.gauge.y + CHARTE.gauge.h + 24;
-  const a = scene.add.text(CX, y, `${t.title.toUpperCase()} · ${t.part.toUpperCase()}`, textStyle(26, '#ffe14a')).setOrigin(0.5, 0).setDepth(depth + 1).setAlpha(0.9);
+  const a = scene.add.text(CX, y, `${t.title.toUpperCase()} · ${t.part.toUpperCase()}`, textStyle(TEXT.M, '#ffe14a')).setOrigin(0.5, 0).setDepth(depth + 1);
+  // Tient dans la bande centrée de la zone sûre.
+  const maxW = CHARTE.banner.w - 40;
+  if (a.width > maxW) a.setScale(maxW / a.width);
   items.push(a);
   backTexts(scene, items, depth, undefined, 12);
   return items;

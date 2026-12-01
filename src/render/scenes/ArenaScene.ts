@@ -27,6 +27,7 @@ import { drawPlaceholder } from '../placeholders';
 import { ConfettiRain } from '../confetti';
 import { fill } from '../reveal';
 import { Obstacles } from '../arena/obstacles';
+import { Rollers } from '../arena/rollers';
 import { rand, seedNoise, seedRender, seedTick } from '../random';
 import { overlayRects, platformRects, PLATFORMS, SAFE, type PlatformId } from '../safeZone';
 import { comicWord } from '../comic';
@@ -58,7 +59,7 @@ const SEEK_BUDGET_MS = 40;
 const durations = new Map<string, number>();
 
 /** Rideau fermé sur « VOTE EN COMMENTAIRE » : temps de lecture avant la carte de vote (ms). */
-const CURTAIN_READ_MS = 2200;
+const CURTAIN_READ_MS = 800;
 
 /** Héros de la carte de vote de la journée (« Quel héros mérite son talent caché ? Écris son nom ! »). */
 export interface VoteCandidate {
@@ -175,6 +176,8 @@ export class ArenaScene extends Phaser.Scene {
   private confetti!: ConfettiRain;
   /** Sapins qui sortent de terre (obstacles de la simulation). */
   obstacles!: Obstacles;
+  /** Bûches qui dévalent (rouleaux de la simulation). */
+  private rollers!: Rollers;
   /** Tête de lecture : moment visé (s de combat) pendant le rattrapage, vitesse et son à rendre ensuite. */
   private seekTo?: number;
   private seekRestore = { speed: 1, muted: false };
@@ -315,6 +318,7 @@ export class ArenaScene extends Phaser.Scene {
     // Au-dessus de tout, rideau (9990) compris : la pluie continue pendant qu'il se ferme.
     this.confetti = new ConfettiRain(this, 9995);
     this.obstacles = new Obstacles(this);
+    this.rollers = new Rollers(this, this.particles);
     this.announcer = this.topHud.announcer;
     // Deux caméras : le jeu (qui peut zoomer sur un héros) et l'interface (fixe).
     const w = width * SCALE;
@@ -824,7 +828,7 @@ export class ArenaScene extends Phaser.Scene {
     const engraved = r.winner === 'draw' ? undefined : fill(manifest.staging.reveal.curtainVote, { n: this.params.episode?.vote?.heroes.length ?? 6 });
     this.time.delayedCall(cfg.finale * 1000, () => {
       sound.play('gong');
-      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true }), { title: null, frame: false, engraved }, engraved ? CURTAIN_READ_MS : 600);
+      closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true, confetti: this.confetti.snapshot() }), { title: null, frame: false, engraved }, engraved ? CURTAIN_READ_MS : 600);
     });
   }
 
@@ -879,6 +883,7 @@ export class ArenaScene extends Phaser.Scene {
     else this.gas.emit(dt, 1, this.battle.field, !!this.battle.result);
     this.finale.freezeCorpses(dt);
     this.confetti.tick(dt);
+    this.rollers.tick();
     this.topHud.tick(dt);
   }
 

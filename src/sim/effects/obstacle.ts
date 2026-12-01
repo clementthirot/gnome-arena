@@ -9,11 +9,22 @@ export const obstacle: EffectHandler<EffectOf<'obstacle'>> = {
     const f = b.field;
     for (let i = 0; i < effect.count; i++) {
       while (b.obstacles.length >= effect.max) fell(b, 0);
-      // Bosquet : en cercle autour du point (un seul : au point), toujours dans le terrain.
-      const a = (i / effect.count) * Math.PI * 2 - Math.PI / 2;
-      const r = effect.count > 1 ? effect.spread : 0;
-      const x = Math.min(f.x + f.width - effect.radius, Math.max(f.x + effect.radius, ctx.x + cos(a) * r));
-      const y = Math.min(f.y + f.height - effect.radius, Math.max(f.y + effect.radius, ctx.y + sin(a) * r));
+      // Haie en travers du terrain, ou bosquet en cercle (un seul : au point) ; toujours dans le terrain.
+      let ox = 0;
+      let oy = 0;
+      if (effect.layout === 'row') {
+        ox = (i - (effect.count - 1) / 2) * effect.spread;
+        // Légère quinconce : une haie naturelle, pas une palissade.
+        oy = i % 2 ? effect.radius * 0.6 : -effect.radius * 0.6;
+      } else if (effect.count > 1) {
+        const a = (i / effect.count) * Math.PI * 2 - Math.PI / 2;
+        ox = cos(a) * effect.spread;
+        oy = sin(a) * effect.spread;
+      }
+      // La haie barre le terrain d'un bord à l'autre : centrée sur le milieu du terrain, à la hauteur du point visé.
+      const cx = effect.layout === 'row' ? f.x + f.width / 2 : ctx.x;
+      const x = Math.min(f.x + f.width - effect.radius, Math.max(f.x + effect.radius, cx + ox));
+      const y = Math.min(f.y + f.height - effect.radius, Math.max(f.y + effect.radius, ctx.y + oy));
       const o = { id: b.nextObstacleId++, x, y, radius: effect.radius, until: b.time + effect.duration, visual: effect.visual };
       b.obstacles.push(o);
       b.events.push({ type: 'obstacle', id: o.id, phase: 'grow', visual: o.visual, x: o.x, y: o.y, radius: o.radius });
