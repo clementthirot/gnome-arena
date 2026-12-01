@@ -231,8 +231,11 @@ Les effets de zone peuvent se centrer sur le lanceur (`"at": "self"`, le tourbil
 Pas d'extrait à découper : chaque vidéo est un combat complet d'environ une minute (scénette, manche, crédits de
 fin), et le scout choisit les meilleurs combats avant l'enregistrement.
 
-1. **Lancer le serveur** sur le Mac : `npm run dev`, puis ouvrir la régie (`http://localhost:5173/regie.html`).
-2. **Valider le vote de la veille** (section « Vote du jour ») s'il y en a un : coller les commentaires des 5 vidéos,
+1. **Lancer le serveur** sur le Mac : `npm run dev`, puis ouvrir la régie (`http://localhost:5173/regie.html`). Tout se
+   passe dans l'onglet **Publication**, qui reprend ces étapes numérotées et montre l'étape en cours. Les autres onglets :
+   Réglages (arène, effectifs, incidents, gags, horaires et légendes), Arc (état, journées passées, maître du jeu, fin
+   d'arc et nouvel arc), Son, Mécaniques, et Données (export/import, version en ligne seulement).
+2. **Valider le vote de la veille** (étape 1, « Vote du jour ») s'il y en a un : coller les commentaires des 5 vidéos,
    un champ par plateforme, « Compter », vérifier le tableau, « Valider le vote ». Le talent gagné joue dès la manche 1.
 3. **« Composer la journée »** : le scout simule une soixantaine de combats en quelques secondes et garde les 5
    meilleurs (suspense de la série, fins variées, pas de temps mort, au moins une minute de vidéo). Aperçu de chacun.
@@ -241,7 +244,7 @@ fin), et le scout choisit les meilleurs combats avant l'enregistrement.
    clic lance le combat en temps réel et la vidéo se télécharge à la fin, nommée par jour et manche
    (`arc1-j02-m3-seed2017.webm`).
 6. **Publier** : chaque manche a sa légende (bouton « Copier » ou fichier `.txt`) et son heure de publication
-   (réglages « Horaires et légendes », par défaut 9 h, 12 h, 15 h, 18 h, 21 h ; vote clos à 23 h). Programmer les 5
+   (onglet Réglages, « Horaires et légendes », par défaut 9 h, 12 h, 15 h, 18 h, 21 h ; vote clos à 23 h). Programmer les 5
    vidéos dans Buffer.
 
 En ligne de commande, `npm run episode -- plan` fige la journée et écrit les légendes et les liens d'enregistrement

@@ -261,7 +261,7 @@ function numberInput(value: number, step = 1, min = 0, max?: number): HTMLInputE
 
 /** Groupe repliable ; son état ouvert/fermé est mémorisé dans ce navigateur. */
 function group(id: string, title: string, open = false): { node: HTMLDetailsElement; body: HTMLElement; summary: HTMLElement } {
-  const node = el('details', { class: 'group' });
+  const node = el('details', { class: 'group', 'data-id': id });
   const summary = el('span', { class: 'sum' });
   const body = el('div', { class: 'body' });
   node.append(el('summary', {}, title, summary), body);
@@ -315,7 +315,7 @@ async function saveArc(next: Arc, status: HTMLElement, okText: string): Promise<
     await fetchArcs();
     arc = arcs.find((a) => a.id === next.id);
     render();
-    message(app.querySelector('section') ?? app, okText, true);
+    message(noticeTarget(), okText, true);
     return true;
   }
   const headers = { 'Content-Type': 'application/json', 'X-Arc-Revision': revisions.get(next.id) ?? 'new' };
@@ -328,7 +328,7 @@ async function saveArc(next: Arc, status: HTMLElement, okText: string): Promise<
     scoutRows = [];
     plan = undefined;
     render();
-    message(app.querySelector('section') ?? app, `Refusé : ${body.error}.`, false);
+    message(noticeTarget(), `Refusé : ${body.error}.`, false);
     return false;
   }
   if (!res.ok) {
@@ -338,7 +338,7 @@ async function saveArc(next: Arc, status: HTMLElement, okText: string): Promise<
   await fetchArcs();
   arc = arcs.find((a) => a.id === next.id);
   render();
-  message(app.querySelector('section') ?? app, okText, true);
+  message(noticeTarget(), okText, true);
   return true;
 }
 
@@ -523,6 +523,16 @@ function publishSection(a: Arc): HTMLElement | undefined {
   s.append(list);
   if (eps.length) s.append(button('Tout ouvrir pour enregistrer', () => list.querySelectorAll('a').forEach((x) => window.open((x as HTMLAnchorElement).href, '_blank'))));
   s.append(el('p', { class: 'muted' }, 'Chaque vidéo s’enregistre sous son nom (jour, manche, seed) ; la légende ne dévoile jamais le vainqueur. Programmer ensuite dans Buffer aux heures indiquées.'));
+  const hours = button('Modifier les horaires et légendes', () => {
+    showTab('reglages');
+    const g = document.querySelector<HTMLDetailsElement>('#tab-reglages details.group[data-id="publishing"]') ?? document.querySelector<HTMLDetailsElement>('#tab-reglages details.group');
+    if (g) {
+      g.open = true;
+      g.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  });
+  hours.classList.add('small');
+  s.append(el('div', { class: 'row' }, hours));
   return s;
 }
 
@@ -729,7 +739,6 @@ function settingsSection(a: Arc): HTMLElement {
   s.addEventListener('input', () => previewNext());
   s.addEventListener('change', () => previewNext());
   s.append(
-    publishingSettings(a),
     el('p', { class: 'muted' }, "L'aperçu de droite suit le formulaire ; « Enregistrer » applique les réglages à la prochaine journée (les cinq manches d'une journée jouent les mêmes réglages)."),
     button(
       'Enregistrer les réglages',
@@ -765,12 +774,12 @@ function nextSection(a: Arc): HTMLElement {
   }
   const pending = pendingDay(a);
   if (roundOf(n) === 1 && pending) {
-    s.append(el('p', { class: 'muted' }, `Valider d'abord le vote du jour ${pending.number} (plus haut) : le talent gagné joue dès la manche 1.`));
+    s.append(el('p', { class: 'muted' }, `Valider d'abord le vote du jour ${pending.number} (étape 1) : le talent gagné joue dès la manche 1.`));
     return s;
   }
   const runs = numberInput(60, 10, 10, 1000);
   const from = numberInput(d * 1000, 1, 0);
-  const progress = el('span', { class: 'muted' });
+  const progress = el('span', { class: 'muted', id: 'scoutProgress' });
   const compose = () => {
     plan = composeDay(scoutRows, left, start, a.episodes.at(-1)?.endType);
     render();
@@ -854,7 +863,7 @@ function runScout(a: Arc, n: number, from: number, runs: number, progress: HTMLE
       progress.textContent = `${m.done}/${runs}`;
     } else if (m.type === 'done') {
       done();
-      const p = app.querySelector('section.wide h2 + .row span.muted');
+      const p = document.getElementById('scoutProgress');
       if (p) p.textContent = `${runs} seeds en ${((performance.now() - started) / 1000).toFixed(1)} s`;
     } else {
       progress.textContent = `Erreur : ${m.message}`;
@@ -1005,7 +1014,7 @@ function offlineSection(): HTMLElement {
       await fetchArcs();
       arc = arcs.find((a) => a.id === parsed.id);
       render();
-      message(app.querySelector('section') ?? app, `Arc ${parsed.id} importé.`, true);
+      message(noticeTarget(), `Arc ${parsed.id} importé.`, true);
     } catch (e) {
       message(s, `Import refusé : ${(e as Error).message}`, false);
     }
@@ -1048,24 +1057,154 @@ function followArcTheme(): boolean {
   return true;
 }
 
+// ------------------------------------------------------------ onglets
+
+type TabId = 'publication' | 'reglages' | 'arc' | 'son' | 'mecaniques' | 'donnees';
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'publication', label: 'Publication' },
+  { id: 'reglages', label: 'Réglages' },
+  { id: 'arc', label: 'Arc' },
+  { id: 'son', label: 'Son' },
+  { id: 'mecaniques', label: 'Mécaniques' },
+  { id: 'donnees', label: 'Données' },
+];
+const tabBar = document.getElementById('tabs')!;
+const isTab = (x: string | null | undefined): x is TabId => TABS.some((t) => t.id === x);
+/** Onglet ouvert : lien direct (#reglages), sinon celui de cette visite, sinon Publication. */
+let currentTab: TabId = (() => {
+  const hash = location.hash.slice(1);
+  if (isTab(hash)) return hash;
+  try {
+    const saved = sessionStorage.getItem('regie.tab');
+    if (isTab(saved)) return saved;
+  } catch {
+    // stockage indisponible
+  }
+  return 'publication';
+})();
+
+/** Bloc où afficher le message d'un enregistrement : la première section de l'onglet ouvert. */
+function noticeTarget(): HTMLElement {
+  return app.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden]) section') ?? app;
+}
+
+/**
+ * Bascule d'onglet sans rien reconstruire : tous les panneaux restent dans la page (le formulaire Réglages alimente
+ * l'aperçu brouillon, les commentaires collés du vote ne sont pas perdus).
+ */
+function showTab(id: TabId): void {
+  const panels = [...app.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+  const target = panels.find((p) => p.id === `tab-${id}`) ?? panels[0];
+  if (!target) return;
+  currentTab = target.id.slice(4) as TabId;
+  for (const p of panels) p.hidden = p !== target;
+  for (const b of tabBar.querySelectorAll<HTMLButtonElement>('button[role="tab"]')) {
+    const on = b.dataset.tab === currentTab;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  try {
+    sessionStorage.setItem('regie.tab', currentTab);
+  } catch {
+    // stockage indisponible
+  }
+  history.replaceState(null, '', `${location.pathname}${location.search}#${currentTab}`);
+}
+
+/** Barre d'onglets : seulement ceux qui ont un contenu ; badge éventuel (« ! » : quelque chose à faire). */
+function renderTabs(panels: Map<TabId, HTMLElement[]>, badges: Partial<Record<TabId, { text: string; kind?: string; title: string }>>): void {
+  tabBar.replaceChildren();
+  app.replaceChildren();
+  const ids = TABS.filter((t) => panels.has(t.id));
+  for (const t of ids) {
+    const b = el('button', { type: 'button', role: 'tab', id: `tabbtn-${t.id}`, 'aria-controls': `tab-${t.id}`, 'data-tab': t.id }, t.label);
+    const badge = badges[t.id];
+    if (badge) b.append(el('span', { class: `badge ${badge.kind ?? ''}`, title: badge.title }, badge.text));
+    b.onclick = () => showTab(t.id);
+    b.onkeydown = (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const i = ids.findIndex((x) => x.id === t.id);
+      const next = ids[(i + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+      showTab(next.id);
+      document.getElementById(`tabbtn-${next.id}`)?.focus();
+    };
+    tabBar.append(b);
+    app.append(el('div', { class: 'panel', role: 'tabpanel', id: `tab-${t.id}`, 'aria-labelledby': `tabbtn-${t.id}` }, ...panels.get(t.id)!));
+  }
+  showTab(panels.has(currentTab) ? currentTab : ids[0].id);
+}
+
+/**
+ * Onglet Publication : la procédure du README en étapes (1 vote de la veille, 2 composer, 3 figer, 4 enregistrer,
+ * 5 légendes et heures). Journée figée et complète : son enregistrement passe en tête, avant son vote.
+ */
+function publicationPanel(a: Arc): { sections: HTMLElement[]; badge?: { text: string; kind?: string; title: string } } {
+  const pending = pendingDay(a);
+  const publish = publishSection(a);
+  const next = nextSection(a);
+  const vote = pending ? voteSection(a, pending) : undefined;
+  const lastDay = a.days.at(-1);
+  // Journée complète et figée, son vote ne se compte que demain : aujourd'hui, il reste à enregistrer et publier.
+  const dayDone = !!lastDay && !!pending && pending.number === lastDay.number && dayEpisodes(a, lastDay.number).length === ROUNDS_PER_DAY;
+  const closed = a.status === 'closed';
+  type State = 'done' | 'now' | 'todo';
+  // Journée figée en attente de son vote : le même état vaut le soir (enregistrer) et le lendemain (valider le vote).
+  const steps: { label: string; state: State; target?: HTMLElement; why?: string }[] = [
+    { label: pending ? `Valider le vote du jour ${pending.number}` : 'Valider le vote de la veille', state: pending ? 'now' : 'done', target: vote, why: !pending ? 'rien à valider' : dayDone ? 'après la clôture du vote' : undefined },
+    { label: 'Composer la journée', state: plan ? 'done' : pending || closed ? 'todo' : 'now', target: next },
+    { label: 'Figer la journée', state: plan ? 'now' : 'todo', target: next },
+    { label: 'Enregistrer chaque manche', state: dayDone ? 'now' : 'todo', target: publish, why: publish ? `journée ${dayOf(a.episodes.at(-1)!.number)}` : undefined },
+    { label: 'Légendes, heures, Buffer', state: dayDone ? 'now' : 'todo', target: publish },
+  ];
+  if (closed) steps.forEach((st) => st.state !== 'done' && (st.why = 'arc clos'));
+  const list = el('ol', { class: 'steps' });
+  for (const st of steps) {
+    const li = el('li', { class: st.state }, el('span', {}, st.label));
+    if (st.why) li.append(el('span', { class: 'muted' }, ` · ${st.why}`));
+    if (st.target) {
+      li.classList.add('link');
+      li.onclick = () => st.target!.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    list.append(li);
+  }
+  const head = el('section', { class: 'wide steps-box' }, el('h2', {}, 'PROCÉDURE DE PUBLICATION'), list);
+  if (offline) head.append(el('p', { class: 'muted' }, 'Version en ligne : les arcs sont gardés dans ce navigateur (onglet Données pour exporter).'));
+  // Étape en cours mise en évidence.
+  const now = steps.find((st) => st.state === 'now')?.target;
+  now?.classList.add('step-now');
+  const order = dayDone ? [publish, vote, next] : [vote, next, publish];
+  const badge = pending ? { text: '!', title: `Vote du jour ${pending.number} à valider` } : undefined;
+  return { sections: [head, ...order.filter((x): x is HTMLElement => !!x)], badge };
+}
+
 function render(): void {
   if (followArcTheme()) return;
   arcSelect.replaceChildren(...arcs.map((a) => el('option', { value: a.id }, `${a.title}${a.status === 'closed' ? ' (clos)' : ''}`)));
   if (arc) arcSelect.value = arc.id;
-  app.replaceChildren();
   // Un arc de pack impose son thème : le menu le montre sans permettre d'en changer.
   themeSelect.disabled = !!arc?.theme;
   themeSelect.title = arc?.theme ? `Thème imposé par l'arc ${arc.id}` : 'Thème de la régie et de l’aperçu';
-  if (offline) app.append(offlineSection());
+  const panels = new Map<TabId, HTMLElement[]>();
+  const badges: Partial<Record<TabId, { text: string; kind?: string; title: string }>> = {};
   if (!arc) {
-    app.append(endSection(parseArc({ id: 'arc', title: '', heroes: data.heroes.slice(0, 2).map((h) => h.id), status: 'closed' }, data)), soundSection(), mechanicsSection(data, el));
-    return;
+    panels.set('arc', [endSection(parseArc({ id: 'arc', title: '', heroes: data.heroes.slice(0, 2).map((h) => h.id), status: 'closed' }, data))]);
+  } else {
+    const n = arc.episodes.length;
+    arcInfo.textContent = `${arc.days.length} journée(s) · ${n} manche(s) · ${arc.status === 'open' ? 'ouvert' : 'clos'}`;
+    const pub = publicationPanel(arc);
+    panels.set('publication', pub.sections);
+    if (pub.badge) badges.publication = pub.badge;
+    panels.set('reglages', [settingsSection(arc), el('section', {}, el('h2', {}, 'HORAIRES ET LÉGENDES'), publishingSettings(arc))]);
+    panels.set('arc', [arcSection(arc), gmSection(arc), endSection(arc)]);
+    if (arc.status === 'closed') badges.arc = { text: 'clos', kind: 'muted', title: 'Arc clos' };
   }
-  const n = arc.episodes.length;
-  arcInfo.textContent = `${arc.days.length} journée(s) · ${n} manche(s) · ${arc.status === 'open' ? 'ouvert' : 'clos'}`;
-  const pending = pendingDay(arc);
-  const publish = publishSection(arc);
-  app.append(...(pending ? [voteSection(arc, pending)] : []), ...(publish ? [publish] : []), nextSection(arc), arcSection(arc), gmSection(arc), settingsSection(arc), endSection(arc), soundSection(), mechanicsSection(data, el));
+  panels.set('son', [soundSection()]);
+  panels.set('mecaniques', [mechanicsSection(data, el)]);
+  if (offline) {
+    panels.set('donnees', [offlineSection()]);
+    badges.donnees = { text: '•', kind: 'warn', title: 'Version en ligne : arcs gardés sur cet appareil' };
+  }
+  renderTabs(panels, badges);
 }
 
 arcSelect.onchange = () => {
