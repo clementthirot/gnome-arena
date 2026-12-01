@@ -347,6 +347,8 @@ export class ArenaScene extends Phaser.Scene {
   kickoff(): void {
     const round = this.params.episode?.round;
     const cfg = manifest.staging.series;
+    // Le panneau de score de la série quitte l'écran pendant le combat ; il revient à la fin pour le point.
+    this.board?.setShown(false, 400);
     if (round?.decisive) this.intro.decisiveCard(cfg.decisiveCard);
     // « MANCHE 3 » dans le bandeau au coup d'envoi (le panneau de score ne montre que les chiffres).
     else if (round) this.banner(roundLabel(round), CHARTE.palette.accent, 1300, PRIORITY.incident + 1);
@@ -825,7 +827,8 @@ export class ArenaScene extends Phaser.Scene {
       const label = r.winner === 'draw' ? 'MATCH NUL !' : `VICTOIRE DES ${TEAM_COLORS[r.winner].label} !`;
       this.banner(label, r.winner === 'draw' ? '#ffffff' : TEAM_COLORS[r.winner].main, 2200, PRIORITY.end);
       // Le point de la manche s'ajoute au compteur de la série.
-      if (r.winner !== 'draw') this.board?.addPoint(r.winner);
+      this.board?.setShown(true);
+      if (r.winner !== 'draw') this.time.delayedCall(300, () => this.board?.addPoint(r.winner as 'gnomes' | 'goblins'));
       this.show.victory(r.winner);
       if (r.winner !== 'draw') this.celebrate(r.winner);
       this.crowd.finalGag();
