@@ -72,21 +72,25 @@
   },
   "cry_elf": {
     "files": [
-      "sfx/cry_elf_1.mp3",
-      "sfx/cry_elf_2.mp3",
-      "sfx/cry_elf_3.mp3",
-      "sfx/cry_elf_4.mp3"
+      "voice/cry_elf_1.mp3",
+      "voice/cry_elf_2.mp3",
+      "voice/cry_elf_3.mp3",
+      "voice/cry_elf_4.mp3",
+      "voice/cry_elf_5.mp3",
+      "voice/cry_elf_6.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cry_elf)"
+    "source": "Création de Clément (01/12/2026), droits du projet : scripts/audio/sources/sfx-minions.mp3, cris 1, 2, 3, 4, 5, 6 transposés de +7 demi-tons (varispeed, npm run audio:voices)"
   },
   "cry_villain": {
     "files": [
-      "sfx/cry_villain_1.mp3",
-      "sfx/cry_villain_2.mp3",
-      "sfx/cry_villain_3.mp3",
-      "sfx/cry_villain_4.mp3"
+      "voice/cry_villain_1.mp3",
+      "voice/cry_villain_2.mp3",
+      "voice/cry_villain_3.mp3",
+      "voice/cry_villain_4.mp3",
+      "voice/cry_villain_5.mp3",
+      "voice/cry_villain_6.mp3"
     ],
-    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#cry_villain)"
+    "source": "Création de Clément (01/12/2026), droits du projet : scripts/audio/sources/sfx-minions.mp3, cris 1, 2, 3, 4, 5, 6 transposés de -3 demi-tons (varispeed, npm run audio:voices)"
   },
   "ding": {
     "files": [

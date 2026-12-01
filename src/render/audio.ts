@@ -101,6 +101,8 @@ export class Sound {
   private boxSource: AudioBufferSourceNode | null = null;
   private noise!: AudioBuffer;
   private musicTimer: number | null = null;
+  /** Musique demandée avant la fin du chargement de son fichier (annulée par stopMusic). */
+  private musicPending: object | null = null;
   /** Boîte à musique de la scénette d'ouverture : sa propre sortie, coupée net à l'impact. */
   private boxGain: GainNode | null = null;
   private boxTimer: number | null = null;
@@ -633,9 +635,22 @@ export class Sound {
    * façon Doom (accords de quinte en mi grave étouffés, batterie), lancé pile au dézoom de la scénette d'ouverture.
    */
   startMusic(style: 'chip' | 'metal' = 'chip', always = false): void {
-    if ((!always && !this.ready) || !this.ctx || this.musicTimer !== null || this.musicSource) return;
-    this.musicSource = this.musicSample(style === 'metal' ? 'combat_metal' : 'combat_chip', this.bus.music);
+    if ((!always && !this.ready) || !this.ctx || this.musicTimer !== null || this.musicSource || this.musicPending) return;
+    const slot = style === 'metal' ? 'combat_metal' : 'combat_chip';
+    this.musicSource = this.musicSample(slot, this.bus.music);
     if (this.musicSource) return;
+    // Fichier déclaré mais pas encore décodé (combat lancé tout de suite : skipIntro, seek) : on l'attend plutôt que
+    // de lancer le synthé, qui resterait ensuite tout le combat. Le synthé ne joue que si le fichier a échoué.
+    const files = this.config.music[slot]?.files ?? [];
+    if (!this.force && !this.samples.has(`music:${slot}`) && files.some((f) => !this.failed.has(f))) {
+      const token = (this.musicPending = {});
+      void this.loading.then(() => {
+        if (this.musicPending !== token) return;
+        this.musicPending = null;
+        this.startMusic(style, true);
+      });
+      return;
+    }
     if (style === 'metal') {
       this.startRiff();
       return;
@@ -820,6 +835,7 @@ export class Sound {
   }
 
   stopMusic(): void {
+    this.musicPending = null;
     if (this.musicTimer !== null) window.clearInterval(this.musicTimer);
     this.musicTimer = null;
     this.musicSource?.stop();

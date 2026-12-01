@@ -41,8 +41,9 @@ La régie liste tous les emplacements (section Mécaniques du jeu, catégories S
 - **Interface et jingles** (`ui`) : `fanfare`, `drumroll` (section `music` du manifeste, mais jingles : pas de
   ducking), `beep`, `gong`, `tick`, `ding`, `announce` (bandeau d'annonce), `badge_in` (badge du type de vidéo),
   `vote_pop` (carte de vote qui apparaît), `gift_open` (cadeau qui s'ouvre sur un héros).
-- **Voix et cris** (`voice`) : `cry_elf` (cri aigu d'une troupe lutin qui tombe, provisoire), `cry_villain` (cri
-  grave d'une troupe vilain), `ko_hero` (K.O. d'un héros, avec l'acclamation de la foule).
+- **Voix et cris** (`voice`) : `cry_elf` (cri aigu d'une troupe lutin qui tombe), `cry_villain` (cri plus grave
+  d'une troupe vilain), tous deux tirés des cris enregistrés par Clément (voir « Cris des créatures » plus bas) ;
+  `ko_hero` (K.O. d'un héros, avec l'acclamation de la foule).
 - **Bruitages** (`sfx`) : coups (`hit`, `heavy`, `arrow`, `arrow_hit`), laser, foule (`cheer`, `ooh`, `boo`,
   `angry`), tempête (`wind`, `hail`), chutes du ciel (`meteor_fall`), signatures des héros (`swallow`, `spit`, `roll`,
   `giga`, `transform`, `bat_swing`), préparation d'un talent caché (`talent_charge`)… La note de chaque emplacement
@@ -55,9 +56,30 @@ La régie liste tous les emplacements (section Mécaniques du jeu, catégories S
 - **Régie, section SON** : curseurs des cinq volumes, gardés dans ce navigateur (`localStorage`) ; l'aperçu les
   prend aussitôt. Ils valent aussi pour les enregistrements faits depuis ce navigateur. « Volumes du manifeste »
   revient aux valeurs du fichier.
-- **Intention (Clément, 01/12/2026)** : ensemble léger. La musique est un petit thème de fond qui ne passe jamais
-  devant (fichier normalisé vers −18 LUFS, bus musique 0,18, soit ~9 dB sous les bruitages) ; les bruitages restent
-  doux (bus 0,6, voix et interface 0,7), jamais « plein pot ».
+- **Intention (Clément, 01/12/2026, mise à jour)** : la musique est présente en fond, en continu (le thème porte
+  l'ambiance) ; les coups sont légers, au niveau de la musique ou en dessous ; les moments forts (explosion, K.O.,
+  gong, annonces) passent un peu au-dessus. Premier réglage (bus musique 0,18) : la musique se noyait, ~19 dB sous
+  le tapis de coups.
+- **Valeurs** : `master` 0,5 ; `music` 1 (le fichier, normalisé vers −18,7 LUFS, sort donc à ~−25 LUFS) ; `sfx` 0,6 ;
+  `voice` 0,7 ; `ui` 0,7 ; `duck` −6. Volumes d'emplacement du tapis de mêlée : `hit` 0,45, `heavy` 0,5, `arrow`
+  0,4, `arrow_hit` 0,45, `land` 0,4, `whoosh` 0,45, `hail` 0,45 ; plafonds `hit`, `arrow`, `hail` 3, `land` 2.
+  Moments forts relevés : `explosion` 1,4, `ko_hero` 1,2, `gong` 1,3.
+- **Mesure** (rendu hors ligne de combats réels, seeds 3, 7, 12, 21, 40 : événements de la simulation passés par
+  `EVENT_SOUNDS` et le limiteur de voix du jeu, soit ~21 à 25 bruitages lancés par seconde, mixés aux gains
+  effectifs bus × emplacement × général, loudness EBU R128) :
+
+  | | Musique seule | Bruitages seuls (court terme, médiane) | Musique − bruitages | Mix | Pic du mix |
+  |---|---|---|---|---|---|
+  | Avant (`music` 0,18, emplacements à 1) | −40,4 LUFS | −21,1 LUFS | −19,4 dB | −21,3 LUFS | −7,4 dBFS |
+  | Après | −25,5 LUFS | −26,3 LUFS | +0,4 à +0,8 dB | −22,7 LUFS | −7,0 à −8,8 dBFS |
+
+  Un son isolé, en sonie momentanée (400 ms) face à la musique (−25,5) : coup léger −39, gros coup −36, flèche
+  −41 ; explosion et K.O. −23,5 (+2 dB), gong −22 (+3,5 dB) ; bandeau d'annonce −26,4, mais la musique baisse
+  alors de 6 dB. Le niveau général reste celui d'avant (−22 à −23 LUFS), avec 7 dB de marge avant saturation.
+- Le curseur Musiques de la régie va maintenant jusqu'à 200 % comme les autres bus. Un réglage gardé dans un
+  navigateur (`localStorage`) passe avant le manifeste : « Volumes du manifeste » pour reprendre ces valeurs.
+- Le synthé de repli de la musique (`combat_chip`, `combat_metal`) ne joue que si le fichier manque ou a échoué :
+  un combat lancé avant la fin du décodage (`skipIntro`, `seek`) attend le fichier au lieu de lancer le synthé.
 - **Ducking** : la musique baisse de `mix.duck` dB (−6 par défaut), avec des rampes douces, pendant le bandeau
   d'annonce, les répliques (face-à-face, scénette d'ouverture) et la révélation du vote.
 - **Plafonds** (`VoiceLimiter`, `src/render/audioMix.ts`) : au plus **8 bruitages** en même temps (les musiques et
@@ -117,5 +139,29 @@ Les fichiers de `public/audio/` ne s'éditent pas à la main : des scripts les p
   en manque, il liste les pages à ouvrir.
 - `npm run audio:build` : convertit les sons choisis dans `scripts/audio/selection.json` (clé → fichiers d'un
   pack) ; la clé quitte alors jsfxr, et les MP3 jsfxr devenus inutiles sont supprimés.
+- `npm run audio:voices` : cris des créatures à partir des enregistrements de Clément (voir ci-dessous).
+
+### Cris des créatures (`npm run audio:voices`)
+
+Source : `scripts/audio/sources/sfx-minions.mp3` (création de Clément, 01/12/2026, droits du projet ; versionné,
+c'est l'original), six petits cris séparés par du silence. `scripts/audio/voices.json` donne les segments de
+chaque cri (repérés au silencedetect à −70 dB, avec un peu de marge pour garder attaques et queues) et, par clé,
+les cris à prendre et la transposition. `scripts/audio/voices.ts` découpe, transpose, puis convertit comme les
+autres bruitages (`convert.ts` : mono, moyenne pondérée −20 dB, pic −3 dB, micro-fondus) vers
+`public/audio/voice/<clé>_<n>.mp3`, et met à jour `library.json` et le manifeste. Sortie reproductible.
+
+- `cry_elf` : **+7 demi-tons** en varispeed (rééchantillonnage : hauteur, timbre et durée changent ensemble, sans
+  artefact ; le cri est 1,5 fois plus court, plus vif). f0 ~340 Hz, centroïde spectral moyen ~2,6 kHz (original
+  ~225 Hz et ~1,7 kHz). +5/+6 restaient proches de la voix d'origine ; à +8, les cris les plus brillants passent
+  3,5 kHz de centroïde, la zone qui pique sur un haut-parleur de téléphone ; le chipmunk est vers +12.
+- `cry_villain` : **−3 demi-tons** en varispeed (cri 1,19 fois plus long, le plus long fait 1,04 s). f0 ~190 Hz,
+  centroïde ~1,45 kHz : un peu plus grave que les gobelins d'origine, encore mignon (plus bas, ça devient monstre).
+- `method: "rubberband"` dans `voices.json` transpose sans changer la durée (filtre rubberband de ffmpeg), au prix
+  d'un léger flou sur des sons aussi courts.
+- Les six cris servent aux deux camps (variantes tirées au hasard, `pitch` 0,04 en plus). `ko_hero` et `angry`
+  restent en jsfxr : ces deux sons servent aux deux camps (un cri de lutin ou de vilain désignerait un camp), et
+  réentendre un cri de mort quand un supporter entre dans l'arène brouillerait la lecture.
+- `npm run audio:sfxr` saute ces clés (leur source ne commence plus par « jsfxr ») ; leurs presets jsfxr restent
+  dans `presets.json` mais ne servent plus.
 
 Règle d'économie : aucun fichier dans `public/audio/` sans clé dans le manifeste, aucun son inutilisé.

@@ -17,7 +17,8 @@
     "signatures": "tsx scripts/signatures.ts",
     "audio:sfxr": "tsx scripts/audio/sfxr.ts",
     "audio:fetch": "tsx scripts/audio/fetch.ts",
-    "audio:build": "tsx scripts/audio/build.ts"
+    "audio:build": "tsx scripts/audio/build.ts",
+    "audio:voices": "tsx scripts/audio/voices.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.0",

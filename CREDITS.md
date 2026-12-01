@@ -4,11 +4,18 @@
 
 ### Bruitages générés (dans le dépôt)
 
-- Tous les fichiers de `public/audio/sfx/` sont **générés** avec [jsfxr](https://github.com/chr15m/jsfxr)
+- Les fichiers de `public/audio/sfx/` sont **générés** avec [jsfxr](https://github.com/chr15m/jsfxr)
   (port JavaScript de sfxr, licence **Unlicense** / domaine public), par `npm run audio:sfxr` à partir de
   `scripts/audio/presets.json` (seed fixe, sortie reproductible). Ces bruitages sont libres de droits :
   aucune attribution requise, réutilisation et modification libres.
+- Sauf les cris des créatures (`public/audio/voice/`), voir ci-dessous.
 - La liste des fichiers par emplacement et leur origine est dans `scripts/audio/library.json`.
+
+### Cris des créatures
+
+- Cris des lutins et des vilains (`public/audio/voice/cry_elf_*.mp3`, `cry_villain_*.mp3`) : création de Clément
+  (01/12/2026), droits du projet. Original : `scripts/audio/sources/sfx-minions.mp3`, transposé par
+  `npm run audio:voices` (`scripts/audio/voices.json`).
 
 ### Packs prévus — pas encore importés : réseau bloqué
 
