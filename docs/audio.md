@@ -108,8 +108,10 @@ Les fichiers de `public/audio/` ne s'éditent pas à la main : des scripts les p
 - `npm run audio:sfxr` : génère tous les bruitages rétro avec jsfxr à partir de `scripts/audio/presets.json`
   (seed fixe : deux lancements donnent les mêmes fichiers), bruts dans `assets-src/audio/sfxr/` (non versionné),
   MP3 mono normalisés dans `public/audio/sfx/<clé>_<n>.mp3`.
-- `npm run audio:fetch` : télécharge les packs Kenney (CC0) dans `assets-src/audio/<pack>/` et vérifie leur
-  licence. Demande un accès réseau direct (le site est bloqué depuis les sessions cloud).
+- `npm run audio:fetch` : importe les packs Kenney (CC0). Kenney n'a pas de lien direct : télécharger chaque zip
+  à la main depuis sa page (bouton « Download ») et le déposer tel quel dans `assets-src/audio/a-trier/` ; le
+  script les reconnaît à leur nom, les dézippe dans `assets-src/audio/<pack>/` et vérifie la licence CC0. S'il
+  en manque, il liste les pages à ouvrir.
 - `npm run audio:build` : convertit les sons choisis dans `scripts/audio/selection.json` (clé → fichiers d'un
   pack) ; la clé quitte alors jsfxr, et les MP3 jsfxr devenus inutiles sont supprimés.
 
