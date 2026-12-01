@@ -225,3 +225,34 @@ Les effets de zone peuvent se centrer sur le lanceur (`"at": "self"`, le tourbil
 - **Public touché** : flèches ratées, explosions au bord et rayons qui finissent dans le muret atteignent les spectateurs.
 - **Gaz** : bouffées vertes crachées par 8 conduits dans les murets (`staging.gas`).
 - **Morts trash** : gouttes de sang aux coups, petite flaque sous chaque corps (`staging.gore`, désactivable).
+
+## Procédure de publication (une journée de 5 manches)
+
+Pas d'extrait à découper : chaque vidéo est un combat complet d'environ une minute (scénette, manche, crédits de
+fin), et le scout choisit les meilleurs combats avant l'enregistrement.
+
+1. **Lancer le serveur** sur le Mac : `npm run dev`, puis ouvrir la régie (`http://localhost:5173/regie.html`).
+2. **Valider le vote de la veille** (section « Vote du jour ») s'il y en a un : coller les commentaires des 5 vidéos,
+   un champ par plateforme, « Compter », vérifier le tableau, « Valider le vote ». Le talent gagné joue dès la manche 1.
+3. **« Composer la journée »** : le scout simule une soixantaine de combats en quelques secondes et garde les 5
+   meilleurs (suspense de la série, fins variées, pas de temps mort, au moins une minute de vidéo). Aperçu de chacun.
+4. **« Figer la journée »** : les 5 manches sont écrites dans l'arc, rejouables à l'identique.
+5. **Enregistrer** : dans « Publication du jour », chaque manche a son lien « ● Enregistrer ». Il ouvre l'arène ; un
+   clic lance le combat en temps réel et la vidéo se télécharge à la fin, nommée par jour et manche
+   (`arc1-j02-m3-seed2017.webm`).
+6. **Publier** : chaque manche a sa légende (bouton « Copier » ou fichier `.txt`) et son heure de publication
+   (réglages « Horaires et légendes », par défaut 9 h, 12 h, 15 h, 18 h, 21 h ; vote clos à 23 h). Programmer les 5
+   vidéos dans Buffer.
+
+En ligne de commande, `npm run episode -- plan` fige la journée et écrit les légendes et les liens d'enregistrement
+dans `publication/<arc>/jour-DD/`.
+
+Les 5 vidéos peuvent être préparées d'un coup, le matin ou la veille. Limites actuelles :
+
+- **Temps réel** : une vidéo met sa durée à s'enregistrer (≈ 5 min pour la journée), onglet visible. « Tout ouvrir
+  pour enregistrer » ouvre les 5 onglets, mais un onglet caché n'enregistre pas correctement : le plus sûr est de les
+  faire l'une après l'autre.
+- **Format `.webm`** : accepté par TikTok et YouTube ; pour Instagram, convertir en `.mp4` si besoin
+  (`ffmpeg -i video.webm video.mp4`).
+
+Le prochain chantier, le rendu hors écran, lèvera ces deux limites : une commande, 5 vidéos `.mp4` dans un dossier.
