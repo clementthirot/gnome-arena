@@ -25,6 +25,8 @@ import { talentList } from '../../data/arc';
 import { asPlaceholder, bricksFor, manifest, resolveAsset } from '../manifest';
 import { drawPlaceholder } from '../placeholders';
 import { ConfettiRain } from '../confetti';
+import { fill } from '../reveal';
+import { Obstacles } from '../arena/obstacles';
 import { rand, seedNoise, seedRender, seedTick } from '../random';
 import { overlayRects, platformRects, PLATFORMS, SAFE, type PlatformId } from '../safeZone';
 import { comicWord } from '../comic';
@@ -171,6 +173,8 @@ export class ArenaScene extends Phaser.Scene {
   /** Confettis de la victoire : émis à chaque tick jusqu'à cette date (s de combat). */
   /** Pluie de confettis et de rubans de la victoire. */
   private confetti!: ConfettiRain;
+  /** Sapins qui sortent de terre (obstacles de la simulation). */
+  obstacles!: Obstacles;
   /** Tête de lecture : moment visé (s de combat) pendant le rattrapage, vitesse et son à rendre ensuite. */
   private seekTo?: number;
   private seekRestore = { speed: 1, muted: false };
@@ -310,6 +314,7 @@ export class ArenaScene extends Phaser.Scene {
     this.topHud = new TopHud(this);
     // Au-dessus de tout, rideau (9990) compris : la pluie continue pendant qu'il se ferme.
     this.confetti = new ConfettiRain(this, 9995);
+    this.obstacles = new Obstacles(this);
     this.announcer = this.topHud.announcer;
     // Deux caméras : le jeu (qui peut zoomer sur un héros) et l'interface (fixe).
     const w = width * SCALE;
@@ -816,7 +821,7 @@ export class ArenaScene extends Phaser.Scene {
     });
     const result: ResultData = this.resultData();
     // « VOTE EN COMMENTAIRE » incrusté dans le pan haut du rideau en pain d'épice, le temps de le lire, puis la carte de vote.
-    const engraved = r.winner === 'draw' ? undefined : manifest.staging.reveal.curtainVote;
+    const engraved = r.winner === 'draw' ? undefined : fill(manifest.staging.reveal.curtainVote, { n: this.params.episode?.vote?.heroes.length ?? 6 });
     this.time.delayedCall(cfg.finale * 1000, () => {
       sound.play('gong');
       closeCurtain(this, cfg.curtain * 1000, () => this.scene.start('result', { ...result, curtain: true }), { title: null, frame: false, engraved }, engraved ? CURTAIN_READ_MS : 600);
@@ -839,7 +844,7 @@ export class ArenaScene extends Phaser.Scene {
     // jusqu'au gong. Avancée dans les ticks (épilogue) : mêmes tirages quel que soit le framerate.
     const main = Number.parseInt(TEAM_COLORS[winner].main.slice(1), 16);
     const bar = TEAM_COLORS[winner].bar;
-    const gold = 0xffd23a;
+    const gold = 0xffe14a;
     this.confetti.start(
       { colors: [main, bar, main, bar, main, gold, gold, gold, 0xffffff, 0xffffff], ribbons: [gold, main, gold, bar] },
       (f.y + f.height) * SCALE - 40,

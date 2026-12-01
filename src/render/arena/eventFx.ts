@@ -221,6 +221,8 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
 
     fuse: (e) => s.fxLayer.fuse(e.visual, e.x, e.y, e.duration),
 
+    obstacle: (e) => s.obstacles.event(e),
+
     telegraph: (e) => s.fxLayer.telegraph(e.visual, e.x, e.y, e.radius, e.duration),
 
     incident: (e) => {

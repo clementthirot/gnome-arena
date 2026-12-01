@@ -98,7 +98,7 @@ export class ConfettiRain {
       spinRate: 5 + rand() * 7,
       color: c[Math.floor(rand() * c.length)],
       w: big ? 16 : 12,
-      h: big ? 10 : 8,
+      h: big ? 12 : 8,
     };
   }
 
@@ -160,7 +160,7 @@ export class ConfettiRain {
       // Papillonnement latéral et retournement : à plat, de biais, puis par la tranche.
       const x = snap(b.x + Math.sin(b.phase) * 30);
       const c = Math.abs(Math.cos(b.spin));
-      const hh = c > 0.66 ? b.h : c > 0.33 ? Math.max(PIXEL, b.h / 2) : PIXEL;
+      const hh = c > 0.66 ? b.h : c > 0.33 ? Math.max(PIXEL, Math.round(b.h / 2 / PIXEL) * PIXEL) : PIXEL;
       const shade = c > 0.33 ? b.color : darken(b.color);
       g.fillStyle(shade, 1).fillRect(x - b.w / 2, snap(b.y) - hh / 2, b.w, hh);
     }

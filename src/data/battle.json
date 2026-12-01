@@ -193,9 +193,49 @@
     "densestCandidates": 6,
     "densestRadius": 20,
     "pointMargin": 0.1,
-    "highlightGap": 8.5,
+    "highlightGap": 0,
     "quietBelow": 12,
-    "maxPending": 3
+    "maxPending": 3,
+    "schedule": [
+      {
+        "at": 6,
+        "jitter": 0.7,
+        "pool": "small"
+      },
+      {
+        "at": 12,
+        "jitter": 1,
+        "event": "meteor"
+      },
+      {
+        "at": 17.5,
+        "jitter": 1,
+        "pool": "small"
+      },
+      {
+        "at": 23,
+        "jitter": 1,
+        "pool": "big"
+      },
+      {
+        "at": 28,
+        "jitter": 1,
+        "pool": "small"
+      },
+      {
+        "at": 34,
+        "jitter": 1,
+        "event": "meteor",
+        "finale": "blizzard"
+      },
+      {
+        "at": 38.5,
+        "jitter": 1,
+        "pool": "small",
+        "finale": "blizzard"
+      }
+    ],
+    "signatureGuard": 1.5
   },
   "ending": {
     "shrinkStart": 31,
@@ -207,9 +247,34 @@
     "damageRamp": 2,
     "rangedMult": 1,
     "finales": [
-      { "id": "blizzard", "weight": 1 },
-      { "id": "gifts", "weight": 1, "shrink": false, "brawlBelow": 6, "interval": 0.7, "accel": 0.6, "events": ["finale_gift", "finale_gift_green", "finale_gift_purple"] },
-      { "id": "invasion", "weight": 1, "shrink": false, "brawl": true, "interval": 0.45, "drops": 12, "events": ["finale_fans_losing"] }
+      {
+        "id": "blizzard",
+        "weight": 1
+      },
+      {
+        "id": "gifts",
+        "weight": 1,
+        "shrink": false,
+        "brawlBelow": 6,
+        "interval": 0.7,
+        "accel": 0.6,
+        "events": [
+          "finale_gift",
+          "finale_gift_green",
+          "finale_gift_purple"
+        ]
+      },
+      {
+        "id": "invasion",
+        "weight": 1,
+        "shrink": false,
+        "brawl": true,
+        "interval": 0.45,
+        "drops": 12,
+        "events": [
+          "finale_fans_losing"
+        ]
+      }
     ]
   }
 }

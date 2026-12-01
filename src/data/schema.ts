@@ -312,6 +312,18 @@ const BuffEffect = z.object({
  * Briques « feuilles » (sans effets imbriqués). Ajouter un type d'effet : son schéma ci-dessus, une entrée ici,
  * et son gestionnaire dans src/sim/effects/ (voir docs/extending.md). L'ordre est sans effet sur la lecture.
  */
+/**
+ * Obstacle : un décor qui sort de terre (sapin de Noël) et occupe le terrain `duration` s ; les unités au sol en sont
+ * repoussées et le contournent. Les projectiles passent. Au plus `max` obstacles à la fois : le plus ancien tombe.
+ */
+const ObstacleEffect = z.object({
+  type: z.literal('obstacle'),
+  radius: positive,
+  duration: positive,
+  max: z.number().int().positive().default(2),
+  visual: visualKey,
+});
+
 const EFFECT_SCHEMAS = [
   DamageEffect,
   KnockbackEffect,
@@ -325,6 +337,7 @@ const EFFECT_SCHEMAS = [
   RollEffect,
   SwallowEffect,
   BuffEffect,
+  ObstacleEffect,
 ] as const;
 
 export type EffectDef = z.infer<(typeof EFFECT_SCHEMAS)[number]> | ProjectileEffectDef | FuseEffectDef;
@@ -471,6 +484,10 @@ export const ArenaEventSchema = z.object({
   until: z.number().positive().optional(),
   /** Incident désactivé : il ne compte pas dans le tirage (les seeds existantes restent identiques). */
   enabled: z.boolean().default(true),
+  /** Réserve du planning (battle.events.schedule) : petit gag, grand moment, ou seulement quand un créneau l'impose. */
+  pool: z.enum(['small', 'big', 'scheduled']).default('small'),
+  /** Seulement dans ces biomes (incidents de thème : dinde, bûche, sapin… en biome noel) ; absent : partout. */
+  biomes: z.array(id).optional(),
   /** Où l'incident tombe. */
   target: z.enum(['random_point', 'densest', 'random_unit', 'hero', 'straggler', 'leading']),
   /** Avertissement visible avant l'impact (s) : ombre au sol, zone qui clignote. */
@@ -831,6 +848,25 @@ export const BattleConfigSchema = z.object({
     quietBelow: z.number().int().min(0).default(0),
     /** Explosions d'incident en attente (ombre au sol) au plus en même temps : au-delà, la suivante attend. 0 : sans limite. */
     maxPending: z.number().int().min(0).default(0),
+    /**
+     * Planning des incidents (game design du 01/12/2026) : des créneaux fixes à ± jitter s, chacun tire dans une réserve
+     * (« small » ou « big », champ pool des incidents) ou impose un incident (event). `finale` : créneau joué seulement
+     * avec cet événement final ; quand la finale a ses propres chutes (cadeaux, public), les créneaux restants sautent.
+     * Vide : ancien mode (perMinute). perMinute 0 coupe les incidents dans les deux modes.
+     */
+    schedule: z
+      .array(
+        z.object({
+          at: z.number().min(0),
+          jitter: z.number().min(0).default(0),
+          pool: z.enum(['small', 'big']).optional(),
+          event: id.optional(),
+          finale: z.enum(['blizzard', 'gifts', 'invasion']).optional(),
+        }),
+      )
+      .default([]),
+    /** Un créneau attend qu'une signature de héros date d'au moins ce délai (s) : pas d'incident par-dessus. */
+    signatureGuard: z.number().min(0).default(0),
   }),
   /** Fin de combat maîtrisée : l'arène rétrécit, puis on tranche aux points. */
   ending: z.object({

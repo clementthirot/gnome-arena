@@ -3,8 +3,8 @@
     "id": "rock_fall",
     "label": "Chute de roche !",
     "weight": 3,
-    "from": 10,
-    "target": "densest",
+    "from": 5,
+    "target": "leading",
     "telegraph": 1.2,
     "telegraphRadius": 13,
     "visual": "rock",
@@ -50,8 +50,8 @@
   {
     "id": "lightning",
     "label": "Éclair !",
-    "weight": 2,
-    "from": 30,
+    "weight": 1.5,
+    "from": 20,
     "target": "hero",
     "telegraph": 0.9,
     "telegraphRadius": 8,
@@ -74,7 +74,8 @@
         "friendlyFire": true,
         "visual": "lightning"
       }
-    ]
+    ],
+    "pool": "big"
   },
   {
     "id": "mud",
@@ -99,9 +100,9 @@
   {
     "id": "meteor",
     "label": "MÉTÉORE !",
-    "weight": 3.5,
-    "from": 25,
-    "target": "densest",
+    "weight": 4,
+    "from": 10,
+    "target": "leading",
     "telegraph": 1.6,
     "telegraphRadius": 36,
     "visual": "meteor",
@@ -132,12 +133,13 @@
           }
         ]
       }
-    ]
+    ],
+    "pool": "scheduled"
   },
   {
     "id": "fans_both",
     "label": "LE PUBLIC ENVAHIT L'ARÈNE !",
-    "weight": 1.5,
+    "weight": 1,
     "from": 18,
     "target": "random_point",
     "telegraph": 0,
@@ -153,12 +155,13 @@
         "team": "both"
       }
     ],
-    "until": 58
+    "until": 58,
+    "pool": "big"
   },
   {
     "id": "fans_losing",
     "label": "LES SUPPORTERS À LA RESCOUSSE !",
-    "weight": 1.5,
+    "weight": 1,
     "from": 30,
     "target": "random_point",
     "telegraph": 0,
@@ -174,13 +177,14 @@
         "team": "losing"
       }
     ],
-    "until": 58
+    "until": 58,
+    "pool": "big"
   },
   {
     "id": "tomato",
     "label": "Une tomate du public !",
     "weight": 2,
-    "from": 8,
+    "from": 5,
     "target": "random_unit",
     "telegraph": 0.5,
     "telegraphRadius": 6,
@@ -210,7 +214,7 @@
     "id": "shoe",
     "label": "Une chaussure vole !",
     "weight": 1.5,
-    "from": 8,
+    "from": 5,
     "target": "hero",
     "telegraph": 0.5,
     "telegraphRadius": 6,
@@ -287,6 +291,130 @@
         "knockback": 200,
         "bounces": 0,
         "visual": "giant_chicken"
+      }
+    ]
+  },
+  {
+    "id": "yule_log",
+    "label": "LA BÛCHE DÉVALE !",
+    "weight": 2,
+    "pool": "big",
+    "biomes": [
+      "noel"
+    ],
+    "from": 10,
+    "target": "densest",
+    "telegraph": 0,
+    "visual": "yule_log",
+    "effects": [
+      {
+        "type": "beam",
+        "width": 16,
+        "amount": 8,
+        "knockback": 220,
+        "bounces": 0,
+        "delay": 1.2,
+        "friendlyFire": true,
+        "visual": "yule_log"
+      }
+    ]
+  },
+  {
+    "id": "roast_turkey",
+    "label": "LA DINDE EST SERVIE !",
+    "weight": 2,
+    "biomes": [
+      "noel"
+    ],
+    "from": 5,
+    "target": "densest",
+    "telegraph": 0.4,
+    "telegraphRadius": 20,
+    "visual": "roast_turkey",
+    "effects": [
+      {
+        "type": "projectile",
+        "speed": 100,
+        "duration": 1.0,
+        "arc": 200,
+        "fromSky": true,
+        "visual": "roast_turkey",
+        "effects": [
+          {
+            "type": "stun",
+            "duration": 2,
+            "radius": 20,
+            "friendlyFire": true,
+            "visual": "turkey_feast"
+          },
+          {
+            "type": "knockback",
+            "force": 60,
+            "radius": 20,
+            "friendlyFire": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fir_sprout",
+    "label": "UN SAPIN SORT DE TERRE !",
+    "weight": 2,
+    "biomes": [
+      "noel"
+    ],
+    "from": 8,
+    "until": 30,
+    "target": "densest",
+    "telegraph": 1.0,
+    "telegraphRadius": 14,
+    "visual": "fir_burst",
+    "effects": [
+      {
+        "type": "damage",
+        "amount": 6,
+        "radius": 14,
+        "knockback": 90,
+        "friendlyFire": true,
+        "visual": "fir_burst"
+      },
+      {
+        "type": "launch",
+        "force": 110,
+        "lift": 170,
+        "radius": 14,
+        "edge": 0.4,
+        "friendlyFire": true
+      },
+      {
+        "type": "obstacle",
+        "radius": 10,
+        "duration": 8,
+        "max": 2,
+        "visual": "fir_tree"
+      }
+    ]
+  },
+  {
+    "id": "mistletoe",
+    "label": "SOUS LE GUI !",
+    "weight": 1.5,
+    "biomes": [
+      "noel"
+    ],
+    "from": 12,
+    "target": "hero",
+    "telegraph": 0.8,
+    "telegraphRadius": 14,
+    "visual": "mistletoe",
+    "effects": [
+      {
+        "type": "stun",
+        "duration": 2,
+        "radius": 14,
+        "friendlyFire": true,
+        "visual": "mistletoe_hearts"
       }
     ]
   },

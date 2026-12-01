@@ -46,7 +46,7 @@ export class TopHud {
   private readonly texts: { left: Phaser.GameObjects.Text; right: Phaser.GameObjects.Text; clock: Phaser.GameObjects.Text };
 
   /** Dernières valeurs affichées : le texte n'est refait que s'il change. */
-  private last = { gnomes: -1, goblins: -1, clock: -1, paused: false };
+  private last: { gnomes: number; goblins: number; clock: number; paused: boolean; leader?: 'gnomes' | 'goblins' } = { gnomes: -1, goblins: -1, clock: -1, paused: false };
 
   constructor(private readonly s: ArenaScene) {
     this.bar = s.add.graphics().setDepth(9902);
@@ -120,9 +120,12 @@ export class TopHud {
     const last = this.last;
     if (gnomes !== last.gnomes) this.texts.left.setText(`${(last.gnomes = gnomes)}`);
     if (goblins !== last.goblins) this.texts.right.setText(`${(last.goblins = goblins)}`);
-    // L'effectif du camp en tête grossit un peu.
-    this.texts.left.setScale(this.leader === 'gnomes' ? 1.25 : 1);
-    this.texts.right.setScale(this.leader === 'goblins' ? 1.25 : 1);
+    // L'effectif du camp en tête passe à la taille au-dessus (grille de la police respectée).
+    if (this.leader !== last.leader) {
+      last.leader = this.leader;
+      this.texts.left.setStyle(textStyle(this.leader === 'gnomes' ? TEXT.L + 6 : TEXT.M + 6, TEAM_COLORS.gnomes.main));
+      this.texts.right.setStyle(textStyle(this.leader === 'goblins' ? TEXT.L + 6 : TEXT.M + 6, TEAM_COLORS.goblins.main));
+    }
     const t = Math.floor(this.s.battle.time);
     const paused = this.s.paused;
     if (t !== last.clock || paused !== last.paused) {

@@ -20,7 +20,8 @@ import { clampToField, move } from './movement';
 import { updateProjectiles } from './projectiles';
 import { Rng, hashSeed } from './rng';
 import { spawnArmies } from './spawn';
-import type { BattleEvent, BattleResult, FieldRect, Projectile, Unit } from './types';
+import type { BattleEvent, BattleResult, FieldRect, Obstacle, Projectile, Unit } from './types';
+import { updateObstacles } from './effects/obstacle';
 
 export const TEAMS: readonly TeamId[] = ['gnomes', 'goblins'];
 
@@ -113,6 +114,14 @@ export class Battle {
   nextIncidentAt = -1;
   /** Dernier temps fort (signature, talent, incident, retournement de jauge), en s : rythme des incidents. */
   lastHighlightAt = 0;
+  /** @internal Dernière signature de héros (s) : les créneaux d'incident l'évitent (events.signatureGuard). */
+  lastSignatureAt = -99;
+  /** Décors qui occupent le terrain (sapins) : les unités au sol les contournent. */
+  obstacles: Obstacle[] = [];
+  /** @internal */
+  nextObstacleId = 0;
+  /** @internal Prochain créneau du planning des incidents (indice dans events.schedule). */
+  nextSlot = 0;
   /** @internal Aucune signature de héros avant cet instant : une seule à la fois, toutes les 6 à 8 s (tuning.signatureGap). */
   nextSignatureAt = 0;
   /** @internal Camp de la dernière signature : l'autre camp a la main pendant tuning.signatureTurn s quand le créneau s'ouvre. */
@@ -222,6 +231,7 @@ export class Battle {
     noteHighlights(this);
     updateIncidents(this);
     updateFinale(this);
+    updateObstacles(this);
     this.runDeferred();
     if (this.tick % this.data.battle.tickRate === 0) sampleStrength(this);
     checkEnd(this);

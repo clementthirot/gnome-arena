@@ -20,13 +20,100 @@ function crowded(b: Battle): boolean {
 /** Temps fort (signature, talent, incident, retournement de jauge) : retient l'heure, pour le rythme des incidents. */
 export function noteHighlights(b: Battle): void {
   for (const e of b.events) {
-    if (e.type === 'special' && (e.talent || b.units[e.unit]?.abilities.find((a) => a.id === e.ability)?.signature)) b.lastHighlightAt = b.time;
+    if (e.type === 'special' && (e.talent || b.units[e.unit]?.abilities.find((a) => a.id === e.ability)?.signature)) {
+      b.lastHighlightAt = b.time;
+      b.lastSignatureAt = b.time;
+    }
   }
+}
+
+/** Incident jouable maintenant (activé, dans sa fenêtre, dans ce biome). */
+function eligibleNow(b: Battle, e: ArenaEventDef): boolean {
+  return e.enabled && e.from <= b.time && (e.until === undefined || b.time < e.until) && (!e.biomes || e.biomes.includes(b.biome.id));
+}
+
+/** Lance un incident : point visé, départ des gradins, ombre jusqu'à l'impact. */
+function launchIncident(b: Battle, def: ArenaEventDef): void {
+  const cfg = b.data.battle.events;
+  const target = incidentPoint(b, def);
+  if (!target) return;
+  const [x, y] = target;
+  // Les projectiles d'incident tombent des gradins, du côté le plus proche.
+  const f = b.field;
+  const fromX = x + b.rng.range(-cfg.launchSpread, cfg.launchSpread);
+  const fromY = y < f.y + f.height / 2 ? f.y - cfg.launchDepth : f.y + f.height + cfg.launchDepth;
+  // L'ombre reste jusqu'à l'impact, vol du projectile compris.
+  const projectile = def.effects.find((e) => e.type === 'projectile');
+  const flight = projectile ? (projectile.duration ?? Math.max(0.1, hypot(x - fromX, y - fromY) / projectile.speed)) : 0;
+  b.pendingIncidents.push({ def, x, y, fromX, fromY, at: b.time + def.telegraph });
+  b.events.push({ type: 'incident', event: def.id, label: def.label, visual: def.visual, x, y });
+  b.lastHighlightAt = b.time;
+  if (def.telegraph + flight > 0) {
+    b.events.push({ type: 'telegraph', event: def.id, visual: def.visual, x, y, radius: def.telegraphRadius, duration: def.telegraph + flight });
+  }
+}
+
+/** Tirage pondéré parmi des incidents (poids du biome compris). */
+function pickIncident(b: Battle, eligible: ArenaEventDef[]): ArenaEventDef | undefined {
+  const boost = b.biome.physics.eventWeights;
+  const weights = Object.fromEntries(eligible.map((e) => [e.id, e.weight * (boost[e.id] ?? 1)]).filter(([, w]) => (w as number) > 0));
+  if (Object.keys(weights).length === 0) return undefined;
+  const picked = b.rng.weighted(weights);
+  return eligible.find((e) => e.id === picked);
+}
+
+/**
+ * Planning des incidents : créneaux fixes (± jitter), petits et grands moments en alternance, météore imposé. Un
+ * créneau attend une fin de signature (signatureGuard), un ciel moins chargé (maxPending) ; la fin calme le saute.
+ */
+function updateSchedule(b: Battle): void {
+  const cfg = b.data.battle.events;
+  // Tous les créneaux tirent leur heure, même ceux d'une autre finale : le combat est identique jusqu'à la finale.
+  const slots = cfg.schedule;
+  // Heure du créneau courant, tirée une fois (nextIncidentAt < 0 : à tirer).
+  const arm = () => {
+    const s = slots[b.nextSlot];
+    if (s) b.nextIncidentAt = s.at + b.rng.range(-1, 1) * s.jitter;
+  };
+  if (b.nextIncidentAt < 0) arm();
+  if (b.nextSlot >= slots.length || b.time < b.nextIncidentAt) return;
+  // Les cadeaux et le public de la finale ont leurs propres chutes : le planning s'arrête.
+  if (b.finaleActive && b.finale.events.length > 0) {
+    b.nextSlot = slots.length;
+    return;
+  }
+  if (quietEnd(b) || crowded(b)) {
+    b.nextIncidentAt = b.time + 1;
+    return;
+  }
+  if (cfg.signatureGuard > 0 && b.time - b.lastSignatureAt < cfg.signatureGuard) {
+    b.nextIncidentAt = b.lastSignatureAt + cfg.signatureGuard;
+    return;
+  }
+  const slot = slots[b.nextSlot];
+  if (slot.finale && slot.finale !== b.finale.id) {
+    b.nextSlot++;
+    arm();
+    return;
+  }
+  const pool = b.data.events.filter((e) => eligibleNow(b, e) && (slot.event ? e.id === slot.event : !slot.pool || e.pool === slot.pool));
+  const def = pickIncident(b, pool);
+  if (def) launchIncident(b, def);
+  b.nextSlot++;
+  arm();
 }
 
 export function updateIncidents(b: Battle): void {
   const cfg = b.data.battle.events;
   if (cfg.perMinute <= 0 || b.data.events.length === 0) return;
+  if (cfg.schedule.length > 0) updateSchedule(b);
+  else updatePerMinute(b);
+  runPendingIncidents(b);
+}
+
+/** Ancien mode : un incident toutes les 60 / perMinute s (± jitter), plus serré quand l'arène rétrécit. */
+function updatePerMinute(b: Battle): void {
+  const cfg = b.data.battle.events;
   const interval = 60 / cfg.perMinute;
   if (b.nextIncidentAt < 0) b.nextIncidentAt = cfg.firstAt + b.rng.range(0, interval);
   // Rythme : un temps fort toutes les 8 à 10 s ; sans rien depuis highlightGap, l'incident part tout de suite.
@@ -36,36 +123,17 @@ export function updateIncidents(b: Battle): void {
     b.nextIncidentAt = b.time + 1;
     if (quietEnd(b)) b.lastHighlightAt = b.time;
   } else if (due) {
-    const eligible = b.data.events.filter((e) => e.enabled && e.from <= b.time && (e.until === undefined || b.time < e.until));
-    if (eligible.length > 0) {
-      const boost = b.biome.physics.eventWeights;
-      const weights = Object.fromEntries(eligible.map((e) => [e.id, e.weight * (boost[e.id] ?? 1)]).filter(([, w]) => (w as number) > 0));
-      const picked = b.rng.weighted(weights);
-      const def = eligible.find((e) => e.id === picked)!;
-      const target = incidentPoint(b, def);
-      if (target) {
-        const [x, y] = target;
-        // Les projectiles d'incident tombent des gradins, du côté le plus proche.
-        const f = b.field;
-        const fromX = x + b.rng.range(-cfg.launchSpread, cfg.launchSpread);
-        const fromY = y < f.y + f.height / 2 ? f.y - cfg.launchDepth : f.y + f.height + cfg.launchDepth;
-        // L'ombre reste jusqu'à l'impact, vol du projectile compris.
-        const projectile = def.effects.find((e) => e.type === 'projectile');
-        const flight = projectile ? Math.max(0.1, hypot(x - fromX, y - fromY) / projectile.speed) : 0;
-        b.pendingIncidents.push({ def, x, y, fromX, fromY, at: b.time + def.telegraph });
-        b.events.push({ type: 'incident', event: def.id, label: def.label, visual: def.visual, x, y });
-        b.lastHighlightAt = b.time;
-        if (def.telegraph + flight > 0) {
-          b.events.push({ type: 'telegraph', event: def.id, visual: def.visual, x, y, radius: def.telegraphRadius, duration: def.telegraph + flight });
-        }
-      }
-    }
+    const def = pickIncident(b, b.data.events.filter((e) => eligibleNow(b, e)));
+    if (def) launchIncident(b, def);
     // Les catastrophes s'intensifient à mesure que l'arène se resserre.
     const { minScale } = b.data.battle.ending;
     const ramp = minScale < 1 ? 1 + ((cfg.endRamp - 1) * (1 - b.zoneScale)) / (1 - minScale) : 1;
     b.nextIncidentAt = b.time + (interval / ramp) * b.rng.range(...cfg.intervalJitter);
   }
+}
 
+/** Les incidents dont l'ombre a fini de clignoter tombent. */
+function runPendingIncidents(b: Battle): void {
   for (let i = b.pendingIncidents.length - 1; i >= 0; i--) {
     const inc = b.pendingIncidents[i];
     if (b.time < inc.at) continue;
@@ -85,7 +153,8 @@ export function incidentPoint(b: Battle, def: ArenaEventDef): [number, number] |
       return [u.x, u.y];
     }
     case 'leading': {
-      // Cadeaux du public : visent plutôt le camp qui mène (2 fois sur 3), pour que la pluie ne fige pas le score.
+      // Cadeaux du public, météore, chute de roche : visent plutôt le camp qui mène (2 fois sur 3), pour que les
+      // catastrophes ne figent pas le score (et rééquilibrent : sur la mêlée la plus dense, elles avantageaient les lutins).
       const sg = b.strength('gnomes');
       const sb = b.strength('goblins');
       const lead = alive.filter((u) => u.team === (sg >= sb ? 'gnomes' : 'goblins'));
@@ -137,6 +206,8 @@ export function updateFinale(b: Battle): void {
   if (quietEnd(b)) return;
   while (b.time >= b.nextFinaleDropAt && (f.drops === 0 || b.finaleDrops < f.drops) && !crowded(b)) {
     b.finaleDrops++;
+    // Chaque chute de la finale est un temps fort (rythme, métriques du scout).
+    b.lastHighlightAt = b.time;
     // Cadence qui s'accélère : l'intervalle est divisé par (1 + accel × secondes écoulées depuis le début).
     const elapsed = b.time - b.data.battle.ending.shrinkStart;
     b.nextFinaleDropAt += (f.interval / (1 + f.accel * elapsed)) * b.rng.range(0.7, 1.3);

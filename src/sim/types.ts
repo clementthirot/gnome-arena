@@ -174,6 +174,7 @@ export type BattleEvent =
   | { type: 'land'; unit: number; x: number; y: number; impact: number; dead: boolean }
   | { type: 'telegraph'; event: string; visual: string; x: number; y: number; radius: number; duration: number }
   /** Annonce d'un incident (au moment où son télégraphe apparaît). */
+  | { type: 'obstacle'; id: number; phase: 'grow' | 'fall'; visual: string; x: number; y: number; radius: number }
   | { type: 'incident'; event: string; label: string; visual: string; x: number; y: number }
   | { type: 'end'; winner: TeamId | 'draw'; reason: 'elimination' | 'timeout' };
 
@@ -196,4 +197,14 @@ export interface BattleResult {
   reason: 'elimination' | 'timeout';
   duration: number;
   survivors: Record<TeamId, number>;
+}
+
+/** Décor qui occupe le terrain pour un temps (sapin qui pousse) : les unités au sol le contournent. */
+export interface Obstacle {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  until: number;
+  visual: string;
 }

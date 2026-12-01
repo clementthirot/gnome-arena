@@ -658,7 +658,11 @@ function settingsSection(a: Arc): HTMLElement {
   const incidents = group('incidents', 'Incidents');
   const perMinuteField = slider('Par minute', cur.eventsPerMinute ?? data.battle.events.perMinute, 0.5, 0, 10);
   const perMinute = perMinuteField.input;
-  incidents.body.append(perMinuteField.node, el('div', { class: 'muted' }, 'Poids de chaque incident (0 = jamais)'));
+  incidents.body.append(
+    perMinuteField.node,
+    ...(data.battle.events.schedule.length ? [el('div', { class: 'muted' }, 'Le rythme suit le planning des créneaux (battle.json) ; « Par minute » à 0 coupe les incidents.')] : []),
+    el('div', { class: 'muted' }, 'Poids de chaque incident (0 = jamais)'),
+  );
   const weightInputs = data.events.map((e) => {
     const { node, input } = slider(e.label, cur.eventWeights?.[e.id] ?? e.weight, 0.5, 0, 10);
     incidents.body.append(node);

@@ -11,6 +11,7 @@ import type { TeamId } from '../../data/schema';
 import { sound } from '../audio';
 import { closeCurtain, type CurtainPortrait, heroPortrait, openCurtain } from '../curtain';
 import { FRAME_INSET, FRAME_SCALE, goldFrame, hasGoldFrame } from '../frame';
+import { CHARTE } from '../charte';
 import { manifest } from '../manifest';
 import { drawOpeningTitle, fill, lastOpeningTitle, OPENING_FRAME } from '../reveal';
 import { SAFE } from '../safeZone';
@@ -210,13 +211,16 @@ export class ResultScene extends Phaser.Scene {
         this.fitWidth(name, w - 2 * FRAME_INSET.x - 8);
         if (name.displayHeight > 92) name.setScale(Math.min(name.scaleX, 92 / name.height));
         tile.add(name);
-        // Numéro de vote en gros dans le coin haut gauche : c'est lui qu'on écrit en commentaire.
-        const num = String(tiles.length + 1);
-        const bx = -w / 2 + FRAME_INSET.x + 34;
-        const by = -rowH / 2 + FRAME_INSET.y + 34;
-        tile.add(this.add.circle(bx, by, 46, 0x000000));
-        tile.add(this.add.circle(bx, by, 40, 0xffe14a));
-        tile.add(this.add.text(bx, by + 3, num, textStyle(68, '#ffffff')).setOrigin(0.5));
+        // Numéro de vote dans une étiquette (aplat du thème, contour noir) en haut à gauche, dans le cadre : c'est lui
+        // qu'on écrit en commentaire.
+        const num = this.add.text(0, 0, String(tiles.length + 1), textStyle(64, CHARTE.palette.accent)).setOrigin(0.5);
+        const tagW = num.width + 24;
+        const tagH = num.height + 8;
+        const tx = -w / 2 + FRAME_INSET.x + tagW / 2;
+        const ty = -rowH / 2 + FRAME_INSET.y + tagH / 2;
+        const tagColor = Number.parseInt((cfg.textBacking ?? CHARTE.palette.panel).slice(1), 16);
+        tile.add(this.add.rectangle(tx, ty, tagW, tagH, tagColor).setStrokeStyle(6, 0x000000));
+        tile.add(num.setPosition(tx, ty + 2));
         const delay = 150 + tiles.length * 110;
         this.tweens.add({ targets: tile, scale: 1, duration: 300, delay, ease: 'Back.easeOut' });
         this.time.delayedCall(delay, () => sound.play('vote_pop'));

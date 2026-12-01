@@ -378,8 +378,8 @@ const StagingSchema = z.object({
     talentHook: z.string().default('{hero} A UN TALENT CACHÉ. ÇA SUFFIRA ?'),
     talentChose: z.string().default('LE PUBLIC A CHOISI…'),
     talentGets: z.string().default('{hero} DÉBLOQUE SON TALENT CACHÉ !'),
-    /** Texte incrusté dans le pan haut du rideau qui ferme le combat (épisode officiel). */
-    curtainVote: z.string().default('VOTE DE 1 À 6\nEN COMMENTAIRE'),
+    /** Texte incrusté dans le pan haut du rideau qui ferme le combat (épisode officiel ; {n} = nombre de héros). */
+    curtainVote: z.string().default('VOTE DE 1 À {n}\nEN COMMENTAIRE'),
     /** Titre de la carte de vote de la journée. */
     talentTitle: z.string().default('QUEL HÉROS MÉRITE\nSON TALENT CACHÉ ?'),
     /** Ligne sous chaque héros de la carte de vote ({hero}, {kills}). */

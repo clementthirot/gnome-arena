@@ -87,8 +87,10 @@ describe("incidents d'arène", () => {
     let lateSeconds = 0;
     const start = data.battle.ending.shrinkStart;
     const quiet = data.battle.events.quietBelow;
+    // Planning des incidents (01/12/2026) : seul le blizzard garde des créneaux après le début de la finale (les cadeaux
+    // et le public ont leurs propres chutes).
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-      const b = new Battle(data, { seed });
+      const b = new Battle(data, { seed, finale: 'blizzard' });
       while (!b.result) {
         const before = b.time;
         b.step();
@@ -106,7 +108,7 @@ describe("incidents d'arène", () => {
     // Fréquence par seconde : avant l'événement final (incidents possibles dès firstAt) contre après, tant que
     // l'arène est encore peuplée. Depuis le rythme « un temps fort toutes les 8 à 10 s » (audit du 30/11/2026), le début
     // est déjà soutenu et le ciel plafonné : la fin tient la cadence au lieu de la multiplier.
-    const firstAt = data.battle.events.firstAt;
+    const firstAt = data.battle.events.schedule[0]?.at ?? data.battle.events.firstAt;
     expect(late / lateSeconds).toBeGreaterThan((early / (10 * (start - firstAt))) * 0.9);
   });
 

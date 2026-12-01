@@ -3951,6 +3951,52 @@
       "accent": "#202020",
       "size": 3,
       "duration": 0.5
+    },
+    "yule_log": {
+      "kind": "line",
+      "color": "#7a4a24",
+      "accent": "#c8905a",
+      "size": 8,
+      "duration": 0.6
+    },
+    "roast_turkey": {
+      "kind": "ball",
+      "color": "#c8803a",
+      "accent": "#ffe0a0",
+      "size": 7
+    },
+    "turkey_feast": {
+      "kind": "spark",
+      "color": "#ffe14a",
+      "accent": "#ff8a3a",
+      "size": 3,
+      "duration": 0.6
+    },
+    "fir_burst": {
+      "kind": "ring",
+      "color": "#ffffff",
+      "accent": "#2a6a3a",
+      "size": 2,
+      "duration": 0.5
+    },
+    "fir_tree": {
+      "kind": "ring",
+      "color": "#2a6a3a",
+      "accent": "#ffffff",
+      "size": 2
+    },
+    "mistletoe": {
+      "kind": "ring",
+      "color": "#ff5a8a",
+      "accent": "#ffffff",
+      "size": 2
+    },
+    "mistletoe_hearts": {
+      "kind": "spark",
+      "color": "#ff5a8a",
+      "accent": "#ffffff",
+      "size": 3,
+      "duration": 0.7
     }
   },
   "staging": {

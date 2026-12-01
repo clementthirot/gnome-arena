@@ -54,15 +54,23 @@ function hatCanvas(color: string): HTMLCanvasElement {
 /** Variantes dessinées de chaque débris de tir. */
 const SHARD_VARIANTS = 3;
 
-/** Petite toile en pixels de jeu (agrandie par l'échelle du rendu), dessinée pixel par pixel. */
+/**
+ * Petite toile en pixels de jeu (agrandie par l'échelle du rendu), dessinée pixel par pixel, avec le contour noir
+ * unique de la charte autour de chaque morceau (toile agrandie d'un pixel de chaque côté).
+ */
 function pixelCanvas(w: number, h: number, pixels: [number, number, string][]): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = w + 2;
+  canvas.height = h + 2;
   const ctx = canvas.getContext('2d')!;
+  const filled = new Set(pixels.map(([x, y]) => `${x},${y}`));
+  ctx.fillStyle = '#000000';
+  for (const [x, y] of pixels)
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+      if (!filled.has(`${x + dx},${y + dy}`)) ctx.fillRect(x + dx + 1, y + dy + 1, 1, 1);
   for (const [x, y, c] of pixels) {
     ctx.fillStyle = c;
-    ctx.fillRect(x, y, 1, 1);
+    ctx.fillRect(x + 1, y + 1, 1, 1);
   }
   return canvas;
 }
@@ -71,7 +79,7 @@ function pixelCanvas(w: number, h: number, pixels: [number, number, string][]): 
 function baubleShards(i: number): HTMLCanvasElement {
   const red = '#d8282e';
   const dark = '#8a1820';
-  const gold = '#ffd23a';
+  const gold = '#ffe14a';
   const sets: [number, number, string][][] = [
     [[1, 2, red], [2, 2, red], [2, 3, dark], [4, 1, red], [5, 4, red], [5, 5, dark], [0, 5, red], [3, 5, gold], [4, 5, gold], [2, 1, '#ffffff']],
     [[0, 1, red], [1, 1, dark], [3, 3, red], [4, 3, red], [4, 4, dark], [6, 2, red], [1, 4, gold], [2, 4, gold], [6, 5, red], [3, 2, '#ffffff']],
@@ -84,7 +92,7 @@ function baubleShards(i: number): HTMLCanvasElement {
 function coalCrumbs(i: number): HTMLCanvasElement {
   const coal = '#2a2630';
   const hi = '#4a4652';
-  const soot = 'rgba(40,36,48,0.35)';
+  const soot = '#8a8494';
   const ember = '#ff7a2a';
   const sets: [number, number, string][][] = [
     [[1, 3, soot], [2, 3, soot], [3, 3, soot], [4, 3, soot], [2, 2, coal], [3, 2, coal], [2, 1, hi], [3, 1, coal], [0, 1, coal], [5, 2, coal], [3, 3, ember]],

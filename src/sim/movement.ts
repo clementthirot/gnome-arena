@@ -158,7 +158,34 @@ export function move(b: Battle, u: Unit): void {
   u.y += (vy + u.ky) * dt;
   u.kx *= decay;
   u.ky *= decay;
+  pushOutOfObstacles(b, u);
   clampToField(b, u);
+}
+
+/**
+ * Sapins et autres obstacles : une unité au sol qui y entre est replacée sur le bord, en glissant le long (elle le
+ * contourne). Sans tirage aléatoire : une unité pile au centre sort par le haut.
+ */
+export function pushOutOfObstacles(b: Battle, u: Unit): void {
+  for (let i = 0; i < b.obstacles.length; i++) {
+    const o = b.obstacles[i];
+    const min = o.radius + u.radius;
+    const dx = u.x - o.x;
+    const dy = u.y - o.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= min * min) continue;
+    const d = Math.sqrt(d2);
+    const nx = d > 0.01 ? dx / d : 0;
+    const ny = d > 0.01 ? dy / d : -1;
+    u.x = o.x + nx * min;
+    u.y = o.y + ny * min;
+    // Le recul qui pousse vers le tronc est absorbé.
+    const into = u.kx * nx + u.ky * ny;
+    if (into < 0) {
+      u.kx -= into * nx;
+      u.ky -= into * ny;
+    }
+  }
 }
 
 /** Poussée d'un mur à la distance d (nulle au-delà de la marge). */

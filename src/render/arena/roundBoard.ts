@@ -57,7 +57,7 @@ export class RoundBoard {
     const nails = scene.add.graphics();
     for (const dx of [-b.w / 2 + 16, b.w / 2 - 16]) {
       nails.fillStyle(0x000000, 1).fillRect(cx + dx - 6, b.y + 8, 12, 12);
-      nails.fillStyle(0xffd23a, 1).fillRect(cx + dx - 4, b.y + 10, 8, 8);
+      nails.fillStyle(hex(CHARTE.palette.accent), 1).fillRect(cx + dx - 4, b.y + 10, 8, 8);
     }
     [back, panel, nails].forEach((o) => o.setDepth(depth));
     [dash, ...Object.values(this.digits)].forEach((o) => o.setDepth(depth + 1));

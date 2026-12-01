@@ -72,8 +72,14 @@
       "mimic_gift": "Croque-cadeau"
     },
     "events": {
-      "meteor": "BOULE PIÉGÉE !",
-      "rock_fall": "ÇA DÉGRINGOLE !"
+      "meteor": "BOULE DE NOËL GÉANTE !",
+      "rock_fall": "ÇA DÉGRINGOLE !",
+      "tomato": "Boule de neige du public !",
+      "shoe": "Une pantoufle vole !",
+      "fireball": "PUDDING FLAMBÉ !",
+      "mud": "Plaque de verglas",
+      "crowd_bomb": "Un pétard de Noël !",
+      "lightning": "LA GUIRLANDE DISJONCTE !"
     },
     "heroes": {
       "kevin": {
@@ -3517,6 +3523,36 @@
         "sprite": {
           "url": "sprites/themes/noel/fx/coal_sack.png",
           "size": 20
+        }
+      },
+      "yule_log": {
+        "duration": 0.9,
+        "sprite": {
+          "url": "sprites/themes/noel/fx/yule_log.png",
+          "size": 18,
+          "anchor": "roll"
+        }
+      },
+      "roast_turkey": {
+        "sprite": {
+          "url": "sprites/themes/noel/acc/turkey.png",
+          "size": 16,
+          "anchor": "fly",
+          "spin": 0.3
+        }
+      },
+      "fir_tree": {
+        "sprite": {
+          "url": "sprites/themes/noel/fx/fir_tree.png",
+          "size": 28,
+          "anchor": "bottom"
+        }
+      },
+      "mistletoe_hearts": {
+        "sprite": {
+          "url": "sprites/themes/noel/fx/mistletoe.png",
+          "size": 18,
+          "anchor": "bottom"
         }
       }
     },
