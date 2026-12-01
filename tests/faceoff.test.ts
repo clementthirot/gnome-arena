@@ -6,7 +6,7 @@ import type { Unit } from '../src/sim/types';
 
 const cfg = ManifestSchema.shape.staging.shape.faceoff.parse({});
 const hero = (index: number, team: 'gnomes' | 'goblins', id: string, name = id): Unit => ({ index, team, x: index * 10, hero: { id, name } }) as unknown as Unit;
-const heroes = [hero(0, 'gnomes', 'bob', 'Bob'), hero(1, 'gnomes', 'kevin', 'Carl'), hero(2, 'goblins', 'grok', 'Grok'), hero(3, 'goblins', 'snik', 'Snik')];
+const heroes = [hero(0, 'gnomes', 'dj_grelot', 'Grelot'), hero(1, 'gnomes', 'carl', 'Carl'), hero(2, 'goblins', 'glacon', 'Fridge'), hero(3, 'goblins', 'patate', 'Patate')];
 const exchanges = [
   [{ team: 'goblins' as const, hero: 'carl', text: 'jamais (Carl est un lutin)' }],
   [

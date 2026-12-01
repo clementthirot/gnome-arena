@@ -8,8 +8,8 @@ import { composeDay, MAX_QUIET, MIN_FIGHT, VIDEO_OVERHEAD, scoutScore, simulate,
 import { dayArc, GNOMES_WIN } from './fixtures/days';
 
 const data = loadGameData();
-const heroes = ['bob', 'kevin', 'grok', 'snik'].map((id) => data.heroes.find((h) => h.id === id)!);
-const talents = { bob: ['t_glissade', 't_onde'], grok: ['t_onde', 't_colere'], kevin: ['t_etoile'], snik: ['t_petards'] };
+const heroes = ['dj_grelot', 'carl', 'glacon', 'patate'].map((id) => data.heroes.find((h) => h.id === id)!);
+const talents = { dj_grelot: ['t_glissade', 't_onde'], glacon: ['t_onde', 't_colere'], carl: ['t_etoile'], patate: ['t_petards'] };
 
 function talentEvents(seed: string) {
   const b = new Battle(data, { seed, heroes, talents });

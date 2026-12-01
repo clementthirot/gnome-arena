@@ -165,8 +165,21 @@ export const ArcSchema = z.object({
 });
 export type Arc = z.infer<typeof ArcSchema>;
 
-/** Héros remplacés par le brief « Mécaniques uniques » (01/12/2026) : un arc qui cite l'ancien identifiant passe au nouveau. */
-const RENAMED_HEROES: Record<string, string> = { pain_epices: 'dj_grelot', mimic: 'patate' };
+/**
+ * Héros retirés (01/12/2026) : un arc qui cite l'ancien identifiant passe au héros de Noël qui le remplace. Les héros
+ * de base suivent le costume qu'ils portaient en thème Noël (Kevin → Chad, Gertrude → Triple T, Grok → Mr Fridge,
+ * Snik → La Patate Raclette, Morva → Le Grunch) ; Bob, qui portait celui de Marcel, passe à DJ Grelot.
+ */
+const RENAMED_HEROES: Record<string, string> = {
+  pain_epices: 'dj_grelot',
+  mimic: 'patate',
+  bob: 'dj_grelot',
+  kevin: 'carl',
+  gertrude: 'triple_t',
+  grok: 'glacon',
+  snik: 'patate',
+  morva: 'gobbo',
+};
 
 function migrateHeroIds(raw: unknown): unknown {
   if (Array.isArray(raw)) return raw.map(migrateHeroIds);

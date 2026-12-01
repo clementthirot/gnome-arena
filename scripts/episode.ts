@@ -12,7 +12,7 @@
 //                                           valider (sinon rien n'est écrit)
 //   unvote [--day 2]                        annule le dernier vote validé (tant que la journée suivante n'a pas commencé)
 //   gm     --event malediction --hero carl  déclenche un événement maître du jeu sur la prochaine journée
-//   new-arc --id arc2 --title "..." [--heroes bob,kevin,...] [--theme noel]   (refusé tant qu'un arc est ouvert)
+//   new-arc --id arc2 --title "..." [--heroes carl,triple_t,...] [--theme noel]   (refusé tant qu'un arc est ouvert)
 //   close                                   clôt l'arc en cours
 //
 // --arc arc1 choisit l'arc (par défaut : le seul arc ouvert).

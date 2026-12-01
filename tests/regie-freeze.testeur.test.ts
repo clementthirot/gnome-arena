@@ -10,7 +10,7 @@ import { simulate } from '../src/tools/metrics';
 import { dayArc, GOBLINS_WIN } from './fixtures/days';
 
 const data = loadGameData();
-const base = (): Arc => parseArc({ id: 't', title: 't', heroes: ['bob', 'kevin', 'grok', 'snik'], episodes: [] }, data);
+const base = (): Arc => parseArc({ id: 't', title: 't', heroes: ['dj_grelot', 'carl', 'glacon', 'patate'], episodes: [] }, data);
 /** Seeds sans match nul pour la manche n de l'arc. */
 function seeds(arc: Arc, n: number, count: number): string[] {
   const out: string[] = [];
@@ -36,13 +36,13 @@ describe('régie : figer une journée (bug testeur B5)', () => {
   });
 
   it('les cinq manches se figent d’un coup, avec le score de la série et une copie des talents actifs', () => {
-    const arc = dayArc(data, [{ winners: GOBLINS_WIN, unlocked: 'bob' }]);
+    const arc = dayArc(data, [{ winners: GOBLINS_WIN, unlocked: 'dj_grelot' }]);
     const list = seeds(arc, 6, 5);
     const { arc: frozen } = freezeDay(arc, list, data);
     expect(frozen.episodes).toHaveLength(10);
     expect(frozen.days[1].winner).toBeDefined();
     expect(frozen.days[1].score.gnomes + frozen.days[1].score.goblins).toBe(5);
-    for (const ep of frozen.episodes.slice(5)) expect(ep.talents).toEqual({ bob: [data.talents.bob.talents[0]] });
+    for (const ep of frozen.episodes.slice(5)) expect(ep.talents).toEqual({ dj_grelot: [data.talents.dj_grelot.talents[0]] });
     expect(() => freezeDay(arc, list.slice(0, 3), data)).toThrow(/5 manche/);
   });
 

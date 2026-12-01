@@ -16,7 +16,7 @@ const B: TeamId = 'goblins';
 export const GNOMES_WIN: TeamId[] = [G, B, G, B, G];
 export const GOBLINS_WIN: TeamId[] = [B, G, B, G, B];
 
-export function dayArc(data: GameData, days: DaySpec[], heroes = ['bob', 'kevin', 'grok', 'snik'], extra: Record<string, unknown> = {}): Arc {
+export function dayArc(data: GameData, days: DaySpec[], heroes = ['dj_grelot', 'carl', 'glacon', 'patate'], extra: Record<string, unknown> = {}): Arc {
   const episodes: Record<string, unknown>[] = [];
   const dayRecords: Record<string, unknown>[] = [];
   days.forEach((spec, i) => {

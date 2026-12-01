@@ -7,7 +7,7 @@
 //   ?talents=carl:t_onde+t_colere   talents cachés à la main (essais ; s'ajoutent à ceux de l'arc)
 //   ?record=1           enregistre la vidéo (1080 x 1920) et la télécharge à la fin de la boucle ; nom de fichier avec la
 //                       journée et la manche (arc1-j03-m2-seed…)
-//   ?up=bob:magic_sword+grenades,snik:laser_goggles   équipe des héros à la main (essais ; s'ajoute aux upgrades de l'arc)
+//   ?up=carl:magic_sword+grenades,patate:laser_goggles   équipe des héros à la main (essais ; s'ajoute aux upgrades de l'arc)
 //   ?speed=2            accélère l'affichage (touches 1, 2, 3, 4, 8 en cours de combat)
 //   (barre du bas)      tête de lecture, au toucher ou à la souris, cachée après 3 s : lecture/pause, vitesse ×1 à ×4, aller à un moment (flèches : ±5 s) ; ?scrub=0 la masque
 //   ?mode=bench         mode accéléré sans rendu (Web Worker) : durée moyenne, victoires, retournements

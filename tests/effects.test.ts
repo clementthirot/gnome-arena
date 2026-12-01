@@ -16,17 +16,17 @@ function collect(b: Battle, until = Infinity): BattleEvent[] {
 describe('équipements', () => {
   it('une upgrade modifie les stats et donne une attaque spéciale', () => {
     const plain = new Battle(data, { seed: 3 });
-    const armed = new Battle(data, { seed: 3, upgrades: { grok: ['iron_pot', 'grenades'] } });
-    const g0 = plain.units.find((u) => u.hero?.id === 'grok')!;
-    const g1 = armed.units.find((u) => u.hero?.id === 'grok')!;
+    const armed = new Battle(data, { seed: 3, upgrades: { glacon: ['iron_pot', 'grenades'] } });
+    const g0 = plain.units.find((u) => u.hero?.id === 'glacon')!;
+    const g1 = armed.units.find((u) => u.hero?.id === 'glacon')!;
     expect(g1.maxHp).toBeCloseTo(g0.maxHp * 1.45);
-    expect(g1.equipment.map((e) => e.id)).toEqual(['iron_pot', 'grenades']);
+    expect(g1.equipment.filter((e) => !e.innate).map((e) => e.id)).toEqual(['iron_pot', 'grenades']);
     const events = collect(armed);
     expect(events.some((e) => e.type === 'special' && e.unit === g1.index)).toBe(true);
   });
 
   it('les upgrades sont déterministes', () => {
-    const setup = { seed: 9, upgrades: { kevin: ['laser_goggles'], snik: ['chicken_launcher'] } };
+    const setup = { seed: 9, upgrades: { carl: ['laser_goggles'], patate: ['chicken_launcher'] } };
     expect(new Battle(data, setup).runToEnd()).toEqual(new Battle(data, setup).runToEnd());
   });
 
@@ -34,7 +34,7 @@ describe('équipements', () => {
     let misfires = 0;
     let friendlyHits = 0;
     for (const seed of [1, 2, 3, 4]) {
-      const b = new Battle(data, { seed, upgrades: { bob: ['chicken_launcher'], kevin: ['laser_goggles'], gertrude: ['grenades'] } });
+      const b = new Battle(data, { seed, upgrades: { dj_grelot: ['chicken_launcher'], carl: ['laser_goggles'], triple_t: ['grenades'] } });
       for (const e of collect(b)) {
         if (e.type === 'special' && e.misfire) misfires++;
         if (e.type === 'hit' && e.source >= 0 && b.units[e.source].team === b.units[e.unit].team && e.source !== e.unit) friendlyHits++;
@@ -45,7 +45,7 @@ describe('équipements', () => {
   });
 
   it('le laser ricoche sur plusieurs cibles', () => {
-    const b = new Battle(data, { seed: 4, upgrades: { kevin: ['laser_goggles'] } });
+    const b = new Battle(data, { seed: 4, upgrades: { carl: ['laser_goggles'] } });
     expect(collect(b).filter((e) => e.type === 'beam').length).toBeGreaterThan(0);
   });
 
@@ -55,12 +55,12 @@ describe('équipements', () => {
       id: 'banana_peel', label: 'Peau de banane', short: 'banane', visual: 'acc_banana',
       special: { maxRange: 40, cooldown: 3, effects: [{ type: 'slow', factor: 0.2, duration: 2, radius: 10 }, { type: 'knockback', force: 120, radius: 10 }] },
     });
-    const b = new Battle(parseGameData(d), { seed: 2, upgrades: { morva: ['banana_peel'] } });
-    const morva = b.units.find((u) => u.hero?.id === 'morva')!;
+    const b = new Battle(parseGameData(d), { seed: 2, upgrades: { gobbo: ['banana_peel'] } });
+    const gobbo = b.units.find((u) => u.hero?.id === 'gobbo')!;
     let slowed = false;
     while (!b.result && !slowed) {
       b.step();
-      slowed = b.units.some((u) => u.team !== morva.team && u.slowUntil > b.time);
+      slowed = b.units.some((u) => u.team !== gobbo.team && u.slowUntil > b.time);
     }
     expect(slowed).toBe(true);
   });

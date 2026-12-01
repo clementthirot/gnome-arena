@@ -13,20 +13,20 @@ function run(b: Battle, onEvent: (e: BattleEvent, b: Battle) => void) {
 
 describe('effets spectaculaires', () => {
   it('le laser traverse l\'arène, rebondit une fois et touche plusieurs unités par tir', () => {
-    const b = new Battle(data, { seed: 4, upgrades: { kevin: ['laser_goggles'] } });
-    const kevin = b.units.find((u) => u.hero?.id === 'kevin')!;
+    const b = new Battle(data, { seed: 4, upgrades: { carl: ['laser_goggles'] } });
+    const carl = b.units.find((u) => u.hero?.id === 'carl')!;
     let shots = 0;
     let segments = 0;
     let multiHit = 0;
     let hitsThisTick = 0;
     run(b, (e) => {
-      if (e.type === 'special' && e.unit === kevin.index) {
+      if (e.type === 'special' && e.unit === carl.index) {
         shots++;
         if (hitsThisTick >= 2) multiHit++;
         hitsThisTick = 0;
       }
       if (e.type === 'beam' && e.width) segments++;
-      if (e.type === 'hit' && e.source === kevin.index) hitsThisTick++;
+      if (e.type === 'hit' && e.source === carl.index) hitsThisTick++;
     });
     expect(shots).toBeGreaterThan(0);
     // Un segment jusqu'au mur, puis un rebond : deux segments par tir parti (un tir chargé peut s'annuler).

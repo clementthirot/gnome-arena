@@ -531,3 +531,10 @@ dilatés). Changer le texte = refaire le lettrage sur le fond vierge (mêmes see
 | ui/sign_brawl.png | 7311 | blank jagged starburst shaped gingerbread cookie sign, brown gingerbread biscuit explosion shape with spiky points, thick red and white icing piped border, little gumdrops and candy pieces on the points, empty plain center for text, Christmas, comic action sign, front view, flat |
 
 2 générations.
+
+### Héros de base retirés (01/12/2026)
+
+Bob, Kevin, Gertrude, Grok, Snik et Morva sont supprimés à la demande de Clément : les six héros de Noël sont les seuls
+héros du jeu, actifs par défaut. Images retirées : hero_bob, hero_kevin, hero_snik (base) et hero_marcel (Noël) ;
+hero_gertrude.png, hero_grok.png et hero_morva.png restent, car les entrées de base de Triple T, Mr Fridge et du Grunch
+les utilisent. Un arc qui cite un ancien héros passe automatiquement à celui qui le remplace (src/data/arc.ts).
