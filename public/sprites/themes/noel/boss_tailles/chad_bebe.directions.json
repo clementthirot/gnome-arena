@@ -1,0 +1,36 @@
+{
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "bodyHeight": 31,
+  "animations": {
+    "idle": {
+      "frames": [
+        0
+      ],
+      "fps": 1
+    },
+    "walk": {
+      "frames": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "fps": 10
+    },
+    "attack": {
+      "frames": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "fps": 14,
+      "hit": 3
+    }
+  }
+}

@@ -571,3 +571,62 @@ avait des bras en brindilles, et le Grunch n'avait pas de vrais nuages au-dessus
   mirror ball… small red Christmas ribbon bow on top »), posée sur 48 px puis `animate-with-text-v3` 9 images seed 7611
   (elle tourne sur elle-même). Ramenée à 20 px monde sous sa ficelle ; les taches de lumière au sol restent dessinées.
   Son provisoire : `disco` et `gloom` passent du synthé à deux variantes jsfxr (`scripts/audio/presets.json`).
+
+## Boss en quatre tailles : mini bébé, moyen, grand, giga (PixelLab, 02/12/2026)
+
+Demande de Clément : les six héros de Noël déclinés en quatre gabarits. Rangés dans
+`public/sprites/themes/noel/boss_tailles/` (une sheet + un `.directions.json` par variante, même format que les sheets
+du jeu : une ligne par direction dans l'ordre `DIRECTIONS`, colonne 0 = rotation fixe, puis walk, attack, death).
+**Pas encore branchés dans le jeu** : aucune entrée de manifeste ne les cite.
+
+Méthode (économe, 2 à 3 générations par variante) :
+1. `edit-image-pixen` (1 génération) sur la rotation sud du personnage d'origine, redessinée sur un canevas de
+   32 (bébé), 48 (moyen), 64 (grand) ou 96 px (giga) ; prompt « MINI BABY / MEDIUM / GRAND / GIGA version… keep exactly
+   the same design: … ». Les premiers bébés de DJ Grelot, Triple T, Mr Fridge et du Grunch étaient devenus des bébés
+   humains : refaits avec « tiny chibi BABY version of this same … Not a human baby ».
+2. `create-character-v3` en mode référence (1 génération, 2 pour le giga) : 8 rotations + squelette.
+   Exceptions : Chad bébé et Chad giga sont des `create-character-state` du personnage de Clément (10 et 15 générations,
+   essais du début avant de trouver la méthode ci-dessus).
+3. Animations `POST /characters/animations` sur 5 directions (sud, sud-est, est, nord-est, nord) ; ouest, sud-ouest et
+   nord-ouest sont des miroirs faits à l'assemblage (Triple T et DJ Grelot changent donc de main de ce côté-là).
+   - Chad et le Grunch : gabarits `running-6-frames`, `cross-punch` (hit 3), `falling-back-death`.
+   - DJ Grelot, Triple T, Mr Fridge, Patate : v3 6 images (`keep_first_frame: false`), prompts « always holding the
+     … in one hand » pour le bâton et la batte (les gabarits les gomment) ; la Patate n'a pas de squelette (`custom`).
+   - Mort seulement pour Chad giga, Chad grand et le Grunch giga (quota épuisé).
+   Coût : 1 génération par direction, 2 en v3 sur un giga (cases de 128 à 136 px).
+4. Le Grunch part du personnage hero_gobbo (vert) : en jeu, la règle `recolor` de `hero_grunge` le passera en violet
+   et gris comme aujourd'hui, à condition de la recopier sur l'entrée de la variante.
+
+Pour en brancher une : entrée `spritesheet` dans le manifeste du thème (url, `frameWidth`/`frameHeight` du sidecar,
+`directions: 8`, animations du sidecar, `size` en unités monde), puis l'utiliser comme `visual`. Il leur manque
+cheer, toast, sulk, guard, stroll, throw et les poses de signature (danse, bouderie, lunettes, tête qui roule) : à générer
+avec le quota de demain avant de les mettre en combat.
+
+Environ 380 générations au total (quota du 02/12 vidé, 5 restantes).
+
+| Héros | Taille | Fichier | Canevas / cases | Animations (images) | character_id |
+| --- | --- | --- | --- | --- | --- |
+| Chad | bebe | `chad_bebe.png` | 32 px / cases 32 px | walk 6, attack 6 | 606d4b09-6c5f-4b64-abab-441aaa32e35f |
+| Chad | moyen | `chad_moyen.png` | 48 px / cases 48 px | walk 6, attack 6 | b31c5a17-7df1-44c3-9cc7-ec61967df88c |
+| Chad | grand | `chad_grand.png` | 64 px / cases 64 px | walk 6, attack 6, death 7 | 3003dc14-a109-449e-a619-c33f6bf08500 |
+| Chad | giga | `chad_giga.png` | 96 px / cases 96 px | walk 6, attack 6, death 7 | a6b8a4a4-0b20-428b-9e55-55e10fff16fb |
+| DJ Grelot | bebe | `dj_bebe.png` | 32 px / cases 44 px | walk 6, attack 6 | 513b1906-3ad6-4700-8474-a2dd59941a08 |
+| DJ Grelot | moyen | `dj_moyen.png` | 48 px / cases 68 px | walk 6, attack 6 | 9fe2736c-7d3e-448d-b688-c8abf8574ede |
+| DJ Grelot | grand | `dj_grand.png` | 64 px / cases 84 px | walk 6, attack 6 | e3dfef91-b324-414e-9ec2-d7c940d3c679 |
+| DJ Grelot | giga | `dj_giga.png` | 96 px / cases 136 px | walk 6, attack 6 | 134c938c-3e78-4574-b8b1-a31def2105b5 |
+| La Patate Raclette | bebe | `patate_bebe.png` | 32 px / cases 40 px | walk 6, attack 6 | 5ff1ef46-8985-43f8-a008-5fabfdb902b1 |
+| La Patate Raclette | moyen | `patate_moyen.png` | 48 px / cases 60 px | walk 6, attack 6 | 329ef4bc-6cf6-41b7-8d78-21fc44340f34 |
+| La Patate Raclette | grand | `patate_grand.png` | 64 px / cases 84 px | walk 6, attack 6 | c1161236-380d-4018-9059-8fb5c04cb098 |
+| La Patate Raclette | giga | `patate_giga.png` | 96 px / cases 128 px | walk 6, attack 6 | 49525e0a-7c0d-473a-8833-982e7ea52e9e |
+| Triple T | bebe | `triple_t_bebe.png` | 32 px / cases 48 px | walk 6, attack 6 | 4087c04b-e1a2-4a90-b647-c951697251fc |
+| Triple T | moyen | `triple_t_moyen.png` | 48 px / cases 68 px | walk 6, attack 6 | f817c1ee-42fd-4f7e-b931-ce45a4524fed |
+| Triple T | grand | `triple_t_grand.png` | 64 px / cases 88 px | walk 6, attack 6 | 2359a434-0f98-44cb-8faf-3b6234291337 |
+| Triple T | giga | `triple_t_giga.png` | 96 px / cases 132 px | walk 6, attack 6 | 475d52e7-882b-420a-8be0-1749db99c3b1 |
+| Mr Fridge | bebe | `glacon_bebe.png` | 32 px / cases 44 px | walk 6, attack 6 | 665e4283-2734-4109-b8f9-011465f4b27c |
+| Mr Fridge | moyen | `glacon_moyen.png` | 48 px / cases 68 px | walk 6, attack 6 | 7f23707c-782b-49d3-8078-8c9e961f052d |
+| Mr Fridge | grand | `glacon_grand.png` | 64 px / cases 88 px | walk 6, attack 6 | 56210097-aaf6-45a6-b4e9-76b9238036c3 |
+| Mr Fridge | giga | `glacon_giga.png` | 96 px / cases 136 px | walk 6, attack 6 | 465a0568-b8a7-47db-9d50-89deba231cff |
+| Le Grunch | bebe | `grunch_bebe.png` | 32 px / cases 32 px | walk 6, attack 6 | d1dbd8bf-9010-4e92-9ac7-ea7b9ec0d355 |
+| Le Grunch | moyen | `grunch_moyen.png` | 48 px / cases 48 px | walk 6, attack 6 | 4915bd9d-957e-4f8e-8d50-206b06d2ac1f |
+| Le Grunch | grand | `grunch_grand.png` | 64 px / cases 64 px | walk 6, attack 6 | 5f50b9d9-64f6-451b-9887-a711b8ec7512 |
+| Le Grunch | giga | `grunch_giga.png` | 96 px / cases 96 px | walk 6, attack 6, death 7 | b9e5cd99-7e77-43b9-bf43-24bed3e977ed |
