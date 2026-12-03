@@ -258,6 +258,7 @@ dans `publication/<arc>/jour-DD/`.
 npx playwright install chromium            # une seule fois (ffmpeg est fourni par la dépendance ffmpeg-static)
 npm run render -- --arc arc1 --day 3       # toutes les manches figées de la journée 3
 npm run render -- --day 3 --manche 2       # ne refait que la manche 2 (le manifeste reprend les autres)
+npm run render -- --day 3 --figer          # fige d'abord la journée si besoin (= episode plan), puis rend
 ```
 
 Le moteur est déterministe : rien ne tourne en temps réel. Un Chromium sans fenêtre ouvre chaque manche avec

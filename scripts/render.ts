@@ -2,6 +2,7 @@
 //
 //   npm run render -- --arc arc1 --day 3            les 5 manches de la journée 3 (épisodes figés par « episode plan »)
 //   npm run render -- --day 3 --manche 2            ne refait que la manche 2 (le reste du dossier est gardé)
+//   npm run render -- --day 3 --figer               fige d'abord la journée si elle ne l'est pas (= npm run episode -- plan)
 //   options : --out out (dossier de sortie), --jobs 2 (vidéos rendues en parallèle), --crf 20 et --maxrate 8M (H.264)
 //
 // Fonctionnement : un serveur Vite local sert le jeu ; Chromium sans fenêtre (Playwright) ouvre chaque manche avec
@@ -201,13 +202,38 @@ async function renderEpisode(browser: Awaited<ReturnType<Chromium['launch']>>, b
   }
 }
 
+/** Journées figées de l'arc, en clair (« 1, 2 »). */
+const frozenDays = (arc: Arc) => [...new Set(arc.episodes.map((e) => dayOf(e.number)))].join(', ') || 'aucune';
+
+/** --figer : fige la prochaine journée comme « npm run episode -- plan » (scout, puis gel vérifié). */
+async function planNextDay(arcId: string): Promise<void> {
+  console.log('Journée pas encore figée : npm run episode -- plan (--figer)…');
+  const cli = join(ROOT, 'node_modules/tsx/dist/cli.mjs');
+  const proc = spawn(process.execPath, [cli, join(ROOT, 'scripts/episode.ts'), 'plan', '--arc', arcId], { cwd: ROOT, stdio: 'inherit' });
+  const code = await new Promise<number | null>((r) => proc.on('close', r));
+  if (code !== 0) throw new Error('le gel de la journée a échoué (voir ci-dessus : vote de la veille à valider ?)');
+}
+
 async function main() {
-  const arc = loadArc();
-  const frozen = arc.episodes.filter((e) => e.winner !== 'draw');
-  if (!frozen.length) throw new Error(`aucun épisode figé dans ${arc.id} : npm run episode -- plan`);
-  const day = Number(opt('day') ?? dayOf(frozen.at(-1)!.number));
+  let arc = loadArc();
+  const next = dayOf(arc.episodes.length + 1);
+  const wanted = opt('day') ? Number(opt('day')) : undefined;
+  const target = wanted ?? (arc.episodes.length ? dayOf(arc.episodes.at(-1)!.number) : next);
+  if (args.includes('--figer') && !dayEpisodes(arc, target).length) {
+    if (target !== next) throw new Error(`--figer ne peut figer que la prochaine journée (jour ${next}), pas le jour ${target}`);
+    await planNextDay(arc.id);
+    arc = loadArc();
+  }
+  if (!arc.episodes.length) throw new Error(`aucun épisode figé dans ${arc.id} : npm run episode -- plan, ou ajouter --figer`);
+  const day = target;
   const episodes = dayEpisodes(arc, day);
-  if (!episodes.length) throw new Error(`journée ${day} : aucun épisode figé (npm run episode -- plan)`);
+  if (!episodes.length)
+    throw new Error(
+      `journée ${day} : aucun épisode figé (journées figées dans ${arc.id} : ${frozenDays(arc)}).\n` +
+        (day === next
+          ? `  Figer d'abord : régie, onglet Publication, « Composer la journée » puis « Figer la journée » (valider avant le vote de la veille s'il est demandé),\n  ou en une commande : npm run render -- --arc ${arc.id} --day ${day} --figer`
+          : `  La prochaine journée à figer est le jour ${next}.`),
+    );
   const only = opt('manche') ? Number(opt('manche')) : undefined;
   if (only !== undefined && !episodes.some((e) => roundOf(e.number) === only)) throw new Error(`journée ${day} : pas de manche ${only} figée`);
   const dir = resolve(ROOT, opt('out') ?? 'out', `${arc.id}-jour${pad(day)}`);
