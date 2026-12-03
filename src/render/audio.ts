@@ -929,6 +929,23 @@ export class Sound {
     this.boxTimer = window.setInterval(schedule, 100);
   }
 
+  /** Fondu de sortie de la musique d'ouverture (écran concept), en `seconds` s. */
+  fadeMusicBox(seconds: number): void {
+    if (!this.boxGain || !this.ctx) return this.cutMusicBox();
+    const g = this.boxGain;
+    const src = this.boxSource;
+    const timer = this.boxTimer;
+    this.boxGain = null;
+    this.boxSource = null;
+    this.boxTimer = null;
+    this.ramp(g, 0, seconds);
+    window.setTimeout(() => {
+      if (timer !== null && timer >= 0) window.clearInterval(timer);
+      src?.stop();
+      g.disconnect();
+    }, seconds * 1000 + 100);
+  }
+
   /** Coupure nette de la boîte à musique (impact du projectile) : silence immédiat. */
   cutMusicBox(): void {
     if (this.boxTimer !== null && this.boxTimer >= 0) window.clearInterval(this.boxTimer);

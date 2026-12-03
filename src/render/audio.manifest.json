@@ -31,12 +31,14 @@
       "source": "Composée et fournie par Clément (03/12/2026, « music fond 2 »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
     },
     "music_box": {
-      "files": [],
-      "volume": 1,
+      "files": [
+        "music/christmas_arena.mp3"
+      ],
+      "volume": 0.7,
       "loop": true,
-      "note": "Boîte à musique de la scénette d'ouverture, coupée net à l'impact.",
+      "note": "Musique d'ouverture : la première musique de Clément (« christmas arena ») pendant l'écran concept (fondu de 0,8 s à l'ouverture sur l'arène) ou la scénette (coupée net à l'impact). Clément, 03/12/2026.",
       "category": "music",
-      "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+      "source": "Composée et fournie par Clément (01/12/2026), droits du projet. Normalisée −18 LUFS, silence de tête coupé."
     },
     "victory_gnomes": {
       "files": [
@@ -581,8 +583,8 @@
       "volume": 1.8,
       "category": "voice",
       "pitch": 0.05,
-      "max": 2,
-      "note": "Mini Patate Raclette qui tombe du ciel (talent Pluie de mini-patates) : son de Clément (03/12/2026) découpé en 4 éléments, chacun en deux hauteurs ; au plus 2 à la fois. Volume 1,8 : Clément les veut plus forts (03/12/2026).",
+      "max": 6,
+      "note": "Mini Patate Raclette qui tombe du ciel (talent Pluie de mini-patates) : son de Clément (03/12/2026) découpé en 4 éléments, chacun en deux hauteurs ; jusqu'à 6 à la fois (avec 2, la 3e chute était muette). Volume 1,8 : Clément les veut plus forts (03/12/2026).",
       "source": "Création de Clément (03/12/2026), droits du projet : scripts/audio/sources/patate-raclette.mp3, cris 1, 2, 3, 4 transposés de +3 et +6 demi-tons (varispeed, npm run audio:voices)"
     }
   }

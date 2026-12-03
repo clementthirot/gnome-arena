@@ -295,6 +295,10 @@ function playConcept(ctx: OpeningContext): void {
   const power = resolvePower(ctx);
   let end = linesEnd;
   const after: Phaser.GameObjects.GameObject[] = [];
+  // Étoile du pouvoir : elle apparaît sur l'écran d'attribution, puis glisse jusqu'au héros dans l'arène.
+  let menuStar: Phaser.GameObjects.Image | undefined;
+  // Première musique de Clément (« christmas arena ») pendant tout l'écran concept.
+  sound.musicBox();
   if (power) {
     const votesMs = power.votes.length ? cfg.votesMs + cfg.focusMs : 0;
     end += votesMs + cfg.powerMs;
@@ -339,9 +343,13 @@ function playConcept(ctx: OpeningContext): void {
           if (!pic.visible) pic.setVisible(true);
           scene.tweens.add({ targets: pic, y: picY - 12, duration: 260, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
         }
-        // Le nom du pouvoir tombe juste après, avec son propre son et une secousse.
+        // Le nom du pouvoir tombe juste après, avec son propre son et une secousse, et l'étoile se pose sur le portrait.
         scene.time.delayedCall(Math.min(450, cfg.powerMs / 3), () => {
           name.setVisible(true);
+          const sx = pic ? CX + pic.displayWidth * 0.32 : CX + name.width / 2 + 40;
+          const sy = pic ? picY - pic.displayHeight * 0.3 : name.y;
+          menuStar = scene.add.image(sx, sy, starTexture(scene)).setDepth(d + 3).setScale(16).setAngle(-120).setAlpha(0);
+          scene.tweens.add({ targets: menuStar, scale: 11, angle: 0, alpha: 1, duration: 280, ease: 'Back.easeOut' });
           play(cfg.powerSound);
           scene.cameras.main.shake(140, 0.004);
           const s0 = name.scale;
@@ -374,11 +382,15 @@ function playConcept(ctx: OpeningContext): void {
   scene.time.delayedCall(end, () => {
     lines.forEach((t) => t.active && t.destroy());
     scene.tweens.add({ targets: [screen, ...after], alpha: 0, duration: 200, onComplete: () => [screen, ...after].forEach((o) => o.destroy()) });
+    sound.fadeMusicBox(0.8);
     sound.startMusic(manifest.staging.combatMusic);
     brawlCard(ctx);
     const unit = power?.unit;
     const sprite = unit ? ctx.spriteOf(unit.index) : undefined;
-    if (unit && sprite) scene.time.delayedCall(250, () => starPin(ctx, unit, sprite, d - 40));
+    if (menuStar) {
+      if (unit && sprite) starFly(ctx, menuStar, sprite, d + 3);
+      else scene.tweens.add({ targets: menuStar, alpha: 0, duration: 200, onComplete: () => menuStar?.destroy() });
+    }
   });
   scene.time.delayedCall(end + 700, () => ctx.go());
 }
@@ -412,43 +424,42 @@ function starTexture(scene: Phaser.Scene): string {
 }
 
 /**
- * Étoile du pouvoir (Clément, 03/12/2026) : à l'ouverture sur l'arène, une grosse étoile tombe en tournoyant sur le
- * héros qui a reçu le pouvoir et se pose au-dessus de son nom, où elle reste tout le combat (jusqu'à son K.O.).
+ * Étoile du pouvoir (Clément, 03/12/2026) : posée sur le portrait de l'écran d'attribution, elle glisse jusqu'au héros
+ * dans l'arène quand l'écran s'ouvre (en tournoyant, en rapetissant), éclate en confettis sur lui, puis s'estompe.
+ * Interface (caméra fixe) : la cible est recalculée à chaque image depuis la position du héros à l'écran.
  */
-function starPin(ctx: OpeningContext, unit: Unit, sprite: Phaser.GameObjects.Sprite, uiDepth: number): void {
+function starFly(ctx: OpeningContext, star: Phaser.GameObjects.Image, sprite: Phaser.GameObjects.Sprite, depth: number): void {
   const { scene } = ctx;
-  // Sous l'interface (caméra de jeu) : l'étoile suit le héros quand la caméra zoome.
-  const star = scene.add.image(sprite.x, sprite.y, starTexture(scene)).setDepth(9805).setOrigin(0.5, 1).setScale(24).setAlpha(0).setAngle(-200);
-  const place = () => {
-    const view = scene.cameras.main.worldView;
-    const half = star.displayWidth / 2 + 8;
-    star.x = Phaser.Math.Clamp(sprite.x, view.x + half, view.right - half);
-    star.y = sprite.y - sprite.displayHeight * 0.8 - 66;
-  };
-  place();
-  sound.play('whoosh');
-  scene.tweens.add({ targets: star, scale: 7, angle: 0, alpha: 1, duration: 420, ease: 'Back.easeOut' });
-  scene.time.delayedCall(420, () => {
-    sound.play('ding');
+  const x0 = star.x;
+  const y0 = star.y;
+  const s0 = star.scale;
+  const target = () => {
     const cam = scene.cameras.main;
-    confetti(scene, (star.x - cam.worldView.x) * cam.zoom, (star.y - cam.worldView.y) * cam.zoom, uiDepth);
-    scene.tweens.add({ targets: star, scaleY: { from: 5.5, to: 7 }, duration: 220, ease: 'Back.easeOut' });
-  });
-  let bob = 0;
-  const follow = (_t?: number, delta = 0) => {
-    if (!star.active) return;
-    if (unit.state === 'dead') {
-      scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow);
-      scene.tweens.add({ targets: star, alpha: 0, duration: 300, onComplete: () => star.destroy() });
-      return;
-    }
-    bob += delta;
-    place();
-    // Petit flottement une fois posée.
-    if (bob > 420) star.y += Math.sin(bob / 190) * 6;
+    return { x: (sprite.x - cam.worldView.x) * cam.zoom, y: (sprite.y - sprite.displayHeight * 0.6 - cam.worldView.y) * cam.zoom };
   };
-  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
+  const k = { t: 0 };
+  sound.play('whoosh');
+  scene.tweens.add({
+    targets: k,
+    t: 1,
+    duration: 650,
+    delay: 120,
+    ease: 'Cubic.easeInOut',
+    onUpdate: () => {
+      const p = target();
+      // Petite courbe : l'étoile monte un peu avant de plonger sur le héros.
+      const arc = Math.sin(k.t * Math.PI) * 120;
+      star.setPosition(Phaser.Math.Linear(x0, p.x, k.t), Phaser.Math.Linear(y0, p.y, k.t) - arc);
+      star.setScale(Phaser.Math.Linear(s0, 5, k.t)).setAngle(k.t * 360);
+    },
+    onComplete: () => {
+      sound.play('ding');
+      const p = target();
+      confetti(scene, p.x, p.y, depth);
+      scene.tweens.add({ targets: star, scale: 8, duration: 160, yoyo: true, ease: 'Quad.easeOut' });
+      scene.tweens.add({ targets: star, alpha: 0, delay: 350, duration: 450, onComplete: () => star.destroy() });
+    },
+  });
 }
 
 /** « BAGARRE GÉNÉRALE ! » seul (panneau en pain d'épice s'il existe, sinon étiquette), avec le gong. */
