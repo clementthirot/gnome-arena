@@ -46,7 +46,7 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
         const windup = e.windup ?? 0;
         s.unitAnim.playStrike(v, e.move === 'kick' ? 'kick' : 'attack', windup);
         // La fente part avec le coup, au moment où il touche.
-        const lunge = () => v.sprite.active && Bricks.attack(ctx, v, (t.x - u.x) / d, (t.y - u.y) / d);
+        const lunge = () => v.sprite.active && Bricks.attack(ctx, v, (t.x - u.x) / d, (t.y - u.y) / d, manifest.staging.juice.impact.lunge);
         if (windup > 0) s.time.delayedCall((windup * 1000) / s.unitAnim.simRate(), lunge);
         else lunge();
       } else {
@@ -60,7 +60,17 @@ export function arenaEventFx(s: ArenaScene): EventHandlers {
       const u = units()[e.unit];
       if (e.knockback > 100) s.juice.debris(u.x, u.y, 3);
       if (e.damage > 8) s.topHud.kick = Math.min(1, s.topHud.kick + 0.5);
+      const heavy = e.knockback > 100 || e.damage > 8;
       Bricks.hurt(ctx, view(e.unit), u.x, u.y - u.radius, e.knockback > 100);
+      // Impact : étoile au point de contact (côté frappeur), étincelles dans le sens du coup, recul ; gros coup :
+      // micro arrêt sur image et secousse légère, espacés (staging.juice.impact).
+      const src = e.source >= 0 && e.source !== e.unit ? units()[e.source] : undefined;
+      const dx = src ? u.x - src.x : 0;
+      const dy = src ? u.y - src.y : 0;
+      const dl = Math.hypot(dx, dy) || 1;
+      const impact = manifest.staging.juice.impact;
+      if (u.z <= 0 || heavy) Bricks.strike(ctx, view(e.unit), u.x - (dx / dl) * u.radius * 0.6, u.y - u.radius - (dy / dl) * u.radius * 0.4, dx / dl, dy / dl, heavy, impact);
+      if (heavy) s.cinema.heavyHit();
       // Petit « AÏE ! » sur les coups qui font reculer, espacé (staging.comic).
       const words = manifest.staging.comic;
       if (e.knockback > words.hurtKnockback && s.battle.time >= s.nextSplashAt) {

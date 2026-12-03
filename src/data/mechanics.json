@@ -447,6 +447,14 @@
       "assets": []
     },
     {
+      "id": "impact",
+      "category": "Mise en scène",
+      "name": "Impact des coups",
+      "what": "Étincelles dans le sens du coup, recul de la victime, fente de l'attaquant ; micro-arrêt et secousse légère sur les gros coups, espacés (pas de zoom).",
+      "data": "manifest staging.juice.impact",
+      "assets": []
+    },
+    {
       "id": "signatures",
       "category": "Mise en scène",
       "name": "Anticipation des signatures",

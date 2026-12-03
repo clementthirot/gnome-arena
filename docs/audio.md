@@ -40,7 +40,7 @@ La régie liste tous les emplacements (section Mécaniques du jeu, catégories S
   `staging.combatMusic` du manifeste visuel), `music_box` (scénette d'ouverture, coupée net à l'impact),
   `victory_gnomes` / `victory_goblins` (thèmes de victoire de Clément, celui du camp gagnant).
 - **Fin de combat** : au dernier K.O., la musique de combat descend à 35 % en 0,5 s (elle passe sous la foule
-  pendant le ralenti) ; avec le bandeau « VICTOIRE DES … », le thème du gagnant monte en 2 s (volume 0,7, musique
+  pendant le ralenti) ; avec le bandeau « VICTOIRE DES … », le thème du gagnant monte en 2 s (volume 0,5, musique
   d'accompagnement) pendant que la musique de combat s'éteint en 2,5 s (`Sound.victory`, `Sound.fadeMusic`). Match
   nul : la musique de combat s'éteint en 2 s.
 - **Interface et jingles** (`ui`) : `fanfare`, `drumroll` (section `music` du manifeste, mais jingles : pas de
@@ -133,7 +133,7 @@ stéréo 44,1 kHz, MP3 160 kb/s sans métadonnées ni pochette, silences de têt
 40 ms contre les clics, sonie intégrée ramenée à −18,7 LUFS par un gain linéaire (crête vraie ≤ −2 dBTP), puis
 écrit le chemin et la source dans `audio.manifest.json`. Le niveau étant celui de la première musique, l'équilibre
 du mix (plus bas) ne bouge pas. Musique de combat actuelle : « music fond 2 » (03/12/2026, 177 s, −15,4 LUFS à
-l'origine, gain −2,9 dB).
+l'origine, gain −2,9 dB), jouée au volume 0,7 (−3 dB) depuis le 03/12/2026 : Clément la trouvait trop forte.
 
 ## Formats
 

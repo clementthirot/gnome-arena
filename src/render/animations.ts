@@ -103,11 +103,87 @@ function burst(ctx: BrickContext, x: number, y: number, count: number, colors: n
   }
 }
 
+/**
+ * Étoile d'impact en pixels de jeu (agrandie par l'échelle du rendu) : quatre branches pleines, cœur jaune, contour noir unique de la charte. Deux tailles : coup léger et gros coup.
+ */
+function sparkTexture(scene: Phaser.Scene, heavy: boolean): string {
+  const key = heavy ? 'hit_spark_heavy' : 'hit_spark';
+  if (scene.textures.exists(key)) return key;
+  const r = heavy ? 6 : 4;
+  const n = r * 2 + 1;
+  const filled = new Map<string, string>();
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const dx = Math.abs(x - r);
+      const dy = Math.abs(y - r);
+      // Astroïde : étoile à quatre branches pleines, aux côtés creusés.
+      if (Math.sqrt(dx) + Math.sqrt(dy) > Math.sqrt(r) + 0.15) continue;
+      filled.set(`${x},${y}`, dx + dy <= (heavy ? 2 : 1) ? '#ffe14a' : '#ffffff');
+    }
+  const canvas = document.createElement('canvas');
+  canvas.width = n + 2;
+  canvas.height = n + 2;
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#000000';
+  for (const k of filled.keys()) {
+    const [x, y] = k.split(',').map(Number);
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!filled.has(`${x + ox},${y + oy}`)) c.fillRect(x + ox + 1, y + oy + 1, 1, 1);
+  }
+  for (const [k, col] of filled) {
+    const [x, y] = k.split(',').map(Number);
+    c.fillStyle = col;
+    c.fillRect(x + 1, y + 1, 1, 1);
+  }
+  scene.textures.addCanvas(key, canvas);
+  return key;
+}
+
+/** Réglages d'impact des coups (staging.juice.impact). */
+export interface StrikeConfig {
+  spark: boolean;
+  sparkMs: number;
+  sparks: number;
+  recoil: number;
+  heavyRecoil: number;
+}
+
 export const Bricks = {
+  /**
+   * Coup reçu (Clément, 03/12/2026 : plus d'impact) : étoile d'impact au point de contact, étincelles projetées dans
+   * le sens du coup, recul visuel de la victime qui revient en place. (dirX, dirY) : du frappeur vers la victime,
+   * nul si le coup n'a pas de frappeur.
+   */
+  strike(ctx: BrickContext, view: UnitView, x: number, y: number, dirX: number, dirY: number, heavy: boolean, cfg: StrikeConfig) {
+    if (cfg.spark && cfg.sparkMs > 0) {
+      const img = ctx.scene.add
+        .image(x * ctx.scale, y * ctx.scale, sparkTexture(ctx.scene, heavy))
+        .setScale(ctx.scale * 0.6)
+        .setAngle(rand() < 0.5 ? 0 : 45)
+        .setDepth(9050);
+      ctx.scene.tweens.add({ targets: img, scale: ctx.scale * (heavy ? 1.35 : 1.05), duration: cfg.sparkMs * 0.35, ease: 'Quad.easeOut' });
+      ctx.scene.tweens.add({ targets: img, alpha: 0, delay: cfg.sparkMs * 0.45, duration: cfg.sparkMs * 0.55, onComplete: () => img.destroy() });
+    }
+    const n = heavy ? cfg.sparks * 2 : cfg.sparks;
+    const base = dirX || dirY ? Math.atan2(dirY, dirX) : -Math.PI / 2;
+    const speed = heavy ? 95 : 70;
+    for (let i = 0; i < n; i++) {
+      const a = base + (rand() - 0.5) * 1.6;
+      const v = speed * (0.5 + rand() * 0.6);
+      ctx.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 25, life: 0.22, maxLife: 0.22, color: i % 3 === 0 ? 0xffe14a : 0xffffff, size: heavy && i % 2 === 0 ? 2 : 1 });
+    }
+    const push = heavy ? cfg.heavyRecoil : cfg.recoil;
+    if (push > 0 && (dirX || dirY)) {
+      view.offX = dirX * push;
+      view.offY = dirY * push;
+      ctx.scene.tweens.add({ targets: view, offX: 0, offY: 0, duration: heavy ? 200 : 140, ease: 'Quad.easeOut' });
+    }
+  },
+
+
   /** Fente vers la cible. */
-  attack(ctx: BrickContext, view: UnitView, dirX: number, dirY: number) {
+  attack(ctx: BrickContext, view: UnitView, dirX: number, dirY: number, reach = 3) {
     if (view.bricks.attack !== 'lunge') return;
-    ctx.scene.tweens.add({ targets: view, offX: dirX * 3, offY: dirY * 3, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
+    ctx.scene.tweens.add({ targets: view, offX: dirX * reach, offY: dirY * reach, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
   },
 
   /** Léger recul au tir. */
@@ -121,7 +197,7 @@ export const Bricks = {
     if (view.bricks.hurt !== 'flash') return;
     view.sprite.setTintFill(0xffffff);
     ctx.scene.time.delayedCall(heavy ? 110 : 70, () => view.sprite.active && view.sprite.clearTint());
-    view.squash = heavy ? 0.65 : 0.82;
+    view.squash = heavy ? 0.6 : 0.78;
     ctx.scene.tweens.add({ targets: view, squash: 1, duration: 180, ease: 'Back.easeOut' });
     burst(ctx, x, y, heavy ? 6 : 3, [0xffffff, 0xffe08a], heavy ? 50 : 30, 0.25);
     if (ctx.gore) burst(ctx, x, y, ctx.gore.drops * (heavy ? 2 : 1), [ctx.gore.color, ctx.gore.dark], heavy ? 55 : 35, 0.4);
