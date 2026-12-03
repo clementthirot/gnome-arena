@@ -275,7 +275,7 @@ function playConcept(ctx: OpeningContext): void {
   const step = 170;
   const top = SAFE.centerY - ((cfg.lines.length - 1) * step) / 2;
   const lines = cfg.lines.map((text, i) => {
-    const t = scene.add.text(CX, top + i * step, text, textStyle(TEXT.XL, i === cfg.lines.length - 1 ? cfg.accentColor : cfg.textColor, { align: 'center' })).setOrigin(0.5).setDepth(d + 1);
+    const t = scene.add.text(CX, top + i * step, text, textStyle(TEXT.XL, i === cfg.lines.length - 1 ? cfg.accentColor : cfg.textColor, { ...flat(cfg.background), align: 'center' })).setOrigin(0.5).setDepth(d + 1);
     if (t.width > SAFE.centered.w) t.setScale(SAFE.centered.w / t.width);
     t.setVisible(i === 0);
     return t;
@@ -305,12 +305,12 @@ function playConcept(ctx: OpeningContext): void {
       const picScale = pic ? Math.max(1, Math.floor(400 / pic.height)) : 1;
       pic?.setScale(picScale);
       const intro = scene.add
-        .text(CX, 0, fill(cfg.powerIntro, { hero: power.name }), textStyle(TEXT.L, cfg.textColor, { align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 12 }))
+        .text(CX, 0, fill(cfg.powerIntro, { hero: power.name }), textStyle(TEXT.L, cfg.textColor, { ...flat(cfg.background), align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 12 }))
         .setOrigin(0.5, 0)
         .setDepth(d + 1)
         .setVisible(false);
       const name = scene.add
-        .text(CX, 0, power.label, textStyle(TEXT.XL, cfg.accentColor, { align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 10 }))
+        .text(CX, 0, power.label, textStyle(TEXT.XL, cfg.accentColor, { ...flat(cfg.background), align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 10 }))
         .setOrigin(0.5, 0)
         .setDepth(d + 1)
         .setVisible(false);
@@ -381,6 +381,14 @@ function playConcept(ctx: OpeningContext): void {
     if (unit && sprite) scene.time.delayedCall(250, () => starPin(ctx, unit, sprite, d - 40));
   });
   scene.time.delayedCall(end + 700, () => ctx.go());
+}
+
+/** Sur un écran concept clair, texte sans contour noir (le contour épais empâte les lettres foncées). */
+function flat(background: string | undefined): Phaser.Types.GameObjects.Text.TextStyle {
+  if (!background) return {};
+  const v = Number.parseInt(background.slice(1), 16);
+  const lum = 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255);
+  return lum > 160 ? { strokeThickness: 0 } : {};
 }
 
 /** Étoile en pixels (9 × 9, contour noir, jaune, reflet blanc), dessinée une fois. */
@@ -489,7 +497,7 @@ function voteRows(ctx: OpeningContext, votes: { hero: string; n: number }[], dep
   const items: Phaser.GameObjects.GameObject[] = [];
   const rowH = 220;
   const top = SAFE.centerY - ((votes.length - 1) * rowH) / 2 + 60;
-  const head = scene.add.text(CX, top - 200, title, textStyle(TEXT.L, cfg.textColor, { align: 'center' })).setOrigin(0.5).setDepth(depth);
+  const head = scene.add.text(CX, top - 200, title, textStyle(TEXT.L, cfg.textColor, { ...flat(cfg.background), align: 'center' })).setOrigin(0.5).setDepth(depth);
   items.push(head);
   let winnerPic: { x: number; y: number; scale: number } | undefined;
   const left = SAFE.centered.x;
@@ -512,7 +520,7 @@ function voteRows(ctx: OpeningContext, votes: { hero: string; n: number }[], dep
     }
     const color = i === 0 ? cfg.accentColor : team ? TEAM_COLORS[team].main : cfg.textColor;
     const hex = Number.parseInt(color.slice(1), 16);
-    const label = scene.add.text(barX, y - 14, (def?.name ?? v.hero).toUpperCase(), textStyle(TEXT.M, color, { align: 'left' })).setOrigin(0, 1).setDepth(depth);
+    const label = scene.add.text(barX, y - 14, (def?.name ?? v.hero).toUpperCase(), textStyle(TEXT.M, color, { ...flat(cfg.background), align: 'left' })).setOrigin(0, 1).setDepth(depth);
     if (label.width > barW) label.setScale(barW / label.width);
     // Barre : cadre noir (contour de la charte), fond gris clair, remplissage dans la couleur de la ligne.
     const frame = scene.add.rectangle(barX, y + 4, barW, barH, 0xe8e2da).setOrigin(0, 0).setStrokeStyle(6, 0x000000).setDepth(depth);
