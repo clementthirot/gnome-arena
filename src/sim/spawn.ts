@@ -216,11 +216,13 @@ export function spawnReinforcements(b: Battle, effect: Extract<EffectDef, { type
       const cx = ctx.source?.x ?? ctx.x;
       const cy = ctx.source?.y ?? ctx.y;
       for (let i = 0; i < effect.count; i++) {
-        const dx = b.rng.range(-effect.spread, effect.spread);
-        const dy = b.rng.range(-effect.spread * 0.6, effect.spread * 0.6);
+        // Partout sur le terrain (marge d'un corps), ou autour du lanceur.
+        const field = effect.area === 'field';
+        const px = field ? f.x + 10 + b.rng.next() * (f.width - 20) : cx + b.rng.range(-effect.spread, effect.spread);
+        const py = field ? f.y + 10 + b.rng.next() * (f.height - 20) : cy + b.rng.range(-effect.spread * 0.6, effect.spread * 0.6);
         const drop = () => {
           if (b.result) return;
-          createUnit(b, team, def, cx + dx, cy + dy);
+          createUnit(b, team, def, px, py);
           const u = b.units[b.units.length - 1];
           clampToField(b, u);
           u.z = effect.height;

@@ -221,6 +221,8 @@ const SpawnEffect = z.object({
   from: z.enum(['stands', 'source', 'sky']).default('stands'),
   /** from: 'sky' : les unités tombent du ciel en pluie, éparpillées autour du point visé (rayon en px de terrain). */
   spread: z.number().positive().default(60),
+  /** from: 'sky' : 'field' = partout sur le terrain (Clément, 03/12/2026), 'around' = autour du lanceur (spread). */
+  area: z.enum(['around', 'field']).default('around'),
   /** from: 'sky' : hauteur de chute (px) ; à l'atterrissage elles rebondissent et bousculent (effet bowling). */
   height: z.number().positive().default(170),
   /** from: 'sky' : écart entre deux chutes (s), pour une vraie averse plutôt qu'un bloc. */

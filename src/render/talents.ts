@@ -76,15 +76,15 @@ export class TalentFx {
       const lasts = talentDuration(ability.special.effects);
       const boil = manifest.staging.talent.boil[ability.id];
       this.active.set(`${e.unit}:${e.ability}`, { unit: e.unit, castAt: now + prep, lasts, ...(boil ? { boil: Number.parseInt(boil.slice(1), 16) } : {}) });
-      // Talent bouillant : le plan reste sur le héros jusqu'à la fin de son énergie.
-      this.requestZoom(u, ability.id, now, prep, boil ? lasts : 0);
+      // Talent bouillant : plan serré sur le héros pendant la préparation, puis dézoom pour voir la pluie partout.
+      this.requestZoom(u, ability.id, now, prep, !!boil);
     } else if (e.type === 'cast') {
       const a = this.active.get(`${e.unit}:${e.ability}`);
       if (a && a.endAt === undefined) a.endAt = now + a.lasts;
     }
   }
 
-  private requestZoom(u: Unit, talentId: string, now: number, prep: number, lasts = 0): void {
+  private requestZoom(u: Unit, talentId: string, now: number, prep: number, tight = false): void {
     const cfg = manifest.staging.talent;
     const rank = this.ctx.rank(u, talentId);
     const busy = this.shot && now < this.shot.until;
@@ -93,9 +93,9 @@ export class TalentFx {
     if (!busy && now < this.nextZoomAt) return;
     const sprite = this.ctx.sprite(u.index);
     if (!sprite) return;
-    const hold = prep + Math.max(cfg.after, lasts);
+    const hold = prep + cfg.after;
     // Talent bouillant : plan plus serré, le héros et la pluie autour de lui remplissent l'écran.
-    if (!this.ctx.zoom(() => ({ x: sprite.x, y: sprite.y - sprite.displayHeight * 0.4 }), hold, lasts ? Math.min(3, cfg.zoom * 1.35) : cfg.zoom)) return;
+    if (!this.ctx.zoom(() => ({ x: sprite.x, y: sprite.y - sprite.displayHeight * 0.4 }), hold, tight ? Math.min(3, cfg.zoom * 1.35) : cfg.zoom)) return;
     this.shot = { unit: u.index, rank, until: now + hold };
     this.nextZoomAt = now + hold + cfg.minGap;
   }

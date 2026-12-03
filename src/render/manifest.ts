@@ -231,7 +231,7 @@ const StagingSchema = z.object({
       aura: color.default('#ffe14a'),
       /**
        * Talents « bouillants » (Clément, 03/12/2026, Patate Raclette) : bulles de fromage fondu qui montent et éclatent
-       * autour du héros pendant tout le talent, dans la couleur donnée ; le zoom reste sur lui tant qu'il a de l'énergie.
+       * autour du héros pendant tout le talent, dans la couleur donnée ; plan plus serré sur lui pendant la préparation.
        */
       boil: z.record(z.string(), color).default({ t_mini_patates: '#ffa424' }),
     })

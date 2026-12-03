@@ -2585,7 +2585,7 @@
         "url": "sprites/themes/noel/boss_tailles/patate_bebe.png",
         "frameWidth": 40,
         "frameHeight": 40,
-        "size": 22,
+        "size": 17,
         "directions": 8,
         "animations": {
           "idle": {
