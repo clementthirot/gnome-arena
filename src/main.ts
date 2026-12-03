@@ -8,6 +8,8 @@
 //   ?record=1           enregistre la vidéo (1080 x 1920) et la télécharge à la fin de la boucle ; nom de fichier avec la
 //                       journée et la manche (arc1-j03-m2-seed…)
 //   ?up=carl:magic_sword+grenades,patate:laser_goggles   équipe des héros à la main (essais ; s'ajoute aux upgrades de l'arc)
+//   ?render=1           rendu hors écran image par image (scripts/render.ts, npm run render) : horloge virtuelle, son
+//                       calculé hors ligne ; la page attend les ordres du script (window.__render)
 //   ?speed=2            accélère l'affichage (touches 1, 2, 3, 4, 8 en cours de combat)
 //   (barre du bas)      tête de lecture, au toucher ou à la souris, cachée après 3 s : lecture/pause, vitesse ×1 à ×4, aller à un moment (flèches : ±5 s) ; ?scrub=0 la masque
 //   ?mode=bench         mode accéléré sans rendu (Web Worker) : durée moyenne, victoires, retournements
@@ -23,6 +25,8 @@ import '@fontsource/pixelify-sans/400.css';
 import '@fontsource/pixelify-sans/700.css';
 import Phaser from 'phaser';
 import { startRecording } from './capture/recorder';
+import { installRenderDriver } from './capture/renderDriver';
+import { installVirtualTime } from './capture/virtualTime';
 import { sound } from './render/audio';
 import { loadGameData, type GameData } from './data';
 import { dayOf, episodeSetup, heroTeam, isDecisive, killsBefore, normalizeUpgrades, parseArc, powerOfDay, previousVote, roundOf, ROUNDS_PER_DAY, scoreBefore, talentList, type PreviousVote, type Score } from './data/arc';
@@ -38,6 +42,10 @@ import { findArc } from './regie/store';
 import { installCrispText } from './render/text';
 
 const params = new URLSearchParams(location.search);
+const rendering = params.get('render') === '1';
+// Avant toute chose : en rendu hors écran, plus aucune horloge de la page ne suit la montre.
+if (rendering) installVirtualTime();
+
 async function main() {
   if (theme.name) document.title = theme.name;
   await document.fonts.load('22px "Pixelify Sans"');
@@ -53,7 +61,11 @@ async function main() {
   // Noms du thème (upgrades, unités, incidents) : du texte seulement, la simulation ne change pas.
   const data = applyThemeLabels(loadGameData());
   const arena = await arenaParams(data);
-  if (arena.record) {
+  if (rendering) {
+    // Contexte hors ligne assez long pour toute manche ; la piste est coupée à la durée de la vidéo.
+    sound.initOffline(Number(params.get('maxSeconds')) || 240);
+    await sound.loading;
+  } else if (arena.record) {
     // Le son ne démarre qu'après un geste : on attend un clic pour lancer l'enregistrement.
     await waitForClick('● ENREGISTRER L\'ÉPISODE');
     sound.init();
@@ -79,6 +91,11 @@ async function main() {
   game.scene.start('boot', arena);
   // Exposé pour le débogage.
   (window as unknown as { game: Phaser.Game }).game = game;
+
+  if (rendering) {
+    installRenderDriver(game, arena);
+    return;
+  }
 
   if (!arena.record) {
     // Fin de boucle : dans la régie, elle décide (même seed ou seed au hasard) ; seule, l'arène rejoue la même seed.
@@ -132,7 +149,8 @@ function waitForClick(label: string): Promise<void> {
 
 async function arenaParams(data: GameData): Promise<ArenaParams> {
   const speed = Number(params.get('speed') ?? 1) || 1;
-  const record = params.get('record') === '1';
+  const render = params.get('render') === '1';
+  const record = params.get('record') === '1' || render;
   const arcId = params.get('arc');
   const manual = parseUpgrades(params.get('up'), data);
   const manualTalents = parseUpgrades(params.get('talents'), data);
@@ -141,6 +159,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
   const playback = {
     speed: record ? 1 : speed,
     record,
+    render,
     skipIntro: params.get('intro') === '0' && !record,
     introSlow: params.get('intro') === 'slow' && !record,
   };

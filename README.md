@@ -29,6 +29,7 @@ npm run audit        # assets utilisés / orphelins / doublons (--write : docs/a
 | `?round=5&day=2&score=2-2` | compteur de manche sans arc (« MANCHE 5 · LUTINS 2 – 2 VILAINS », ici match décisif) ; `?close=23:00` heure de clôture du vote affichée |
 | `?talents=carl:t_onde+t_colere` | donne des talents cachés à la main (essais) ; liste par héros dans `src/data/talents.json` |
 | `?record=1` | un clic lance l'enregistrement (vidéo 1080 × 1920 avec le son, webm), téléchargé à la fin de l'écran de vote |
+| `?render=1` | rendu hors écran image par image, piloté par `npm run render` (la page attend ses ordres) |
 | `?biome=neige` | biome de l'arène : `sable`, `foret`, `neige` (glissante), `volcan` |
 | `?up=bob:magic_sword+grenades,snik:laser_goggles` | équipe des héros à la main (essais) |
 | `?speed=4` | affichage accéléré |
@@ -79,7 +80,8 @@ Les fichiers d'arc sont lus et écrits par un petit relais du serveur Vite (`vit
 ```bash
 npm run episode -- scout                 # 1. compose les manches restantes de la journée (suspense de la série)
 npm run episode -- plan                  # 2. les fige (ou --seeds 2001,2004,...) ; légendes dans publication/<arc>/jour-DD/
-# 3. ouvrir chaque lien d'enregistrement, publier aux heures de la régie
+npm run render -- --day 3                # 3. rend les 5 vidéos avec le son + publication.json, descriptions.txt, zip
+                                         #    (out/<arc>-jourDD/ ; --manche 2 pour n'en refaire qu'une)
 npm run episode -- vote --comments tiktok=tt.txt,youtube=yt.txt   # 4. compte (rien n'est écrit)
 npm run episode -- vote --comments tiktok=tt.txt,youtube=yt.txt --yes   # puis valide ; --set grunge=12 corrige un total
 npm run episode -- unvote               # annule le dernier vote validé (tant que la journée suivante n'a pas commencé)
@@ -240,9 +242,9 @@ fin), et le scout choisit les meilleurs combats avant l'enregistrement.
 3. **« Composer la journée »** : le scout simule une soixantaine de combats en quelques secondes et garde les 5
    meilleurs (suspense de la série, fins variées, pas de temps mort, au moins une minute de vidéo). Aperçu de chacun.
 4. **« Figer la journée »** : les 5 manches sont écrites dans l'arc, rejouables à l'identique.
-5. **Enregistrer** : dans « Publication du jour », chaque manche a son lien « ● Enregistrer ». Il ouvre l'arène ; un
-   clic lance le combat en temps réel et la vidéo se télécharge à la fin, nommée par jour et manche
-   (`arc1-j02-m3-seed2017.webm`).
+5. **Rendre les vidéos** : dans « Publication du jour », « ▶ Rendre les vidéos du jour N » fabrique les 5 manches avec
+   le son, sans onglet à garder ouvert, puis le navigateur télécharge le zip (voir « Rendu automatique » plus bas).
+   Secours : chaque manche garde son lien « ● Enregistrer » (enregistrement en temps réel, `.webm`).
 6. **Publier** : chaque manche a sa légende (bouton « Copier » ou fichier `.txt`) et son heure de publication
    (onglet Réglages, « Horaires et légendes », par défaut 9 h, 12 h, 15 h, 18 h, 21 h ; vote clos à 23 h). Programmer les 5
    vidéos dans Buffer.
@@ -250,7 +252,30 @@ fin), et le scout choisit les meilleurs combats avant l'enregistrement.
 En ligne de commande, `npm run episode -- plan` fige la journée et écrit les légendes et les liens d'enregistrement
 dans `publication/<arc>/jour-DD/`.
 
-Les 5 vidéos peuvent être préparées d'un coup, le matin ou la veille. Limites actuelles :
+### Rendu automatique (`npm run render`)
+
+```bash
+npx playwright install chromium            # une seule fois (ffmpeg est fourni par la dépendance ffmpeg-static)
+npm run render -- --arc arc1 --day 3       # toutes les manches figées de la journée 3
+npm run render -- --day 3 --manche 2       # ne refait que la manche 2 (le manifeste reprend les autres)
+```
+
+Le moteur est déterministe : rien ne tourne en temps réel. Un Chromium sans fenêtre ouvre chaque manche avec
+`?render=1` ; la page n'avance que sur ordre du script, d'un pas fixe de 1/30 s par image (horloges de la page
+remplacées : `src/capture/virtualTime.ts`), et chaque image part directement à ffmpeg. Une machine lente donne la même
+vidéo, plus lentement (≈ 2 à 5 min par manche). Le son est calculé hors ligne au même rythme (contexte audio hors ligne,
+même moteur et même mixage que dans le navigateur), puis collé à la vidéo : rien ne passe par la carte son.
+Les volumes de la régie gardés dans le navigateur ne s'appliquent pas : c'est le mix de `audio.manifest.json`.
+
+Sorties, dans `out/<arc>-jourDD/` : `jourDD-mancheN.mp4` (1080 × 1920, 30 i/s, H.264 yuv420p, AAC 48 kHz, faststart ;
+débit plafonné à 8 Mbit/s, `--maxrate` et `--crf` pour régler), `publication.json` (une entrée par vidéo : fichier,
+durée, héros du pouvoir du jour, question du vote, heure de sortie, textes YouTube/TikTok/Instagram, `url` vide à
+remplir au dépôt), `descriptions.txt` (les mêmes textes, prêts à copier) et `<arc>-jourDD.zip`. Les textes viennent
+du gabarit `src/data/publication.json` (champs `{entete}`, `{score_lutins}`, `{question}`, `{cloture}`… listés en tête du
+fichier) : le modifier suffit, sans toucher au code. Le script vérifie que chaque vidéo compte exactement ses images
+(durée × 30) et prévient si un épisode ne se rejoue plus comme figé.
+
+Les 5 vidéos peuvent être préparées d'un coup, le matin ou la veille. Limites de l'enregistrement de secours (`?record=1`) :
 
 - **Temps réel** : une vidéo met sa durée à s'enregistrer (≈ 5 min pour la journée), onglet visible. « Tout ouvrir
   pour enregistrer » ouvre les 5 onglets, mais un onglet caché n'enregistre pas correctement : le plus sûr est de les

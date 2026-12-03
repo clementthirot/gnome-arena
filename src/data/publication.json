@@ -1,0 +1,25 @@
+{
+  "$doc": "Gabarit des textes de publication (npm run render). Champs remplis : {entete} (« Jour 3, manche 2/5 », ou « MATCH DÉCISIF ! … »), {jour}, {manche}, {manches}, {lutins}, {vilains}, {score_lutins}, {score_vilains} (série avant le combat, jamais le vainqueur), {heros} (héros qui porte le pouvoir du jour, sinon les héros de l'arc), {heros_liste}, {question}, {cloture} (heure de clôture du vote), {hashtags} (réglages de publication de l'arc), {titre_arc}. Une ligne par élément de liste.",
+  "question": "Quel héros mérite son talent caché ?",
+  "youtubeTitle": "{entete} — {lutins} vs {vilains} #shorts",
+  "youtubeDescription": [
+    "{entete} — {lutins} {score_lutins} · {vilains} {score_vilains}",
+    "Qui va gagner ? Commente !",
+    "{question} Écris son nom ! (vote jusqu'à {cloture})",
+    "",
+    "{hashtags} #shorts"
+  ],
+  "tiktok": [
+    "{entete} — {lutins} {score_lutins} · {vilains} {score_vilains}",
+    "Qui va gagner ? Commente !",
+    "{question} Écris son nom ! (vote jusqu'à {cloture})",
+    "{hashtags}"
+  ],
+  "instagram": [
+    "{entete} — {lutins} {score_lutins} · {vilains} {score_vilains}",
+    "Qui va gagner ? Commente !",
+    "{question} Écris son nom ! (vote jusqu'à {cloture})",
+    "",
+    "{hashtags} #reels"
+  ]
+}

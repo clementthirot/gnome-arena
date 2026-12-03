@@ -115,7 +115,8 @@ export class ResultScene extends Phaser.Scene {
 
     // Marge après la réouverture du rideau : l'enregistreur rend ses dernières images avec un peu de retard,
     // et la vidéo doit finir sur la première image, rideau ouvert.
-    if (r.params.record) this.time.delayedCall(hold + 1500, () => this.game.events.emit('episode-finished'));
+    // Rendu hors écran : pas de retard d'enregistreur, la vidéo s'arrête avec la boucle.
+    if (r.params.record) this.time.delayedCall(hold + (r.params.render ? 400 : 1500), () => this.game.events.emit('episode-finished'));
   }
 
   /**

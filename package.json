@@ -19,7 +19,8 @@
     "audio:fetch": "tsx scripts/audio/fetch.ts",
     "audio:build": "tsx scripts/audio/build.ts",
     "audio:voices": "tsx scripts/audio/voices.ts",
-    "audio:music": "tsx scripts/audio/music.ts"
+    "audio:music": "tsx scripts/audio/music.ts",
+    "render": "tsx scripts/render.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.0",
@@ -28,7 +29,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
+    "ffmpeg-static": "^5.3.0",
     "jsfxr": "^1.4.1",
+    "playwright": "^1.63.0",
     "tsx": "^4.20.3",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",

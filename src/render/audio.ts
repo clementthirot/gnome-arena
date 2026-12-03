@@ -95,6 +95,10 @@ type Force = { synth: true } | { file: string } | null;
 
 export class Sound {
   private ctx: AudioContext | null = null;
+  /** Rendu hors écran (?render=1) : contexte hors ligne, avancé image par image par le script de rendu. */
+  private offline: OfflineAudioContext | null = null;
+  /** Sons joués pendant un rendu hors écran (heure en s, clé) : contrôle du calage son-image. */
+  readonly log: { t: number; kind: string }[] = [];
   private master!: GainNode;
   /** Un bus par catégorie ; la musique passe en plus par `duckGain`. */
   private bus = {} as Record<SoundCategory, GainNode>;
@@ -158,12 +162,47 @@ export class Sound {
   /** Crée le contexte (à appeler après un geste de l'utilisateur, sinon il reste suspendu). */
   init(): void {
     if (this.ctx) {
-      void this.ctx.resume();
+      if (!this.offline) void this.ctx.resume();
       return;
     }
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
-    this.ctx = new Ctx();
+    this.setup(new Ctx());
+  }
+
+  /**
+   * Rendu hors écran : contexte hors ligne de `seconds` secondes (stéréo, 48 kHz). Aucun son ne sort de la carte son ;
+   * le script de rendu l'avance au rythme des images (renderTo) puis récupère la piste (finishRender).
+   */
+  initOffline(seconds: number, sampleRate = 48000): void {
+    if (this.ctx) return;
+    this.offline = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+    this.setup(this.offline as unknown as AudioContext);
+  }
+
+  private rendering: Promise<AudioBuffer> | null = null;
+
+  /** Rendu hors écran : calcule le son jusqu'à `t` secondes, puis le contexte s'arrête là (sons de l'image suivante). */
+  async renderTo(t: number): Promise<void> {
+    const c = this.offline;
+    if (!c) return;
+    const reached = c.suspend(t);
+    if (!this.rendering) this.rendering = c.startRendering();
+    else void c.resume();
+    await reached;
+  }
+
+  /** Rendu hors écran : termine le calcul et rend la piste complète. */
+  async finishRender(): Promise<AudioBuffer | null> {
+    const c = this.offline;
+    if (!c) return null;
+    if (!this.rendering) this.rendering = c.startRendering();
+    else void c.resume();
+    return this.rendering;
+  }
+
+  private setup(ctx: AudioContext): void {
+    this.ctx = ctx;
     const l = this.levels();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : l.master;
@@ -177,8 +216,10 @@ export class Sound {
       this.bus[c] = g;
     }
     this.out = this.bus.sfx;
-    this.dest = this.ctx.createMediaStreamDestination();
-    this.master.connect(this.dest);
+    if (!this.offline) {
+      this.dest = this.ctx.createMediaStreamDestination();
+      this.master.connect(this.dest);
+    }
     const len = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -283,7 +324,7 @@ export class Sound {
   }
 
   get ready(): boolean {
-    return !!this.ctx && this.ctx.state === 'running';
+    return !!this.ctx && (this.ctx.state === 'running' || !!this.offline);
   }
 
   /** Piste audio pour l'enregistrement. */
@@ -391,6 +432,7 @@ export class Sound {
     const group = GROUPS[kind];
     const evict = free ? [] : this.limiter.admit(kind, now, { gap: (GAP[kind] ?? 0) / 1000, max: slot?.max, group: group?.name, groupGap: (group?.gap ?? 0) / 1000, priority });
     if (!evict) return;
+    if (this.offline) this.log.push({ t: Math.round(now * 1000) / 1000, kind });
     for (const id of evict) this.release(id);
     // Toujours deux tirages par son joué : la suite du hasard ne dépend pas de la présence des fichiers.
     const rate = pitchRate(slot?.pitch ?? 0, this.rng());

@@ -108,6 +108,8 @@ export interface ArenaParams {
   finale?: FinaleId;
   /** Enregistrement : pas d'interaction, la fin de l'écran de vote clôt la vidéo. */
   record?: boolean;
+  /** Rendu hors écran image par image (scripts/render.ts) : comme record, sans la marge de l'enregistreur. */
+  render?: boolean;
   /** Tête de lecture : démarre le combat directement à ce moment (s), rattrapé en accéléré et sans son. */
   seek?: number;
   /** Scénette d'ouverture choisie (id dans src/data/scenettes.json) ; sinon elle tourne avec l'épisode. */

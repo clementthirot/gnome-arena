@@ -522,7 +522,8 @@ function publishSection(a: Arc): HTMLElement | undefined {
   }
   s.append(list);
   if (eps.length) s.append(button('Tout ouvrir pour enregistrer', () => list.querySelectorAll('a').forEach((x) => window.open((x as HTMLAnchorElement).href, '_blank'))));
-  s.append(el('p', { class: 'muted' }, 'Chaque vidéo s’enregistre sous son nom (jour, manche, seed) ; la légende ne dévoile jamais le vainqueur. Programmer ensuite dans Buffer aux heures indiquées.'));
+  if (eps.length) s.append(renderDayRow(a, d));
+  s.append(el('p', { class: 'muted' }, '« Rendre les vidéos » fabrique toutes les manches avec le son, sans onglet à garder ouvert (quelques minutes par manche), puis télécharge le zip : vidéos, publication.json et descriptions.txt. « ● Enregistrer » reste le mode de secours. La légende ne dévoile jamais le vainqueur. Programmer ensuite dans Buffer aux heures indiquées.'));
   const hours = button('Modifier les horaires et légendes', () => {
     showTab('reglages');
     const g = document.querySelector<HTMLDetailsElement>('#tab-reglages details.group[data-id="publishing"]') ?? document.querySelector<HTMLDetailsElement>('#tab-reglages details.group');
@@ -534,6 +535,37 @@ function publishSection(a: Arc): HTMLElement | undefined {
   hours.classList.add('small');
   s.append(el('div', { class: 'row' }, hours));
   return s;
+}
+
+/**
+ * Rendu automatique de la journée (npm run render, via le relais du serveur de dev) : toutes les manches avec le son,
+ * sans garder d'onglet ouvert, puis le zip (vidéos, publication.json, descriptions.txt) téléchargé par le navigateur.
+ */
+function renderDayRow(a: Arc, d: number): HTMLElement {
+  const status = el('span', { class: 'muted' }, '');
+  type Job = { running: boolean; log: string[]; zip?: string; error?: string; arc?: string; day?: number };
+  const poll = async (): Promise<void> => {
+    const job = (await (await fetch('./__regie/render')).json()) as Job;
+    status.textContent = job.log.at(-1) ?? 'démarrage…';
+    if (job.running) return void setTimeout(() => void poll(), 2000);
+    if (job.error) status.textContent = job.error;
+    else if (job.zip) {
+      status.textContent = `Terminé : ${job.zip}`;
+      location.href = './__regie/render/zip';
+    }
+  };
+  const go = button(`▶ Rendre les vidéos du jour ${d} (zip)`, async () => {
+    try {
+      const res = await fetch(`./__regie/render?${new URLSearchParams({ arc: a.id, day: String(d) })}`, { method: 'POST' });
+      if (res.status === 404) throw new Error('rendu possible seulement avec le serveur de dev (npm run dev) ; sinon : npm run render -- --day ' + d);
+      const body = (await res.json()) as Job;
+      if (!res.ok) throw new Error((body as { error?: string }).error ?? `erreur ${res.status}`);
+      void poll();
+    } catch (e) {
+      status.textContent = `✗ ${(e as Error).message}`;
+    }
+  });
+  return el('div', { class: 'row' }, go, status);
 }
 
 /** Horaires de publication, clôture du vote, plateformes comptées et hashtags. */

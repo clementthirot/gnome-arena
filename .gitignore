@@ -5,3 +5,4 @@ dist/
 .claude/worktrees/
 assets-src/
 publication/
+out/
