@@ -38,6 +38,7 @@ de l'emplacement (`src/render/audio.manifest.json`) et dans `scripts/audio/libra
 
 ### Musiques
 
-- Musique de combat « christmas arena » (`public/audio/music/christmas_arena.mp3`) : composée et fournie par Clément, droits du projet.
+- Musique de combat « music fond 2 » (`public/audio/music/combat_fond.mp3`, 03/12/2026, remplace « christmas arena ») : composée et fournie par Clément, droits du projet.
+- Thèmes de victoire des lutins et des vilains (`public/audio/music/victoire_lutins.mp3`, `victoire_vilains.mp3`, 03/12/2026) : composés et fournis par Clément, droits du projet.
 - Autres musiques (boîte à musique, fanfare, roulement) : synthétisées dans le code du jeu (`src/render/audio.ts`, Web Audio).
   Les packs Kenney n'ont servi que pour des bruitages et deux courts jingles (`announce`, `giga`).

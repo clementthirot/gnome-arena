@@ -234,6 +234,7 @@ export class ArenaScene extends Phaser.Scene {
     seedTick(0);
     // Hasard du son (variantes, hauteur) : à part de celui des images, tiré lui aussi de la seed.
     sound.reseed(hashSeed(`${seed}:son`));
+    sound.stopVictory();
     const { width, height } = data.battle.arena;
     const field = this.battle.field;
     const query = typeof location !== 'undefined' ? new URLSearchParams(location.search) : undefined;
@@ -808,8 +809,9 @@ export class ArenaScene extends Phaser.Scene {
     const r = this.battle.result!;
     const cfg = manifest.staging.show;
     const cin = manifest.staging.cinema;
-    // Dernier K.O. : silence, ralenti, zoom et bandes cinéma, écrit à l'écran (lecture sans le son)… puis la foule explose.
-    sound.stopMusic();
+    // Dernier K.O. : la musique passe sous la foule, ralenti, zoom et bandes cinéma, écrit à l'écran (lecture sans le
+    // son)… puis la foule explose et le thème de victoire du camp gagnant prend le relais en fondu enchaîné.
+    sound.fadeMusic(0.35, 0.5);
     // La foule explose… ou hue si les vilains (gobelins) l'emportent.
     this.time.delayedCall(350, () => sound.play(r.winner === 'goblins' ? 'boo' : 'cheer'));
     const last = this.views[this.lastVictim]?.sprite;
@@ -826,6 +828,10 @@ export class ArenaScene extends Phaser.Scene {
       this.cinema.slowmo = 1;
       this.director.release(this.battle.time);
       if (r.winner !== 'draw') this.winnerShot(r.winner);
+      // Thème de victoire de Clément (music.victory_gnomes / victory_goblins), avec le bandeau ; match nul : la musique
+      // de combat s'éteint.
+      if (r.winner === 'draw') sound.fadeMusic(0, 2);
+      else sound.victory(r.winner);
       const label = r.winner === 'draw' ? 'MATCH NUL !' : `VICTOIRE DES ${TEAM_COLORS[r.winner].label} !`;
       this.banner(label, r.winner === 'draw' ? '#ffffff' : TEAM_COLORS[r.winner].main, 2200, PRIORITY.end);
       // Le point de la manche s'ajoute au compteur de la série.
