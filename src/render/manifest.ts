@@ -342,6 +342,34 @@ const StagingSchema = z.object({
       brawlMs: z.number().min(0).default(700),
     })
     .default({}),
+  /**
+   * Écran concept (Clément, 03/12/2026) : à partir de la journée `fromDay`, il remplace la scénette. Écran uni, trois
+   * phrases qui apparaissent d'un coup l'une après l'autre, un son à chaque apparition ; puis l'attribution du pouvoir
+   * voté par le public (« LE PUBLIC T'A DONNÉ UN POUVOIR : … ») et le combat part.
+   */
+  concept: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** Première journée concernée (1 = toutes). */
+      fromDay: z.number().int().min(1).default(3),
+      lines: z.array(z.string().min(1)).min(1).max(4).default(['TOUS LES JOURS,', 'LA BAGARRE,', "JUSQU'À NOËL !"]),
+      /** Écart entre deux phrases (ms) ; la dernière reste `holdMs`. */
+      lineMs: z.number().positive().default(650),
+      holdMs: z.number().min(0).default(900),
+      /** Attribution du pouvoir ({hero} : nom du héros) ; `power` en dessous, en grand. */
+      powerIntro: z.string().default("{hero},\nLE PUBLIC T'A DONNÉ UN POUVOIR :"),
+      powerMs: z.number().positive().default(2300),
+      /** Votes de la veille avant l'attribution (Clément, 03/12/2026) : tableau rapide, puis focus sur le gagnant. */
+      votesTitle: z.string().default('VOS VOTES :'),
+      votesMs: z.number().positive().default(1500),
+      focusMs: z.number().positive().default(380),
+      /** Fond de l'écran uni (sinon l'aplat du thème, staging.reveal.textBacking). */
+      background: z.string().optional(),
+      /** Son de chaque phrase, et de l'apparition du pouvoir. */
+      lineSound: z.string().default('heavy'),
+      powerSound: z.string().default('ding'),
+    })
+    .default({}),
   /** Journée en 5 manches : compteur de la série, manche décisive, révélation du vote de la veille. */
   series: z
     .object({

@@ -49,6 +49,7 @@ export type SoundKind =
   | 'gloom'
   | 'potato_plop'
   | 'potato_merge'
+  | 'mini_patate_drop'
   | 'boo';
 
 /** Écart minimal entre deux sons identiques (ms), pour ne pas saturer pendant la mêlée. */
@@ -69,6 +70,7 @@ const GAP: Partial<Record<SoundKind, number>> = {
   transform: 120,
   potato_plop: 70,
   potato_merge: 200,
+  mini_patate_drop: 180,
   ko_hero: 600,
   bat_swing: 150,
   talent_charge: 300,
@@ -532,6 +534,10 @@ export class Sound {
         // Plop : petite note qui saute vers le grave, étouffée.
         this.tone('sine', 520, 180, 0.09, 0.18);
         this.burst(0.05, 0.08, 'lowpass', 900, 300);
+        break;
+      case 'mini_patate_drop':
+        // Repli : petit « houu » qui descend (la mini Patate tombe), en attendant le fichier.
+        this.tone('triangle', 900, 420, 0.22, 0.08);
         break;
       case 'potato_merge':
         // Fusion : « bloup » qui monte puis petite clochette.

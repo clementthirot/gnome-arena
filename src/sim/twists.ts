@@ -85,7 +85,7 @@ export function updateTwists(b: Battle): void {
       if (tw.lever === 'reinforcement') {
         const r = cfg.reinforcement;
         const f = b.field;
-        spawnReinforcements(b, { type: 'spawn', units: r.units, count: r.count, team, jump: r.jump, from: 'stands' }, { source: null, team: null, x: f.x + f.width / 2, y: f.y + f.height / 2, fromX: f.x + f.width / 2, fromY: f.y + f.height / 2 });
+        spawnReinforcements(b, { type: 'spawn', units: r.units, count: r.count, team, jump: r.jump, from: 'stands', spread: 60, height: 170, stagger: 0 }, { source: null, team: null, x: f.x + f.width / 2, y: f.y + f.height / 2, fromX: f.x + f.width / 2, fromY: f.y + f.height / 2 });
       } else {
         b.rage = { team, until: b.time + cfg.rage.duration, bonus: cfg.rage.bonus };
       }

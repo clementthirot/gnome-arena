@@ -242,13 +242,14 @@
       "id": "spawn",
       "category": "Combat : physique",
       "name": "Renforts et invocations",
-      "what": "Supporters qui sautent le muret, ou unités qui surgissent du lanceur.",
+      "what": "Supporters qui sautent le muret, unités qui surgissent du lanceur, ou qui tombent du ciel en pluie (mini Patates Raclette).",
       "data": "effet spawn",
       "assets": [
         "gnome_fan",
         "goblin_fan",
         "toy_soldier",
-        "mimic_gift"
+        "mimic_gift",
+        "mini_patate"
       ]
     },
     {

@@ -689,16 +689,26 @@ export interface PreviousVote {
   talent: string;
   /** Score de la série de la veille. */
   score?: Score;
+  /** Voix de la veille par héros (id), pour le tableau des votes de l'écran concept. */
+  votes?: Record<string, number>;
 }
 
 /** Vote de la veille, à révéler dans la première manche de la journée ; null ailleurs ou s'il n'y en a pas. */
 export function previousVote(arc: Arc, n: number, data: GameData): PreviousVote | null {
   if (roundOf(n) !== 1) return null;
+  return powerOfDay(arc, n, data);
+}
+
+/**
+ * Pouvoir de la journée de la manche n : le talent que le public a donné la veille, dans les cinq manches de la journée
+ * (écran concept, staging.concept) ; null s'il n'y en a pas.
+ */
+export function powerOfDay(arc: Arc, n: number, data: GameData): PreviousVote | null {
   const day = arc.days.find((x) => x.number === dayOf(n) - 1);
   const team = day?.unlocked ? heroTeam(data, day.unlocked) : undefined;
   const talent = day?.unlocked ? unlockedBefore(arc, n, data)[day.unlocked]?.at(-1) : undefined;
   if (!day?.unlocked || !team || !talent) return null;
-  return { recipient: day.unlocked, team, talent, score: { ...day.score } };
+  return { recipient: day.unlocked, team, talent, score: { ...day.score }, ...(day.votes ? { votes: { ...day.votes } } : {}) };
 }
 
 /**

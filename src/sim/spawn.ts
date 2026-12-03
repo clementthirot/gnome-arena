@@ -205,10 +205,39 @@ export function spawnReinforcements(b: Battle, effect: Extract<EffectDef, { type
   } else teams = [effect.team];
   const centerX = effect.team === 'self' && ctx.source ? ctx.source.x : ctx.x;
   const f = b.field;
+  if (effect.from === 'sky') {
+    // Pluie d'invocations (talent de la Patate Raclette) : les unités tombent du ciel une à une, éparpillées autour
+    // du point visé, rebondissent en bousculant ceux sur qui elles tombent, puis se battent comme les autres.
+    for (const team of teams) {
+      const unitId = effect.units[team];
+      if (!unitId) continue;
+      const def = unitDef(b, unitId);
+      const cx = ctx.x;
+      const cy = ctx.y;
+      for (let i = 0; i < effect.count; i++) {
+        const dx = b.rng.range(-effect.spread, effect.spread);
+        const dy = b.rng.range(-effect.spread * 0.6, effect.spread * 0.6);
+        const drop = () => {
+          if (b.result) return;
+          createUnit(b, team, def, cx + dx, cy + dy);
+          const u = b.units[b.units.length - 1];
+          clampToField(b, u);
+          u.z = effect.height;
+          u.vz = -30;
+          b.events.push({ type: 'spawn', unit: u.index });
+          b.events.push({ type: 'launch', unit: u.index });
+        };
+        if (i === 0 || effect.stagger <= 0) drop();
+        else b.defer(i * effect.stagger, drop);
+      }
+    }
+    return;
+  }
   if (effect.from === 'source' && ctx.source) {
     // Invocation : les unités surgissent autour du lanceur avec un petit saut.
     const src = ctx.source;
     for (const team of teams) {
+      if (!effect.units[team]) continue;
       const def = unitDef(b, effect.units[team]!);
       for (let i = 0; i < effect.count; i++) {
         const a = b.rng.range(0, Math.PI * 2);
@@ -225,6 +254,7 @@ export function spawnReinforcements(b: Battle, effect: Extract<EffectDef, { type
     return;
   }
   for (const team of teams) {
+    if (!effect.units[team]) continue;
     const def = unitDef(b, effect.units[team]!);
     // Les gnomes descendent des gradins du bas, les gobelins de ceux du haut.
     const fromBottom = team === 'gnomes';

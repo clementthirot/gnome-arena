@@ -1,23 +1,70 @@
 {
-  "$comment": "Cris des créatures tirés des enregistrements de Clément (npm run audio:voices, scripts/audio/voices.ts). sources : fichiers versionnés de scripts/audio/sources/, découpés en cris (segments en secondes, [début, fin], repérés au silencedetect à -70 dB avec 8 ms de marge avant et 40 ms après pour garder attaques et queues). keys : clé du manifeste → source, cris à prendre (numéros de segments, à partir de 1), transposition en demi-tons, méthode (varispeed : rééchantillonnage, hauteur et durée changent ensemble, sans artefact, timbre qui suit la hauteur = créature plus petite ou plus grosse ; rubberband : hauteur seule, durée gardée), maxDuration (s), gainDb (correction de niveau). Sortie : public/audio/voice/<clé>_<n>.mp3, normalisée comme les autres bruitages (convert.ts : moyenne pondérée -20 dB, pic -3 dB, mono 44,1 kHz, micro-fondus).",
+  "$comment": "Cris des créatures tirés des enregistrements de Clément (npm run audio:voices, scripts/audio/voices.ts). sources : fichiers versionnés de scripts/audio/sources/, découpés en cris (segments en secondes, [début, fin], repérés au silencedetect à -70 dB avec 8 ms de marge avant et 40 ms après pour garder attaques et queues). keys : clé du manifeste → source, cris à prendre (numéros de segments, à partir de 1), transposition en demi-tons (une liste : une variante par hauteur et par cri), méthode (varispeed : rééchantillonnage, hauteur et durée changent ensemble, sans artefact, timbre qui suit la hauteur = créature plus petite ou plus grosse ; rubberband : hauteur seule, durée gardée), maxDuration (s), gainDb (correction de niveau). Sortie : public/audio/voice/<clé>_<n>.mp3, normalisée comme les autres bruitages (convert.ts : moyenne pondérée -20 dB, pic -3 dB, mono 44,1 kHz, micro-fondus).",
   "sources": {
     "minions": {
       "file": "sources/sfx-minions.mp3",
       "credit": "Création de Clément (01/12/2026), droits du projet",
       "segments": [
-        [1.403, 1.615],
-        [2.372, 2.776],
-        [4.380, 4.976],
-        [6.240, 6.904],
-        [7.969, 8.264],
-        [9.041, 9.917]
+        [
+          1.403,
+          1.615
+        ],
+        [
+          2.372,
+          2.776
+        ],
+        [
+          4.38,
+          4.976
+        ],
+        [
+          6.24,
+          6.904
+        ],
+        [
+          7.969,
+          8.264
+        ],
+        [
+          9.041,
+          9.917
+        ]
+      ]
+    },
+    "patate": {
+      "file": "sources/patate-raclette.mp3",
+      "credit": "Création de Clément (03/12/2026), droits du projet",
+      "segments": [
+        [
+          0.236,
+          1.62
+        ],
+        [
+          2.08,
+          3.41
+        ],
+        [
+          3.727,
+          4.122
+        ],
+        [
+          4.395,
+          6.75
+        ]
       ]
     }
   },
   "keys": {
     "cry_elf": {
       "source": "minions",
-      "use": [1, 2, 3, 4, 5, 6],
+      "use": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
       "semitones": 7,
       "method": "varispeed",
       "maxDuration": 0.8,
@@ -25,11 +72,34 @@
     },
     "cry_villain": {
       "source": "minions",
-      "use": [1, 2, 3, 4, 5, 6],
+      "use": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
       "semitones": -3,
       "method": "varispeed",
       "maxDuration": 1.1,
       "note": "Vilains : -3 demi-tons. Un peu plus graves et un peu plus lents que les gobelins d'origine (f0 ~190 Hz, centroïde ~1,45 kHz), encore mignons : à -5 et plus, le timbre devient « monstre »."
+    },
+    "mini_patate_drop": {
+      "source": "patate",
+      "use": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "semitones": [
+        3,
+        6
+      ],
+      "method": "varispeed",
+      "maxDuration": 1.4,
+      "note": "Chute d'une mini Patate Raclette : les 4 éléments du son de Clément (repérés au silencedetect à -50 dB), chacun à +3 et +6 demi-tons (plus petite, plus aiguë, plus rapide) : 8 variantes, jamais deux fois la même de suite."
     }
   }
 }

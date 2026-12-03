@@ -218,7 +218,13 @@ const SpawnEffect = z.object({
    * D'où viennent les renforts : des gradins (supporters, défaut) ou de la position du lanceur
    * (invocations d'un héros : soldats de bois, cadeaux sortis de la hotte), avec un petit saut.
    */
-  from: z.enum(['stands', 'source']).default('stands'),
+  from: z.enum(['stands', 'source', 'sky']).default('stands'),
+  /** from: 'sky' : les unités tombent du ciel en pluie, éparpillées autour du point visé (rayon en px de terrain). */
+  spread: z.number().positive().default(60),
+  /** from: 'sky' : hauteur de chute (px) ; à l'atterrissage elles rebondissent et bousculent (effet bowling). */
+  height: z.number().positive().default(170),
+  /** from: 'sky' : écart entre deux chutes (s), pour une vraie averse plutôt qu'un bloc. */
+  stagger: z.number().min(0).default(0.12),
 });
 
 /**
