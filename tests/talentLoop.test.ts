@@ -39,10 +39,11 @@ describe('talents cachés : vote de la journée', () => {
     expect(voteCandidates(empty(), 1, 'goblins', data)[0]).toEqual({ hero: 'glacon', talent: talentList(data, 'glacon')[0] });
   });
 
-  it('le camp qui perd la série reçoit le talent, pour son héros le plus cité ; égalité : le plus de K.O. de la journée', () => {
+  it('le héros le plus cité, tous camps confondus, reçoit le talent ; égalité : le plus de K.O. de la journée (règle du 03/12/2026)', () => {
     const a = arc([{ winners: GNOMES_WIN }]);
-    // Les gobelins perdent 2–3 : les voix des gnomes ne comptent pas.
-    expect(dayAttribution(a, 1, { dj_grelot: 50, patate: 4, gobbo: 9 }, data)).toMatchObject({ team: 'goblins', winner: 'gobbo' });
+    // Les gobelins perdent 2–3, mais le plus voté l'emporte quel que soit son camp.
+    expect(dayAttribution(a, 1, { dj_grelot: 50, patate: 4, gobbo: 9 }, data)).toMatchObject({ team: 'goblins', winner: 'dj_grelot' });
+    expect(dayAttribution(a, 1, { patate: 2, triple_t: 1 }, data).winner).toBe('patate');
     const kills = structuredClone(a);
     kills.episodes[0].heroKills = { patate: 3, gobbo: 1 };
     expect(dayAttribution(kills, 1, { patate: 5, gobbo: 5 }, data).winner).toBe('patate');
@@ -50,15 +51,11 @@ describe('talents cachés : vote de la journée', () => {
     expect(dayAttribution(kills, 1, {}, data)).toMatchObject({ winner: 'patate', noVotes: true });
   });
 
-  it('celui qui vient de débloquer un talent passe son tour : le suivant de son camp le reçoit', () => {
+  it('celui qui vient de débloquer un talent peut le regagner le lendemain s’il reste le plus voté', () => {
     const a = arc([lost('gobbo'), { winners: GNOMES_WIN }]);
     const att = dayAttribution(a, 2, { gobbo: 30, glacon: 2 }, data);
-    expect(att.ranking[0]).toMatchObject({ hero: 'gobbo', excluded: 'justUnlocked' });
-    expect(att.winner).toBe('glacon');
-    // Une journée plus tard, il revient.
-    const later = arc([lost('gobbo'), lost('dj_grelot'), { winners: GNOMES_WIN }]);
-    expect(dayAttribution(later, 3, { gobbo: 30 }, data).winner).toBe('gobbo');
-    expect(nextTalent(later, 3, 'gobbo', data)).toBe(talentList(data, 'gobbo')[1]);
+    expect(att.winner).toBe('gobbo');
+    expect(att.ranking[0].excluded).toBeUndefined();
   });
 
   it('un héros qui a tout débloqué, réserve comprise, n’est plus récompensé', () => {
@@ -74,7 +71,7 @@ describe('talents cachés : vote de la journée', () => {
   });
 
   it('match nul : une manche doit avoir un vainqueur', () => {
-    expect(voteCandidates(empty(), 1, undefined, data)).toEqual([]);
+    expect(voteCandidates(empty(), 1, undefined, data)).toHaveLength(heroes.length);
     expect(() => parseArc({ id: 'loop', title: 'B', heroes, episodes: [{ number: 1, seed: '1', winner: 'draw', duration: 40 }], days: [{ number: 1, score: { gnomes: 0, goblins: 0 } }] }, data)).toThrow(/match nul/);
   });
 

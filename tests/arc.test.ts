@@ -40,9 +40,9 @@ describe('arcs et épisodes', () => {
   });
 
   it('un arc incohérent est refusé', () => {
-    const wrongTeam = structuredClone(sample()) as Record<string, any>;
-    wrongTeam.days[0].unlocked = 'dj_grelot';
-    expect(() => parseArc(wrongTeam, data)).toThrow(/camp vainqueur/);
+    const outsider = structuredClone(sample()) as Record<string, any>;
+    outsider.days[0].unlocked = 'inconnu';
+    expect(() => parseArc(outsider, data)).toThrow(/pas dans l'arc/);
     const wrongScore = structuredClone(sample()) as Record<string, any>;
     wrongScore.days[1].score = { gnomes: 0, goblins: 5 };
     expect(() => parseArc(wrongScore, data)).toThrow(/score/);

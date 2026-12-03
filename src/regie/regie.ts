@@ -415,12 +415,11 @@ function dayBlock(a: Arc, day: Day): HTMLElement {
 function voteSection(a: Arc, day: Day): HTMLElement {
   const d = day.number;
   const s = el('section', { class: 'wide' }, el('h2', {}, `VOTE DU JOUR ${d}`));
-  const loser = day.winner === 'gnomes' ? 'goblins' : 'gnomes';
   s.append(
     el(
       'p',
       {},
-      `Série : ${scoreText(day.score)}. Les ${teamName(loser).toLowerCase()} ont perdu : leur héros le plus cité débloque son talent caché. Clôture du vote : ${a.publishing.voteClose}.`,
+      `Série : ${scoreText(day.score)}. Le héros le plus voté, tous camps confondus, débloque son talent caché (égalité : le plus de K.O. de la journée). Clôture du vote : ${a.publishing.voteClose}.`,
     ),
   );
   const fields = a.publishing.platforms.map((platform) => {
@@ -439,9 +438,9 @@ function voteSection(a: Arc, day: Day): HTMLElement {
   );
   if (count) s.append(el('p', { class: 'muted' }, `${count.comments} commentaire(s) lus, ${count.recognized} citent un héros (une voix par personne et par plateforme).`));
 
-  // Tableau des voix : par plateforme (lecture) et total (modifiable), camp perdant en tête.
+  // Tableau des voix : par plateforme (lecture) et total (modifiable), dans l'ordre de la carte de vote.
   const platforms = Object.keys(count?.byPlatform ?? {});
-  const heroes = [...a.heroes].sort((x, y) => Number(heroTeam(y) === loser) - Number(heroTeam(x) === loser));
+  const heroes = roster.map((r) => r.id);
   const totals = new Map<string, HTMLInputElement>();
   const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Héros'), ...platforms.map((p) => el('th', {}, p)), el('th', {}, 'Total'))));
   const tbody = el('tbody');
@@ -449,18 +448,18 @@ function voteSection(a: Arc, day: Day): HTMLElement {
     const input = numberInput(count?.totals[id] ?? day.votes?.[id] ?? 0);
     totals.set(id, input);
     const team = heroTeam(id) ?? 'gnomes';
-    tbody.append(el('tr', team === loser ? {} : { class: 'muted' }, el('td', { class: team }, `${(roster.find((r) => r.id === id)?.number ?? '?')}. ${heroName(id)}`), ...platforms.map((p) => el('td', {}, String(count!.byPlatform[p][id] ?? 0))), el('td', {}, input)));
+    tbody.append(el('tr', {}, el('td', { class: team }, `${(roster.find((r) => r.id === id)?.number ?? '?')}. ${heroName(id)}`), ...platforms.map((p) => el('td', {}, String(count!.byPlatform[p][id] ?? 0))), el('td', {}, input)));
   }
   table.append(tbody);
   s.append(table);
   const verdict = el('p', {});
   const votes = () => Object.fromEntries(heroes.map((id) => [id, Math.max(0, Math.round(Number(totals.get(id)!.value) || 0))]));
-  // Héros récompensé : la règle (le plus cité du camp perdant), ou le choix du public tous camps confondus.
+  // Héros récompensé : le plus voté, ou un héros imposé à la main (égalité, correction).
   const pick = el('select', {});
-  pick.append(el('option', { value: '' }, `Selon la règle : le plus cité des ${teamName(loser).toLowerCase()}`));
+  pick.append(el('option', { value: '' }, 'Le plus voté'));
   for (const id of a.heroes) pick.append(el('option', { value: id }, `Imposer ${heroName(id)}`));
   const chosen = () => pick.value || undefined;
-  s.append(el('div', { class: 'row' }, el('span', {}, 'Héros récompensé :'), pick, el('span', { class: 'muted' }, 'Le public a désigné un héros de l’autre camp ? L’imposer ici.')));
+  s.append(el('div', { class: 'row' }, el('span', {}, 'Héros récompensé :'), pick, el('span', { class: 'muted' }, 'À changer seulement en cas d’égalité ou de correction.')));
   const update = () => {
     let att: ReturnType<typeof dayAttribution>;
     try {
@@ -469,7 +468,7 @@ function voteSection(a: Arc, day: Day): HTMLElement {
       verdict.replaceChildren(el('strong', {}, `✗ ${(e as Error).message}`));
       return;
     }
-    const why = (c: (typeof att.ranking)[number]) => (c.excluded === 'justUnlocked' ? ' (exclu : vient de débloquer un talent)' : c.excluded === 'noTalentLeft' ? ' (exclu : plus de talent)' : '');
+    const why = (c: (typeof att.ranking)[number]) => (c.excluded === 'noTalentLeft' ? ' (exclu : plus de talent)' : '');
     verdict.replaceChildren(
       el('strong', {}, att.winner ? `→ ${heroName(att.winner)} débloque ${att.chosen ? 'son talent caché (imposé)' : eqLabel(att.ranking.find((c) => c.hero === att.winner)!.talent!)}` : '→ personne à récompenser (tous exclus)'),
       el('div', { class: 'muted' }, att.ranking.map((c) => `${heroName(c.hero)} ${c.votes} voix, ${c.kills} K.O.${why(c)}`).join(' · ')),

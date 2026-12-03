@@ -1,6 +1,6 @@
 // Arcs et épisodes : l'état du feuilleton. Un arc est un fichier JSON versionné.
-// Talents cachés (brief du 30/11/2026) : à chaque épisode officiel, le public vote pour un héros du camp perdant,
-// qui débloque son prochain talent (src/data/talents.json, dans l'ordre) à l'épisode suivant. L'état des talents
+// Talents cachés (brief du 30/11/2026) : à chaque journée, le public vote pour un héros, tous camps confondus (règle
+// de Clément du 03/12/2026 : le plus voté l'emporte), qui débloque son prochain talent (src/data/talents.json, dans l'ordre) à l'épisode suivant. L'état des talents
 // de chaque épisode figé est recopié dans l'arc, avec les événements maître du jeu, pour rejouer à l'identique.
 import { z } from 'zod';
 import gmCatalog from './gmEvents.json';
@@ -136,11 +136,11 @@ export const DaySchema = z.object({
   votes: z.record(id, z.number().int().min(0)).nullable().default(null),
   /** Voix par plateforme puis par héros (contrôle de la régie). */
   byPlatform: z.record(z.string(), z.record(id, z.number().int().min(0))).optional(),
-  /** Héros du camp perdant qui débloque son prochain talent ; null : vote pas encore validé, ou personne à récompenser. */
+  /** Héros le plus voté, qui débloque son prochain talent ; null : vote pas encore validé, ou personne à récompenser. */
   unlocked: id.nullable().default(null),
   /** Vote validé (même sans héros récompensé : tous exclus). */
   closed: z.boolean().default(false),
-  /** Héros récompensé imposé par l'auteur (choix du public tous camps confondus) : peut venir du camp vainqueur. */
+  /** Héros récompensé imposé par l'auteur (égalité, correction à la main) plutôt que le plus voté. */
   chosen: z.boolean().optional(),
 });
 export type Day = z.infer<typeof DaySchema>;
@@ -248,7 +248,6 @@ export function parseArc(input: unknown, data: GameData): Arc {
     if (d.closed && played.length < ROUNDS_PER_DAY) problems.push(`journée ${d.number} : vote validé avant la fin des ${ROUNDS_PER_DAY} manches`);
     if (d.unlocked) {
       if (!arc.heroes.includes(d.unlocked)) problems.push(`journée ${d.number} : ${d.unlocked} n'est pas dans l'arc`);
-      else if (d.winner && !d.chosen && heroTeam(data, d.unlocked) === d.winner) problems.push(`journée ${d.number} : ${d.unlocked} est dans le camp vainqueur de la série`);
     }
   });
   const lastDay = arc.episodes.length ? dayOf(arc.episodes.length) : 0;
@@ -352,21 +351,21 @@ export function excludedFromVote(arc: Arc, d: number): string | undefined {
 export interface Candidate {
   hero: string;
   /** Exclu d'office (vient de débloquer un talent, ou n'en a plus). */
-  excluded?: 'justUnlocked' | 'noTalentLeft';
+  excluded?: 'noTalentLeft';
   /** Talent qu'il débloquerait. */
   talent?: string;
 }
 
-/** Héros du camp donné pour le vote de la journée d, dans l'ordre de l'arc, avec la règle d'exclusion indiquée. */
+/**
+ * Héros candidats au vote de la journée d (tous, ou ceux d'un camp), dans l'ordre de l'arc, avec le talent qu'ils
+ * débloqueraient. Seul un héros qui a tout débloqué est exclu (règle du 03/12/2026 : le plus voté l'emporte).
+ */
 export function voteCandidates(arc: Arc, d: number, team: TeamId | undefined, data: GameData): Candidate[] {
-  if (!team) return [];
-  const just = excludedFromVote(arc, d);
   return arc.heroes
-    .filter((h) => heroTeam(data, h) === team)
+    .filter((h) => !team || heroTeam(data, h) === team)
     .map((hero) => {
       const talent = nextTalent(arc, d, hero, data);
-      const excluded = hero === just ? 'justUnlocked' : !talent ? 'noTalentLeft' : undefined;
-      return { hero, talent, ...(excluded ? { excluded } : {}) } as Candidate;
+      return { hero, talent, ...(!talent ? { excluded: 'noTalentLeft' } : {}) } as Candidate;
     });
 }
 
@@ -617,25 +616,25 @@ export function dayKills(arc: Arc, d: number): Record<string, number> {
 }
 
 export interface Attribution {
-  /** Camp qui a perdu la série : il reçoit le talent. */
+  /** Camp qui a perdu la série (affichage). */
   team: TeamId;
-  /** Héros de ce camp, du plus au moins cité (égalité : le plus de K.O. sur la journée, puis l'ordre de l'arc). */
+  /** Tous les héros, du plus au moins cité (égalité : le plus de K.O. sur la journée, puis l'ordre de l'arc). */
   ranking: (Candidate & { votes: number; kills: number })[];
   /** Le plus cité qui peut recevoir un talent ; absent si tous sont exclus. */
   winner?: string;
   /** Le héros récompensé n'a reçu aucune voix (il l'emporte au départage). */
   noVotes?: boolean;
-  /** Héros imposé par l'auteur (choix du public tous camps confondus), hors règle du camp perdant. */
+  /** Héros imposé par l'auteur (égalité, correction) plutôt que le plus voté. */
   chosen?: boolean;
 }
 
-/** Attribution du talent de la journée d : le héros le plus cité du camp perdant, règle d'exclusion appliquée. */
+/** Attribution du talent de la journée d : le héros le plus cité, tous camps confondus (sauf s'il a tout débloqué). */
 export function dayAttribution(arc: Arc, d: number, votes: Record<string, number>, data: GameData, chosen?: string): Attribution {
   const day = arc.days.find((x) => x.number === d);
   const team = loserOf(day?.winner);
   if (!day || !team) throw new Error(`la journée ${d} n'est pas terminée (${ROUNDS_PER_DAY} manches)`);
   const kills = dayKills(arc, d);
-  const ranking = voteCandidates(arc, d, team, data)
+  const ranking = voteCandidates(arc, d, undefined, data)
     .map((c, order) => ({ ...c, votes: votes[c.hero] ?? 0, kills: kills[c.hero] ?? 0, order }))
     .sort((a, b) => b.votes - a.votes || b.kills - a.kills || a.order - b.order)
     .map(({ order: _order, ...c }) => c);

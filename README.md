@@ -92,9 +92,9 @@ npm run episode -- close                 # fin d'arc ; new-arc --id arc2 pour la
 
 **Journée en 5 manches** (brief du 30/11/2026). Chaque vidéo est une manche qui compte ; le camp qui gagne le plus de
 manches gagne la journée (ex. 3–2). Les talents ne changent qu'entre deux journées. Le vote porte sur toute la
-journée : « Quel héros mérite son talent caché ? Écris son nom ! ». Le camp qui a perdu la série reçoit le talent,
-pour son héros le plus cité (égalité : le plus de K.O. sur la journée). Celui qui vient de débloquer un talent, ou
-qui n'en a plus, passe son tour au profit du suivant de son camp. La révélation se fait en manche 1 du lendemain,
+journée : « Quel héros mérite son talent caché ? Écris son nom ! ». Le héros le plus cité, tous camps confondus,
+reçoit le talent (égalité : le plus de K.O. sur la journée ; règle du 03/12/2026). Seul un héros qui a tout débloqué
+passe son tour. Le menu « Héros récompensé » de la régie (ou `--hero`) permet d'en imposer un autre en cas d'égalité. La révélation se fait en manche 1 du lendemain,
 pendant le dézoom de la scénette (« Hier, les vilains ont perdu 2–3. Vous avez choisi le Grunge ! »).
 
 Chaque héros a une liste ordonnée de 4 talents et 1 ou 2 en réserve (`src/data/talents.json`), débloqués dans

@@ -80,7 +80,9 @@ describe('vote : héros imposé par l’auteur (03/12/2026)', () => {
     const { recordDayVote, dayAttribution, powerOfDay, talentsAt } = await import('../src/data/arc');
     const arc = dayArc(data, [{ winners: ['goblins', 'gnomes', 'goblins', 'gnomes', 'goblins'] }], ['carl', 'triple_t', 'dj_grelot', 'patate', 'glacon', 'gobbo']);
     const votes = { patate: 2, triple_t: 1 };
-    expect(dayAttribution(arc, 1, votes, data).winner).toBe('triple_t');
+    // Règle du 03/12/2026 : le plus voté, tous camps confondus, sans rien imposer.
+    expect(dayAttribution(arc, 1, votes, data).winner).toBe('patate');
+    expect(recordDayVote(arc, 1, votes, data, undefined, 'triple_t').attribution).toMatchObject({ winner: 'triple_t', chosen: true });
     const { arc: next, attribution } = recordDayVote(arc, 1, votes, data, undefined, 'patate');
     expect(attribution).toMatchObject({ winner: 'patate', chosen: true });
     expect(next.days[0].unlocked).toBe('patate');
