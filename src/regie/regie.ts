@@ -11,6 +11,8 @@ import {
   activeGmEvents,
   cancelGmEvent,
   cancelVote,
+  undoableDay,
+  unfreezeDay,
   canCancelVote,
   countDayVotes,
   voteRoster,
@@ -1185,6 +1187,34 @@ function renderTabs(panels: Map<TabId, HTMLElement[]>, badges: Partial<Record<Ta
 }
 
 /**
+ * Retour en arrière après une mauvaise manip : défaire la dernière journée figée (tant que son vote n'est pas validé),
+ * ou annuler le dernier vote validé (tant que la journée suivante n'est pas figée). Une étape à la fois, à rebours.
+ */
+function undoRow(a: Arc, box: HTMLElement): HTMLElement {
+  const row = el('div', { class: 'row' }, el('span', { class: 'muted' }, 'Revenir en arrière :'));
+  const d = undoableDay(a);
+  if (d !== undefined) {
+    const b = button(`↩ Défaire la journée ${d} figée`, async () => {
+      if (!confirm(`Défaire la journée ${d} ? Ses ${dayEpisodes(a, d).length} manche(s) figée(s) sont retirées de l'arc (vidéos déjà rendues à refaire).`)) return;
+      await saveArc(unfreezeDay(a), box, `Journée ${d} défaite : la recomposer puis la figer.`);
+    });
+    b.classList.add('small');
+    row.append(b);
+  }
+  const voted = a.days.filter((x) => x.closed).at(-1);
+  if (voted && canCancelVote(a, voted.number)) {
+    const b = button(`↩ Annuler le vote du jour ${voted.number}${voted.unlocked ? ` (${heroName(voted.unlocked)})` : ''}`, async () => {
+      if (!confirm(`Annuler le vote du jour ${voted.number} ? Il faudra le revalider.`)) return;
+      await saveArc(cancelVote(a, voted.number), box, `Vote du jour ${voted.number} annulé : à revalider.`);
+    });
+    b.classList.add('small');
+    row.append(b);
+  } else if (voted && d !== undefined && d === voted.number + 1) row.append(el('span', { class: 'muted' }, `(pour changer le vote du jour ${voted.number}, défaire d'abord la journée ${d})`));
+  if (row.children.length === 1) row.append(el('span', { class: 'muted' }, 'rien à défaire'));
+  return row;
+}
+
+/**
  * Onglet Publication : la procédure du README en étapes (1 vote de la veille, 2 composer, 3 figer, 4 enregistrer,
  * 5 légendes et heures). Journée figée et complète : son enregistrement passe en tête, avant son vote.
  */
@@ -1218,6 +1248,7 @@ function publicationPanel(a: Arc): { sections: HTMLElement[]; badge?: { text: st
     list.append(li);
   }
   const head = el('section', { class: 'wide steps-box' }, el('h2', {}, 'PROCÉDURE DE PUBLICATION'), list);
+  head.append(undoRow(a, head));
   if (offline) head.append(el('p', { class: 'muted' }, 'Version en ligne : les arcs sont gardés dans ce navigateur (onglet Données pour exporter).'));
   // Étape en cours mise en évidence.
   const now = steps.find((st) => st.state === 'now')?.target;

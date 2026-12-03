@@ -86,6 +86,26 @@ describe('vote : héros imposé par l’auteur (03/12/2026)', () => {
     expect(next.days[0].unlocked).toBe('patate');
     expect(powerOfDay(next, 6, data)?.recipient).toBe('patate');
     expect(talentsAt(next, 6, data).patate?.length).toBe(1);
+    // L'arc enregistré reste valide (relu comme par la régie et la CLI), et l'annulation efface le choix.
+    const { parseArc, cancelVote } = await import('../src/data/arc');
+    const saved = parseArc(JSON.parse(JSON.stringify(next)), data);
+    expect(saved.days[0]).toMatchObject({ unlocked: 'patate', chosen: true });
+    expect(cancelVote(saved, 1).days[0].chosen).toBeUndefined();
     expect(() => dayAttribution(arc, 1, votes, data, 'inconnu')).toThrow();
+  });
+});
+
+describe('retour en arrière (03/12/2026)', () => {
+  it('défaire la journée figée puis annuler le vote de la veille', async () => {
+    const { unfreezeDay, undoableDay, cancelVote, canCancelVote } = await import('../src/data/arc');
+    const arc = dayArc(data, [{ winners: GNOMES_WIN, unlocked: 'patate' }, { winners: GNOMES_WIN }]);
+    expect(undoableDay(arc)).toBe(2);
+    expect(canCancelVote(arc, 1)).toBe(false);
+    const back = unfreezeDay(arc);
+    expect(back.episodes).toHaveLength(5);
+    expect(back.days.map((d) => d.number)).toEqual([1]);
+    expect(undoableDay(back)).toBeUndefined();
+    expect(() => unfreezeDay(back)).toThrow();
+    expect(cancelVote(back, 1).days[0].closed).toBe(false);
   });
 });

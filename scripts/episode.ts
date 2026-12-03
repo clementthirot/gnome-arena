@@ -11,6 +11,7 @@
 //                                           par plateforme), affiche voix par héros et par plateforme ; --yes pour
 //                                           valider (sinon rien n'est écrit) ; --hero patate impose le héros récompensé
 //                                           (choix du public tous camps confondus, hors règle du camp perdant)
+//   unplan                                  défait la dernière journée figée (tant que son vote n'est pas validé)
 //   unvote [--day 2]                        annule le dernier vote validé (tant que la journée suivante n'a pas commencé)
 //   gm     --event malediction --hero carl  déclenche un événement maître du jeu sur la prochaine journée
 //   new-arc --id arc2 --title "..." [--heroes carl,triple_t,...] [--theme noel]   (refusé tant qu'un arc est ouvert)
@@ -32,6 +33,8 @@ import {
   activeGmEvents,
   arcHeroes,
   cancelVote,
+  undoableDay,
+  unfreezeDay,
   countDayVotes,
   voteRoster,
   dayAttribution,
@@ -249,6 +252,14 @@ function unvote() {
   console.log(`Vote du jour ${day.number} annulé${before ? ` : ${heroName(before)} ne débloque plus de talent` : ''}.`);
 }
 
+function unplan() {
+  const arc = loadArc();
+  const d = undoableDay(arc);
+  if (d === undefined) throw new Error(arc.episodes.length ? 'le vote de la dernière journée est validé : npm run episode -- unvote d’abord' : 'aucune journée figée');
+  saveArc(parseArc(unfreezeDay(arc), data));
+  console.log(`Journée ${d} défaite : ses manches sont retirées de l'arc (à recomposer puis refiger).`);
+}
+
 function gm() {
   const arc = loadArc();
   const event = opt('event');
@@ -284,7 +295,7 @@ function close() {
   console.log(`Arc ${arc.id} clos après ${arc.days.length} journée(s) (${arc.episodes.length} manches).`);
 }
 
-const commands: Record<string, () => void> = { status, scout, plan, vote, unvote, gm, 'new-arc': newArc, close };
+const commands: Record<string, () => void> = { status, scout, plan, unplan, vote, unvote, gm, 'new-arc': newArc, close };
 try {
   if (!commands[command]) throw new Error(`commande inconnue : ${command} (commandes : ${Object.keys(commands).join(', ')})`);
   commands[command]();

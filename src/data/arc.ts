@@ -140,6 +140,8 @@ export const DaySchema = z.object({
   unlocked: id.nullable().default(null),
   /** Vote validé (même sans héros récompensé : tous exclus). */
   closed: z.boolean().default(false),
+  /** Héros récompensé imposé par l'auteur (choix du public tous camps confondus) : peut venir du camp vainqueur. */
+  chosen: z.boolean().optional(),
 });
 export type Day = z.infer<typeof DaySchema>;
 
@@ -246,7 +248,7 @@ export function parseArc(input: unknown, data: GameData): Arc {
     if (d.closed && played.length < ROUNDS_PER_DAY) problems.push(`journée ${d.number} : vote validé avant la fin des ${ROUNDS_PER_DAY} manches`);
     if (d.unlocked) {
       if (!arc.heroes.includes(d.unlocked)) problems.push(`journée ${d.number} : ${d.unlocked} n'est pas dans l'arc`);
-      else if (d.winner && heroTeam(data, d.unlocked) === d.winner) problems.push(`journée ${d.number} : ${d.unlocked} est dans le camp vainqueur de la série`);
+      else if (d.winner && !d.chosen && heroTeam(data, d.unlocked) === d.winner) problems.push(`journée ${d.number} : ${d.unlocked} est dans le camp vainqueur de la série`);
     }
   });
   const lastDay = arc.episodes.length ? dayOf(arc.episodes.length) : 0;
@@ -669,7 +671,30 @@ export function recordDayVote(arc: Arc, d: number, votes: Record<string, number>
   if (byPlatform) target.byPlatform = structuredClone(byPlatform);
   target.unlocked = attribution.winner ?? null;
   target.closed = true;
+  if (attribution.chosen) target.chosen = true;
+  else delete target.chosen;
   return { arc: next, attribution };
+}
+
+/**
+ * Dernière journée figée qu'on peut défaire (mauvaise manip) : ses manches sont retirées de l'arc, tant que son vote
+ * n'est pas validé (l'annuler d'abord). Rend son numéro, ou undefined.
+ */
+export function undoableDay(arc: Arc): number | undefined {
+  const last = arc.episodes.at(-1);
+  if (!last) return undefined;
+  const d = dayOf(last.number);
+  return arc.days.find((x) => x.number === d)?.closed ? undefined : d;
+}
+
+/** Copie de l'arc sans les manches de sa dernière journée figée (ni son bilan) : à recomposer et refiger. */
+export function unfreezeDay(arc: Arc): Arc {
+  const d = undoableDay(arc);
+  if (d === undefined) throw new Error(arc.episodes.length ? 'le vote de la dernière journée est validé : l’annuler d’abord' : 'aucune journée figée');
+  const next = structuredClone(arc);
+  next.episodes = next.episodes.filter((e) => dayOf(e.number) !== d);
+  next.days = next.days.filter((x) => x.number !== d);
+  return next;
 }
 
 /** Le vote de la journée d peut être annulé tant que la journée suivante n'a pas commencé. */
@@ -684,6 +709,7 @@ export function cancelVote(arc: Arc, d: number): Arc {
   const next = structuredClone(arc);
   const target = next.days.find((x) => x.number === d)!;
   Object.assign(target, { votes: null, unlocked: null, closed: false });
+  delete target.chosen;
   delete target.byPlatform;
   return next;
 }
