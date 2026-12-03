@@ -37,7 +37,12 @@ La régie liste tous les emplacements (section Mécaniques du jeu, catégories S
 ## Catégories et emplacements
 
 - **Musiques** (`music`) : `combat_chip`, `combat_metal` (boucles de combat, choisies par
-  `staging.combatMusic` du manifeste visuel), `music_box` (scénette d'ouverture, coupée net à l'impact).
+  `staging.combatMusic` du manifeste visuel), `music_box` (scénette d'ouverture, coupée net à l'impact),
+  `victory_gnomes` / `victory_goblins` (thèmes de victoire de Clément, celui du camp gagnant).
+- **Fin de combat** : au dernier K.O., la musique de combat descend à 35 % en 0,5 s (elle passe sous la foule
+  pendant le ralenti) ; avec le bandeau « VICTOIRE DES … », le thème du gagnant monte en 2 s (volume 0,7, musique
+  d'accompagnement) pendant que la musique de combat s'éteint en 2,5 s (`Sound.victory`, `Sound.fadeMusic`). Match
+  nul : la musique de combat s'éteint en 2 s.
 - **Interface et jingles** (`ui`) : `fanfare`, `drumroll` (section `music` du manifeste, mais jingles : pas de
   ducking), `beep`, `gong`, `tick`, `ding`, `announce` (bandeau d'annonce), `badge_in` (badge du type de vidéo),
   `vote_pop` (carte de vote qui apparaît), `gift_open` (cadeau qui s'ouvre sur un héros).
@@ -111,6 +116,24 @@ pour les visuels : seuls les emplacements cités changent.
 ```json
 "audio": { "music": { "combat_metal": { "files": ["noel/riff.mp3"], "source": "…" } } }
 ```
+
+## Musiques de Clément (`npm run audio:music`)
+
+Déposer le morceau dans `scripts/audio/sources/` sous le nom attendu, puis lancer `npm run audio:music` (ffmpeg
+requis : à faire dans le cloud, le PC de Clément n'en a pas) :
+
+| Source | Fichier produit | Emplacements |
+| --- | --- | --- |
+| `musique-combat.mp3` | `public/audio/music/combat_fond.mp3` | `combat_chip`, `combat_metal` |
+| `musique-victoire-lutins.mp3` | `public/audio/music/victoire_lutins.mp3` | `victory_gnomes` |
+| `musique-victoire-vilains.mp3` | `public/audio/music/victoire_vilains.mp3` | `victory_goblins` |
+
+(.wav, .ogg, .m4a ou .flac marchent aussi.) Le script prépare chaque morceau comme la première musique de combat :
+stéréo 44,1 kHz, MP3 160 kb/s sans métadonnées ni pochette, silences de tête et de queue coupés, fondus de 10 et
+40 ms contre les clics, sonie intégrée ramenée à −18,7 LUFS par un gain linéaire (crête vraie ≤ −2 dBTP), puis
+écrit le chemin et la source dans `audio.manifest.json`. Le niveau étant celui de la première musique, l'équilibre
+du mix (plus bas) ne bouge pas. Musique de combat actuelle : « music fond 2 » (03/12/2026, 177 s, −15,4 LUFS à
+l'origine, gain −2,9 dB).
 
 ## Formats
 

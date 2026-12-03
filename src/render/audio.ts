@@ -86,7 +86,7 @@ const GROUPS: Partial<Record<SoundKind, { name: string; gap: number }>> = {
   cry_villain: { name: 'cry', gap: 500 },
 };
 
-type MusicSlot = 'combat_chip' | 'combat_metal' | 'music_box' | 'fanfare' | 'drumroll';
+type MusicSlot = 'combat_chip' | 'combat_metal' | 'music_box' | 'fanfare' | 'drumroll' | 'victory_gnomes' | 'victory_goblins';
 
 /** Forçage de la page d'écoute : le synthé seul, ou un fichier précis. */
 type Force = { synth: true } | { file: string } | null;
@@ -107,6 +107,11 @@ export class Sound {
   private lastVariant = new Map<string, number>();
   private musicSource: AudioBufferSourceNode | null = null;
   private boxSource: AudioBufferSourceNode | null = null;
+  /** Volume propre de la musique de combat (fichier), pour les fondus de fin de combat. */
+  private musicFade: GainNode | null = null;
+  /** Thème de victoire en cours et son volume propre (coupés par stopMusic ou par le combat suivant). */
+  private victorySource: AudioBufferSourceNode | null = null;
+  private victoryFade: GainNode | null = null;
   private noise!: AudioBuffer;
   private musicTimer: number | null = null;
   /** Musique demandée avant la fin du chargement de son fichier (annulée par stopMusic). */
@@ -618,6 +623,10 @@ export class Sound {
       if (kind === 'sfx') this.voice(name as SoundKind, true);
       else if (name === 'fanfare') this.fanfare(true);
       else if (name === 'drumroll') this.drumroll(2.5, true);
+      else if (name === 'victory_gnomes' || name === 'victory_goblins') {
+        this.stopMusic();
+        this.victory(name === 'victory_gnomes' ? 'gnomes' : 'goblins', true);
+      }
       else {
         this.stopMusic();
         if (name === 'music_box') this.musicBox(true);
@@ -648,6 +657,59 @@ export class Sound {
     });
   }
 
+  /** Rampe douce d'un volume propre (fondu), depuis sa valeur du moment. */
+  private ramp(g: GainNode, to: number, seconds: number): void {
+    const t = this.ctx!.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(to, t + Math.max(0.01, seconds));
+  }
+
+  /**
+   * Baisse (ou remonte) la musique de combat jusqu'à `level` (0-1) en `seconds` ; à 0, elle s'arrête une fois le
+   * fondu fini. Dernier K.O. : elle passe sous la foule pendant le ralenti, avant le fondu vers le thème de victoire.
+   */
+  fadeMusic(level: number, seconds: number): void {
+    if (!this.ctx) return;
+    if (!this.musicSource || !this.musicFade) {
+      if (level <= 0) this.stopMusic();
+      return;
+    }
+    this.ramp(this.musicFade, level, seconds);
+    if (level > 0) return;
+    const src = this.musicSource;
+    src.stop(this.ctx.currentTime + seconds + 0.05);
+    this.musicSource = null;
+    this.musicFade = null;
+  }
+
+  /**
+   * Thème de victoire du camp gagnant (fichiers de Clément, music.victory_gnomes / victory_goblins), en fondu
+   * enchaîné : il monte en `fadeIn` s pendant que la musique de combat s'éteint en `fadeOut` s. Mixé en fond
+   * (volume de l'emplacement). Pas de repli synthétisé : sans fichier, la musique de combat s'éteint seule.
+   */
+  victory(team: 'gnomes' | 'goblins', always = false, fadeIn = 2, fadeOut = 2.5): void {
+    if ((!always && (!this.ready || this.muted)) || !this.ctx) return;
+    this.stopVictory();
+    const g = this.ctx.createGain();
+    g.gain.value = 0;
+    g.connect(this.bus.music);
+    this.victorySource = this.musicSample(team === 'gnomes' ? 'victory_gnomes' : 'victory_goblins', g);
+    if (this.victorySource) {
+      this.victoryFade = g;
+      this.ramp(g, 1, fadeIn);
+    } else g.disconnect();
+    this.fadeMusic(0, fadeOut);
+  }
+
+  /** Coupe le thème de victoire (nouveau combat, retour en arrière dans la régie). */
+  stopVictory(): void {
+    this.victorySource?.stop();
+    this.victorySource = null;
+    this.victoryFade?.disconnect();
+    this.victoryFade = null;
+  }
+
   /** Fanfare d'intro : quelques notes carrées, façon 16 bits. */
   fanfare(always = false): void {
     if (!always && (!this.ready || this.muted)) return;
@@ -672,8 +734,15 @@ export class Sound {
   startMusic(style: 'chip' | 'metal' = 'chip', always = false): void {
     if ((!always && !this.ready) || !this.ctx || this.musicTimer !== null || this.musicSource || this.musicPending) return;
     const slot = style === 'metal' ? 'combat_metal' : 'combat_chip';
-    this.musicSource = this.musicSample(slot, this.bus.music);
-    if (this.musicSource) return;
+    this.stopVictory();
+    const fade = this.ctx.createGain();
+    fade.connect(this.bus.music);
+    this.musicSource = this.musicSample(slot, fade);
+    if (this.musicSource) {
+      this.musicFade = fade;
+      return;
+    }
+    fade.disconnect();
     // Fichier déclaré mais pas encore décodé (combat lancé tout de suite : skipIntro, seek) : on l'attend plutôt que
     // de lancer le synthé, qui resterait ensuite tout le combat. Le synthé ne joue que si le fichier a échoué.
     const files = this.config.music[slot]?.files ?? [];
@@ -875,6 +944,8 @@ export class Sound {
     this.musicTimer = null;
     this.musicSource?.stop();
     this.musicSource = null;
+    this.musicFade = null;
+    this.stopVictory();
     this.cutMusicBox();
   }
 }

@@ -12,23 +12,23 @@
   "music": {
     "combat_chip": {
       "files": [
-        "music/christmas_arena.mp3"
+        "music/combat_fond.mp3"
       ],
       "volume": 1,
       "loop": true,
-      "note": "Boucle de combat du thème de base (chiptune, 128 bpm). Thème de fond « christmas arena » de Clément : présent en continu, au niveau du tapis de coups ou un peu au-dessus (bus musique 1, voir docs/audio.md).",
+      "note": "Boucle de combat du thème de base (chiptune, 128 bpm). Thème de fond « music fond 2 » de Clément (03/12/2026) : présent en continu, au niveau du tapis de coups ou un peu au-dessus (bus musique 1, voir docs/audio.md).",
       "category": "music",
-      "source": "Composée et fournie par Clément (01/12/2026), droits du projet. Normalisée −18 LUFS, silence de tête coupé."
+      "source": "Composée et fournie par Clément (03/12/2026, « music fond 2 »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
     },
     "combat_metal": {
       "files": [
-        "music/christmas_arena.mp3"
+        "music/combat_fond.mp3"
       ],
       "volume": 1,
       "loop": true,
-      "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël). Thème de fond « christmas arena » de Clément : présent en continu, au niveau du tapis de coups ou un peu au-dessus (bus musique 1, voir docs/audio.md).",
+      "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël). Thème de fond « music fond 2 » de Clément (03/12/2026) : présent en continu, au niveau du tapis de coups ou un peu au-dessus (bus musique 1, voir docs/audio.md).",
       "category": "music",
-      "source": "Composée et fournie par Clément (01/12/2026), droits du projet. Normalisée −18 LUFS, silence de tête coupé."
+      "source": "Composée et fournie par Clément (03/12/2026, « music fond 2 »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
     },
     "music_box": {
       "files": [],
@@ -37,6 +37,26 @@
       "note": "Boîte à musique de la scénette d'ouverture, coupée net à l'impact.",
       "category": "music",
       "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+    },
+    "victory_gnomes": {
+      "files": [
+        "music/victoire_lutins.mp3"
+      ],
+      "volume": 0.7,
+      "loop": false,
+      "note": "Thème de victoire des lutins (Clément, 03/12/2026) : quand les lutins gagnent, il monte en 2 s avec le bandeau « VICTOIRE DES LUTINS ! » pendant que la musique de combat s'éteint en 2,5 s (elle est déjà passée à 35 % au dernier K.O.). Volume 0,7 : musique d'accompagnement, sous la foule.",
+      "category": "music",
+      "source": "Composée et fournie par Clément (03/12/2026, « victory theme lutin »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
+    },
+    "victory_goblins": {
+      "files": [
+        "music/victoire_vilains.mp3"
+      ],
+      "volume": 0.7,
+      "loop": false,
+      "note": "Thème de victoire des vilains (Clément, 03/12/2026) : quand les vilains gagnent, il monte en 2 s avec le bandeau « VICTOIRE DES VILAINS ! » pendant que la musique de combat s'éteint en 2,5 s (elle est déjà passée à 35 % au dernier K.O.). Volume 0,7 : musique d'accompagnement, sous la foule.",
+      "category": "music",
+      "source": "Composée et fournie par Clément (03/12/2026, « victory theme vilain »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
     },
     "fanfare": {
       "files": [],
