@@ -212,8 +212,9 @@ export function spawnReinforcements(b: Battle, effect: Extract<EffectDef, { type
       const unitId = effect.units[team];
       if (!unitId) continue;
       const def = unitDef(b, unitId);
-      const cx = ctx.x;
-      const cy = ctx.y;
+      // Autour du lanceur (le plan reste sur lui pendant la pluie), sinon du point visé.
+      const cx = ctx.source?.x ?? ctx.x;
+      const cy = ctx.source?.y ?? ctx.y;
       for (let i = 0; i < effect.count; i++) {
         const dx = b.rng.range(-effect.spread, effect.spread);
         const dy = b.rng.range(-effect.spread * 0.6, effect.spread * 0.6);

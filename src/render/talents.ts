@@ -31,6 +31,8 @@ interface Active {
   castAt: number;
   /** Durée du talent une fois parti (0 : instantané). */
   lasts: number;
+  /** Couleur des bulles d'un talent bouillant (staging.talent.boil). */
+  boil?: number;
   /** Fin de l'effet, connue au déclenchement. */
   endAt?: number;
 }
@@ -38,7 +40,11 @@ interface Active {
 /** Durée d'un talent qui dure (bonus, glissade) ; 0 pour un effet instantané. */
 export function talentDuration(effects: readonly EffectDef[]): number {
   let d = 0;
-  for (const e of effects) if (e.type === 'buff' || e.type === 'roll') d = Math.max(d, e.duration);
+  for (const e of effects) {
+    if (e.type === 'buff' || e.type === 'roll') d = Math.max(d, e.duration);
+    // Pluie d'invocations : le talent dure le temps que tombent toutes les unités (barre d'énergie qui se vide).
+    if (e.type === 'spawn' && e.from === 'sky') d = Math.max(d, (e.count - 1) * e.stagger + 0.4);
+  }
   return d;
 }
 
@@ -67,15 +73,18 @@ export class TalentFx {
       const ability = u?.abilities.find((a) => a.id === e.ability);
       if (!u || !ability?.special) return;
       const prep = e.windup ?? 0;
-      this.active.set(`${e.unit}:${e.ability}`, { unit: e.unit, castAt: now + prep, lasts: talentDuration(ability.special.effects) });
-      this.requestZoom(u, ability.id, now, prep);
+      const lasts = talentDuration(ability.special.effects);
+      const boil = manifest.staging.talent.boil[ability.id];
+      this.active.set(`${e.unit}:${e.ability}`, { unit: e.unit, castAt: now + prep, lasts, ...(boil ? { boil: Number.parseInt(boil.slice(1), 16) } : {}) });
+      // Talent bouillant : le plan reste sur le héros jusqu'à la fin de son énergie.
+      this.requestZoom(u, ability.id, now, prep, boil ? lasts : 0);
     } else if (e.type === 'cast') {
       const a = this.active.get(`${e.unit}:${e.ability}`);
       if (a && a.endAt === undefined) a.endAt = now + a.lasts;
     }
   }
 
-  private requestZoom(u: Unit, talentId: string, now: number, prep: number): void {
+  private requestZoom(u: Unit, talentId: string, now: number, prep: number, lasts = 0): void {
     const cfg = manifest.staging.talent;
     const rank = this.ctx.rank(u, talentId);
     const busy = this.shot && now < this.shot.until;
@@ -84,8 +93,9 @@ export class TalentFx {
     if (!busy && now < this.nextZoomAt) return;
     const sprite = this.ctx.sprite(u.index);
     if (!sprite) return;
-    const hold = prep + cfg.after;
-    if (!this.ctx.zoom(() => ({ x: sprite.x, y: sprite.y - sprite.displayHeight * 0.4 }), hold, cfg.zoom)) return;
+    const hold = prep + Math.max(cfg.after, lasts);
+    // Talent bouillant : plan plus serré, le héros et la pluie autour de lui remplissent l'écran.
+    if (!this.ctx.zoom(() => ({ x: sprite.x, y: sprite.y - sprite.displayHeight * 0.4 }), hold, lasts ? Math.min(3, cfg.zoom * 1.35) : cfg.zoom)) return;
     this.shot = { unit: u.index, rank, until: now + hold };
     this.nextZoomAt = now + hold + cfg.minGap;
   }
@@ -121,6 +131,7 @@ export class TalentFx {
       const ry = Math.max(sprite.displayHeight * 0.6, 44);
       const pulse = 0.5 + 0.5 * Math.sin(wall * (preparing ? 14 : 8));
       g.fillStyle(color, (preparing ? 0.22 : 0.14) + pulse * 0.1).fillEllipse(sprite.x, sprite.y - 4, rx * 2.2, ry * 0.5);
+      if (a.boil !== undefined) boil(sg, a.boil, sprite.x, sprite.y, rx, ry, wall, i);
       const sparks = preparing ? 10 : 7;
       for (let k = 0; k < sparks; k++) {
         const ang = wall * (preparing ? 4 : 2.4) + (k / sparks) * Math.PI * 2;
@@ -138,5 +149,31 @@ export class TalentFx {
     for (const i of this.bars) if (!bars.has(i)) this.ctx.energy(i, undefined);
     for (const [i, frac] of bars) this.ctx.energy(i, frac);
     this.bars = new Set(bars.keys());
+  }
+}
+
+/**
+ * Effet bouillant : bulles en pixels de 4 px (contour noir, reflet blanc) qui naissent aux pieds du héros, montent en
+ * grossissant le long de son corps et éclatent en haut, en boucle. Purement décoratif, réglé sur l'horloge murale.
+ */
+function boil(g: Phaser.GameObjects.Graphics, color: number, x: number, feet: number, rx: number, ry: number, wall: number, seed: number): void {
+  const n = 12;
+  for (let k = 0; k < n; k++) {
+    const period = 0.9 + ((k * 37 + seed * 13) % 7) * 0.08;
+    const t = (wall / period + k / n) % 1;
+    const side = Math.sin(k * 2.3 + seed) * rx * 0.9;
+    const bx = Math.round((x + side + Math.sin(wall * 5 + k) * 6) / 4) * 4;
+    const by = Math.round((feet - t * ry * 2.1) / 4) * 4;
+    if (t > 0.88) {
+      // Éclat : quatre gouttes qui s'écartent.
+      const r = 8 + (t - 0.88) * 120;
+      g.fillStyle(color, 1);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillRect(bx + dx * r - 2, by + dy * r - 2, 4, 4);
+      continue;
+    }
+    const size = 8 + Math.round(t * 3) * 4;
+    g.fillStyle(0x000000, 1).fillRect(bx - size / 2 - 4, by - size / 2 - 4, size + 8, size + 8);
+    g.fillStyle(color, 1).fillRect(bx - size / 2, by - size / 2, size, size);
+    g.fillStyle(0xffffff, 1).fillRect(bx - size / 2, by - size / 2, 4, 4);
   }
 }

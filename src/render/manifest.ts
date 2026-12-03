@@ -229,6 +229,11 @@ const StagingSchema = z.object({
       minGap: z.number().min(0).default(4),
       /** Couleur de l'aura. */
       aura: color.default('#ffe14a'),
+      /**
+       * Talents « bouillants » (Clément, 03/12/2026, Patate Raclette) : bulles de fromage fondu qui montent et éclatent
+       * autour du héros pendant tout le talent, dans la couleur donnée ; le zoom reste sur lui tant qu'il a de l'énergie.
+       */
+      boil: z.record(z.string(), color).default({ t_mini_patates: '#ffa424' }),
     })
     .default({}),
   camera: z.object({
@@ -361,10 +366,13 @@ const StagingSchema = z.object({
       powerMs: z.number().positive().default(2300),
       /** Votes de la veille avant l'attribution (Clément, 03/12/2026) : tableau rapide, puis focus sur le gagnant. */
       votesTitle: z.string().default('VOS VOTES :'),
-      votesMs: z.number().positive().default(1500),
+      votesMs: z.number().positive().default(1700),
       focusMs: z.number().positive().default(380),
       /** Fond de l'écran uni (sinon l'aplat du thème, staging.reveal.textBacking). */
       background: z.string().optional(),
+      /** Couleur du texte, et de la phrase forte (dernière phrase, nom du pouvoir, gagnant du vote). */
+      textColor: z.string().default('#ffffff'),
+      accentColor: z.string().default('#ffe14a'),
       /** Son de chaque phrase, et de l'apparition du pouvoir. */
       lineSound: z.string().default('heavy'),
       powerSound: z.string().default('ding'),

@@ -218,6 +218,12 @@
     ],
     "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#ooh)"
   },
+  "powerup": {
+    "files": [
+      "sfx/powerup_1.mp3"
+    ],
+    "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#powerup)"
+  },
   "roll": {
     "files": [
       "sfx/roll_1.mp3"

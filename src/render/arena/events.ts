@@ -55,6 +55,8 @@ export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
   twist: (e) => (e.lever === 'incident' ? undefined : e.phase === 'warn' ? 'ooh' : 'cheer'),
   // Préparation d'un talent caché (aura et zoom, voir talents.ts).
   special: (e) => (e.talent ? 'talent_charge' : undefined),
+  // Déclenchement d'un talent (pouvoir voté) : le power-up, pendant le focus sur le héros (Clément, 03/12/2026).
+  cast: (e, battle) => (battle.units[e.unit]?.abilities.find((a) => a.id === e.ability)?.talent ? 'powerup' : undefined),
   // Héros K.O. : le son du K.O. et la foule ; une troupe : le cri de son camp (lutins aigus, vilains graves),
   // au plus un toutes les 0,5 s (groupe « cry » de audio.ts).
   death: (e, battle) => {

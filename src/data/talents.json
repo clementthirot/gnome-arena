@@ -129,7 +129,7 @@
         "cooldown": 16,
         "maxUses": 1,
         "effects": [
-          { "type": "spawn", "units": { "goblins": "mini_patate" }, "count": 6, "team": "self", "from": "sky", "spread": 55, "height": 170, "stagger": 0.28 }
+          { "type": "spawn", "units": { "goblins": "mini_patate" }, "count": 6, "team": "self", "from": "sky", "spread": 60, "height": 170, "stagger": 0.5 }
         ]
       }
     }

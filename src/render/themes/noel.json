@@ -3309,7 +3309,10 @@
       },
       "concept": {
         "enabled": true,
-        "fromDay": 3
+        "fromDay": 3,
+        "background": "#ffffff",
+        "textColor": "#141420",
+        "accentColor": "#d83b3b"
       }
     }
   }

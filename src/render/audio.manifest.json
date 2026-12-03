@@ -444,6 +444,17 @@
       "note": "Préparation d'un talent caché (aura et zoom sur le héros, au moins 1 s).",
       "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#talent_charge)"
     },
+    "powerup": {
+      "files": [
+        "sfx/powerup_1.mp3"
+      ],
+      "volume": 0.9,
+      "category": "sfx",
+      "pitch": 0.02,
+      "max": 1,
+      "note": "Déclenchement d'un pouvoir voté (talent caché), avec le focus sur le héros.",
+      "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#powerup)"
+    },
     "meteor_fall": {
       "files": [
         "sfx/meteor_fall_1.mp3",

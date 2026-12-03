@@ -275,7 +275,7 @@ function playConcept(ctx: OpeningContext): void {
   const step = 170;
   const top = SAFE.centerY - ((cfg.lines.length - 1) * step) / 2;
   const lines = cfg.lines.map((text, i) => {
-    const t = scene.add.text(CX, top + i * step, text, textStyle(TEXT.XL, i === cfg.lines.length - 1 ? CHARTE.palette.accent : '#ffffff', { align: 'center' })).setOrigin(0.5).setDepth(d + 1);
+    const t = scene.add.text(CX, top + i * step, text, textStyle(TEXT.XL, i === cfg.lines.length - 1 ? cfg.accentColor : cfg.textColor, { align: 'center' })).setOrigin(0.5).setDepth(d + 1);
     if (t.width > SAFE.centered.w) t.setScale(SAFE.centered.w / t.width);
     t.setVisible(i === 0);
     return t;
@@ -305,12 +305,12 @@ function playConcept(ctx: OpeningContext): void {
       const picScale = pic ? Math.max(1, Math.floor(400 / pic.height)) : 1;
       pic?.setScale(picScale);
       const intro = scene.add
-        .text(CX, 0, fill(cfg.powerIntro, { hero: power.name }), textStyle(TEXT.L, '#ffffff', { align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 12 }))
+        .text(CX, 0, fill(cfg.powerIntro, { hero: power.name }), textStyle(TEXT.L, cfg.textColor, { align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 12 }))
         .setOrigin(0.5, 0)
         .setDepth(d + 1)
         .setVisible(false);
       const name = scene.add
-        .text(CX, 0, power.label, textStyle(TEXT.XL, CHARTE.palette.accent, { align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 10 }))
+        .text(CX, 0, power.label, textStyle(TEXT.XL, cfg.accentColor, { align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 10 }))
         .setOrigin(0.5, 0)
         .setDepth(d + 1)
         .setVisible(false);
@@ -378,9 +378,69 @@ function playConcept(ctx: OpeningContext): void {
     brawlCard(ctx);
     const unit = power?.unit;
     const sprite = unit ? ctx.spriteOf(unit.index) : undefined;
-    if (unit && sprite) scene.time.delayedCall(300, () => newTag(ctx, unit, sprite));
+    if (unit && sprite) scene.time.delayedCall(250, () => starPin(ctx, unit, sprite, d - 40));
   });
   scene.time.delayedCall(end + 700, () => ctx.go());
+}
+
+/** Étoile en pixels (9 × 9, contour noir, jaune, reflet blanc), dessinée une fois. */
+function starTexture(scene: Phaser.Scene): string {
+  const key = 'ui_power_star';
+  if (scene.textures.exists(key)) return key;
+  const rows = ['....#....', '...#y#...', '...#y#...', '####yw###', '#yyyyyyy#', '.#yyyyy#.', '..#yyy#..', '.#yy#yy#.', '.##...##.'];
+  const canvas = document.createElement('canvas');
+  canvas.width = 9;
+  canvas.height = rows.length;
+  const c = canvas.getContext('2d')!;
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      c.fillStyle = ch === '#' ? '#000000' : ch === 'w' ? '#ffffff' : '#ffe14a';
+      c.fillRect(x, y, 1, 1);
+    }),
+  );
+  scene.textures.addCanvas(key, canvas);
+  return key;
+}
+
+/**
+ * Étoile du pouvoir (Clément, 03/12/2026) : à l'ouverture sur l'arène, une grosse étoile tombe en tournoyant sur le
+ * héros qui a reçu le pouvoir et se pose au-dessus de son nom, où elle reste tout le combat (jusqu'à son K.O.).
+ */
+function starPin(ctx: OpeningContext, unit: Unit, sprite: Phaser.GameObjects.Sprite, uiDepth: number): void {
+  const { scene } = ctx;
+  // Sous l'interface (caméra de jeu) : l'étoile suit le héros quand la caméra zoome.
+  const star = scene.add.image(sprite.x, sprite.y, starTexture(scene)).setDepth(9805).setOrigin(0.5, 1).setScale(24).setAlpha(0).setAngle(-200);
+  const place = () => {
+    const view = scene.cameras.main.worldView;
+    const half = star.displayWidth / 2 + 8;
+    star.x = Phaser.Math.Clamp(sprite.x, view.x + half, view.right - half);
+    star.y = sprite.y - sprite.displayHeight * 0.8 - 66;
+  };
+  place();
+  sound.play('whoosh');
+  scene.tweens.add({ targets: star, scale: 7, angle: 0, alpha: 1, duration: 420, ease: 'Back.easeOut' });
+  scene.time.delayedCall(420, () => {
+    sound.play('ding');
+    const cam = scene.cameras.main;
+    confetti(scene, (star.x - cam.worldView.x) * cam.zoom, (star.y - cam.worldView.y) * cam.zoom, uiDepth);
+    scene.tweens.add({ targets: star, scaleY: { from: 5.5, to: 7 }, duration: 220, ease: 'Back.easeOut' });
+  });
+  let bob = 0;
+  const follow = (_t?: number, delta = 0) => {
+    if (!star.active) return;
+    if (unit.state === 'dead') {
+      scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow);
+      scene.tweens.add({ targets: star, alpha: 0, duration: 300, onComplete: () => star.destroy() });
+      return;
+    }
+    bob += delta;
+    place();
+    // Petit flottement une fois posée.
+    if (bob > 420) star.y += Math.sin(bob / 190) * 6;
+  };
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
 }
 
 /** « BAGARRE GÉNÉRALE ! » seul (panneau en pain d'épice s'il existe, sinon étiquette), avec le gong. */
@@ -419,47 +479,58 @@ function resolvePower(ctx: OpeningContext) {
 }
 
 /**
- * Tableau des votes de la veille (écran concept) : titre, puis une ligne par héros (portrait, nom dans la couleur
- * de son camp, voix), le gagnant en tête et en jaune. Rend les objets et la place du portrait du gagnant.
+ * Tableau des votes de la veille (écran concept) : titre, puis une ligne par héros (portrait, nom dans la couleur de son
+ * camp, barre de progression qui se remplit jusqu'à sa part des voix, compteur qui défile), le gagnant en tête dans la
+ * couleur forte. Rend les objets et la place du portrait du gagnant.
  */
 function voteRows(ctx: OpeningContext, votes: { hero: string; n: number }[], depth: number, title: string) {
   const { scene } = ctx;
+  const cfg = manifest.staging.concept;
   const items: Phaser.GameObjects.GameObject[] = [];
-  const rowH = 230;
+  const rowH = 220;
   const top = SAFE.centerY - ((votes.length - 1) * rowH) / 2 + 60;
-  const head = scene.add.text(CX, top - 210, title, textStyle(TEXT.L, '#ffffff', { align: 'center' })).setOrigin(0.5).setDepth(depth);
+  const head = scene.add.text(CX, top - 200, title, textStyle(TEXT.L, cfg.textColor, { align: 'center' })).setOrigin(0.5).setDepth(depth);
   items.push(head);
   let winnerPic: { x: number; y: number; scale: number } | undefined;
-  const left = SAFE.centered.x + 20;
-  const right = SAFE.centered.x + SAFE.centered.w - 20;
+  const left = SAFE.centered.x;
+  const barX = left + 190;
+  const barW = SAFE.centered.x + SAFE.centered.w - barX;
+  const barH = 44;
+  const max = Math.max(...votes.map((v) => v.n));
+  const fillMs = Math.round(cfg.votesMs * 0.45);
   votes.forEach((v, i) => {
     const def = ctx.data.heroes.find((h) => h.id === v.hero);
     const team = heroTeamOf(ctx.data, v.hero);
     const y = top + i * rowH;
     const key = def ? `unit_${def.visual}` : '';
     if (key && scene.textures.exists(key)) {
-      const pic = scene.add.image(left + 90, y - 10, key, 0).setDepth(depth);
+      const pic = scene.add.image(left + 80, y, key, 0).setDepth(depth);
       const k = Math.max(1, Math.floor(250 / pic.height));
       pic.setScale(k);
       items.push(pic);
       if (i === 0) winnerPic = { x: pic.x, y: pic.y, scale: k };
     }
-    const color = i === 0 ? CHARTE.palette.accent : team ? TEAM_COLORS[team].main : '#ffffff';
-    // Nom au-dessus, voix en dessous, à droite du portrait : le nom garde sa taille.
-    const label = scene.add.text(left + 200, y - 6, (def?.name ?? v.hero).toUpperCase(), textStyle(TEXT.M, color, { align: 'left' })).setOrigin(0, 1).setDepth(depth);
-    const count = scene.add.text(left + 200, y + 6, `${v.n} ${v.n > 1 ? 'VOTES' : 'VOTE'}`, textStyle(TEXT.L, color, { align: 'left' })).setOrigin(0, 0).setDepth(depth);
-    const room = right - (left + 200);
-    if (label.width > room) label.setScale(room / label.width);
-    items.push(label, count);
+    const color = i === 0 ? cfg.accentColor : team ? TEAM_COLORS[team].main : cfg.textColor;
+    const hex = Number.parseInt(color.slice(1), 16);
+    const label = scene.add.text(barX, y - 14, (def?.name ?? v.hero).toUpperCase(), textStyle(TEXT.M, color, { align: 'left' })).setOrigin(0, 1).setDepth(depth);
+    if (label.width > barW) label.setScale(barW / label.width);
+    // Barre : cadre noir (contour de la charte), fond gris clair, remplissage dans la couleur de la ligne.
+    const frame = scene.add.rectangle(barX, y + 4, barW, barH, 0xe8e2da).setOrigin(0, 0).setStrokeStyle(6, 0x000000).setDepth(depth);
+    const bar = scene.add.rectangle(barX + 3, y + 7, 0, barH - 6, hex).setOrigin(0, 0).setDepth(depth);
+    const count = scene.add.text(barX + barW - 12, y + 4 + barH / 2, '0', textStyle(TEXT.M, '#ffffff', { align: 'right' })).setOrigin(1, 0.5).setDepth(depth + 1);
+    const target = Math.max(8, ((barW - 6) * v.n) / max);
+    const tick = { n: 0 };
+    scene.tweens.add({ targets: bar, width: target, duration: fillMs, delay: 120 + i * 90, ease: 'Quad.easeOut' });
+    scene.tweens.add({
+      targets: tick,
+      n: v.n,
+      duration: fillMs,
+      delay: 120 + i * 90,
+      onUpdate: () => count.setText(`${Math.round(tick.n)} ${Math.round(tick.n) > 1 ? 'VOTES' : 'VOTE'}`),
+      onComplete: () => count.setText(`${v.n} ${v.n > 1 ? 'VOTES' : 'VOTE'}`),
+    });
+    items.push(label, frame, bar, count);
   });
-  // Bloc des lignes recentré horizontalement (le titre l'est déjà).
-  const rows = items.filter((o) => o !== head) as (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[];
-  if (rows.length) {
-    const b = rows.map((o) => o.getBounds()).reduce((acc, r) => Phaser.Geom.Rectangle.Union(acc, r));
-    const dx = Math.round(CX - (b.x + b.width / 2));
-    rows.forEach((o) => (o.x += dx));
-    if (winnerPic) winnerPic.x += dx;
-  }
   return { items, winnerPic };
 }
 
