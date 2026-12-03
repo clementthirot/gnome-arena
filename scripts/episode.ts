@@ -9,7 +9,8 @@
 //   vote   --comments tiktok=tt.txt,youtube=yt.txt [--set grunge=12,carl=3]
 //                                           compte le vote de la journée (numéro 1 à 6 de la carte ou nom du héros, une voix par personne et
 //                                           par plateforme), affiche voix par héros et par plateforme ; --yes pour
-//                                           valider (sinon rien n'est écrit)
+//                                           valider (sinon rien n'est écrit) ; --hero patate impose le héros récompensé
+//                                           (choix du public tous camps confondus, hors règle du camp perdant)
 //   unvote [--day 2]                        annule le dernier vote validé (tant que la journée suivante n'a pas commencé)
 //   gm     --event malediction --hero carl  déclenche un événement maître du jeu sur la prochaine journée
 //   new-arc --id arc2 --title "..." [--heroes carl,triple_t,...] [--theme noel]   (refusé tant qu'un arc est ouvert)
@@ -226,14 +227,15 @@ function vote() {
   console.log(`Vote du jour ${day.number} : ${count.comments} commentaire(s), ${count.recognized} citent un héros.\n`);
   const platforms = Object.keys(count.byPlatform);
   for (const id of arc.heroes) console.log(`  ${heroName(id).padEnd(22)} ${platforms.map((p) => `${p} ${count.byPlatform[p][id] ?? 0}`).join(' · ')}  → total ${votes[id] ?? 0}`);
-  const att = dayAttribution(arc, day.number, votes, data);
+  const chosen = opt('hero');
+  const att = dayAttribution(arc, day.number, votes, data, chosen);
   console.log(`\nCamp perdant : ${att.team}. ${att.ranking.map((c) => `${heroName(c.hero)} ${c.votes} voix / ${c.kills} K.O.${c.excluded ? ' (exclu)' : ''}`).join(' · ')}`);
-  console.log(att.winner ? `→ ${heroName(att.winner)} débloque son talent caché.` : '→ personne à récompenser (tous exclus).');
+  console.log(att.winner ? `→ ${heroName(att.winner)} débloque son talent caché${att.chosen ? ' (imposé par --hero)' : ''}.` : '→ personne à récompenser (tous exclus).');
   if (!args.includes('--yes')) {
     console.log('\nRien n’est écrit : relancer avec --yes pour valider.');
     return;
   }
-  saveArc(parseArc(recordDayVote(arc, day.number, votes, data, count.byPlatform).arc, data));
+  saveArc(parseArc(recordDayVote(arc, day.number, votes, data, count.byPlatform, chosen).arc, data));
   console.log(`Vote validé. (Erreur ? npm run episode -- unvote, tant que la journée ${day.number + 1} n'a pas commencé.)`);
 }
 

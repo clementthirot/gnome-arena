@@ -74,3 +74,18 @@ describe('archive zip', () => {
     expect(names).toEqual(['a.txt', 'é.json']);
   });
 });
+
+describe('vote : héros imposé par l’auteur (03/12/2026)', () => {
+  it('le public choisit la Patate alors que les lutins ont perdu : elle débloque son talent et porte le pouvoir du lendemain', async () => {
+    const { recordDayVote, dayAttribution, powerOfDay, talentsAt } = await import('../src/data/arc');
+    const arc = dayArc(data, [{ winners: ['goblins', 'gnomes', 'goblins', 'gnomes', 'goblins'] }], ['carl', 'triple_t', 'dj_grelot', 'patate', 'glacon', 'gobbo']);
+    const votes = { patate: 2, triple_t: 1 };
+    expect(dayAttribution(arc, 1, votes, data).winner).toBe('triple_t');
+    const { arc: next, attribution } = recordDayVote(arc, 1, votes, data, undefined, 'patate');
+    expect(attribution).toMatchObject({ winner: 'patate', chosen: true });
+    expect(next.days[0].unlocked).toBe('patate');
+    expect(powerOfDay(next, 6, data)?.recipient).toBe('patate');
+    expect(talentsAt(next, 6, data).patate?.length).toBe(1);
+    expect(() => dayAttribution(arc, 1, votes, data, 'inconnu')).toThrow();
+  });
+});

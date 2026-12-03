@@ -574,7 +574,8 @@ function revealVote(ctx: OpeningContext, vote: NonNullable<ReturnType<typeof res
   const loser = vote.pv.team;
   const winner = loser === 'gnomes' ? 'goblins' : 'gnomes';
   const lines: Phaser.GameObjects.Text[] = [];
-  if (score) {
+  // Héros imposé par l'auteur dans le camp qui a gagné la série : pas de « ont perdu » (il serait faux).
+  if (score && score[loser] < score[winner]) {
     const lost = fill(cfg.revealLost, { team: TEAM_COLORS[loser].label, lost: score[loser], won: score[winner] });
     lines.push(scene.add.text(CX, 640, lost, textStyle(40, '#ffffff', { wordWrap: { width: SAFE.centered.w - 60 }, align: 'center' })).setOrigin(0.5, 0).setDepth(d + 1));
   }

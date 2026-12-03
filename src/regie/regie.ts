@@ -453,16 +453,29 @@ function voteSection(a: Arc, day: Day): HTMLElement {
   s.append(table);
   const verdict = el('p', {});
   const votes = () => Object.fromEntries(heroes.map((id) => [id, Math.max(0, Math.round(Number(totals.get(id)!.value) || 0))]));
+  // Héros récompensé : la règle (le plus cité du camp perdant), ou le choix du public tous camps confondus.
+  const pick = el('select', {});
+  pick.append(el('option', { value: '' }, `Selon la règle : le plus cité des ${teamName(loser).toLowerCase()}`));
+  for (const id of a.heroes) pick.append(el('option', { value: id }, `Imposer ${heroName(id)}`));
+  const chosen = () => pick.value || undefined;
+  s.append(el('div', { class: 'row' }, el('span', {}, 'Héros récompensé :'), pick, el('span', { class: 'muted' }, 'Le public a désigné un héros de l’autre camp ? L’imposer ici.')));
   const update = () => {
-    const att = dayAttribution(a, d, votes(), data);
+    let att: ReturnType<typeof dayAttribution>;
+    try {
+      att = dayAttribution(a, d, votes(), data, chosen());
+    } catch (e) {
+      verdict.replaceChildren(el('strong', {}, `✗ ${(e as Error).message}`));
+      return;
+    }
     const why = (c: (typeof att.ranking)[number]) => (c.excluded === 'justUnlocked' ? ' (exclu : vient de débloquer un talent)' : c.excluded === 'noTalentLeft' ? ' (exclu : plus de talent)' : '');
     verdict.replaceChildren(
-      el('strong', {}, att.winner ? `→ ${heroName(att.winner)} débloque ${eqLabel(att.ranking.find((c) => c.hero === att.winner)!.talent!)}` : '→ personne à récompenser (tous exclus)'),
+      el('strong', {}, att.winner ? `→ ${heroName(att.winner)} débloque ${att.chosen ? 'son talent caché (imposé)' : eqLabel(att.ranking.find((c) => c.hero === att.winner)!.talent!)}` : '→ personne à récompenser (tous exclus)'),
       el('div', { class: 'muted' }, att.ranking.map((c) => `${heroName(c.hero)} ${c.votes} voix, ${c.kills} K.O.${why(c)}`).join(' · ')),
       ...(att.noVotes ? [el('div', { class: 'muted' }, 'Aucune voix pour lui : il l’emporte au départage (K.O. de la journée).')] : []),
     );
   };
   tbody.addEventListener('input', update);
+  pick.addEventListener('change', update);
   update();
   s.append(
     verdict,
@@ -470,11 +483,16 @@ function voteSection(a: Arc, day: Day): HTMLElement {
       'Valider le vote',
       async () => {
         const v = votes();
-        const att = dayAttribution(a, d, v, data);
+        let att: ReturnType<typeof dayAttribution>;
+        try {
+          att = dayAttribution(a, d, v, data, chosen());
+        } catch (e) {
+          return message(s, `Refusé : ${(e as Error).message}.`, false);
+        }
         if (!confirm(`Valider le vote du jour ${d} ? ${att.winner ? `${heroName(att.winner)} débloque son talent caché.` : 'Personne à récompenser.'}`)) return;
         let next: Arc;
         try {
-          next = recordDayVote(a, d, v, data, count?.byPlatform).arc;
+          next = recordDayVote(a, d, v, data, count?.byPlatform, chosen()).arc;
         } catch (e) {
           return message(s, `Refusé : ${(e as Error).message}.`, false);
         }

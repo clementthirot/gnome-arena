@@ -623,10 +623,12 @@ export interface Attribution {
   winner?: string;
   /** Le héros récompensé n'a reçu aucune voix (il l'emporte au départage). */
   noVotes?: boolean;
+  /** Héros imposé par l'auteur (choix du public tous camps confondus), hors règle du camp perdant. */
+  chosen?: boolean;
 }
 
 /** Attribution du talent de la journée d : le héros le plus cité du camp perdant, règle d'exclusion appliquée. */
-export function dayAttribution(arc: Arc, d: number, votes: Record<string, number>, data: GameData): Attribution {
+export function dayAttribution(arc: Arc, d: number, votes: Record<string, number>, data: GameData, chosen?: string): Attribution {
   const day = arc.days.find((x) => x.number === d);
   const team = loserOf(day?.winner);
   if (!day || !team) throw new Error(`la journée ${d} n'est pas terminée (${ROUNDS_PER_DAY} manches)`);
@@ -635,6 +637,12 @@ export function dayAttribution(arc: Arc, d: number, votes: Record<string, number
     .map((c, order) => ({ ...c, votes: votes[c.hero] ?? 0, kills: kills[c.hero] ?? 0, order }))
     .sort((a, b) => b.votes - a.votes || b.kills - a.kills || a.order - b.order)
     .map(({ order: _order, ...c }) => c);
+  if (chosen) {
+    // Choix de l'auteur : le public a désigné ce héros (de n'importe quel camp) ; il lui faut un talent à débloquer.
+    if (!arc.heroes.includes(chosen)) throw new Error(`${chosen} n'est pas un héros de l'arc`);
+    if (!nextTalent(arc, d, chosen, data)) throw new Error(`${chosen} n'a plus de talent à débloquer`);
+    return { team, ranking, winner: chosen, chosen: true };
+  }
   const best = ranking.find((c) => !c.excluded);
   return { team, ranking, ...(best ? { winner: best.hero, ...(best.votes === 0 ? { noVotes: true } : {}) } : {}) };
 }
@@ -645,7 +653,7 @@ export function pendingDay(arc: Arc): Day | undefined {
 }
 
 /** Copie de l'arc avec le vote de la journée d validé (voix par héros et par plateforme). */
-export function recordDayVote(arc: Arc, d: number, votes: Record<string, number>, data: GameData, byPlatform?: Record<string, Record<string, number>>): { arc: Arc; attribution: Attribution } {
+export function recordDayVote(arc: Arc, d: number, votes: Record<string, number>, data: GameData, byPlatform?: Record<string, Record<string, number>>, chosen?: string): { arc: Arc; attribution: Attribution } {
   const day = arc.days.find((x) => x.number === d);
   if (!day?.winner) throw new Error(`la journée ${d} n'est pas terminée (${ROUNDS_PER_DAY} manches)`);
   if (day.closed) throw new Error(`le vote de la journée ${d} est déjà validé (l'annuler d'abord)`);
@@ -654,7 +662,7 @@ export function recordDayVote(arc: Arc, d: number, votes: Record<string, number>
     if (!arc.heroes.includes(hero)) throw new Error(`héros inconnu dans le vote : ${hero}`);
     if (!Number.isInteger(v) || v < 0) throw new Error(`voix invalides pour ${hero} : ${v}`);
   }
-  const attribution = dayAttribution(arc, d, votes, data);
+  const attribution = dayAttribution(arc, d, votes, data, chosen);
   const next = structuredClone(arc);
   const target = next.days.find((x) => x.number === d)!;
   target.votes = { ...votes };
