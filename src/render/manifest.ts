@@ -667,7 +667,8 @@ const StagingSchema = z.object({
      */
     impact: z
       .object({
-        spark: z.boolean().default(true),
+        /** Étoile d'impact au contact : retirée à la demande de Clément (03/12/2026), le code reste. */
+        spark: z.boolean().default(false),
         sparkMs: z.number().min(0).default(140),
         sparks: z.number().int().min(0).default(5),
         recoil: z.number().min(0).default(2.5),

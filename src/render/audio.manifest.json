@@ -14,9 +14,9 @@
       "files": [
         "music/combat_fond.mp3"
       ],
-      "volume": 1,
+      "volume": 0.7,
       "loop": true,
-      "note": "Boucle de combat du thème de base (chiptune, 128 bpm). Thème de fond « music fond 2 » de Clément (03/12/2026) : présent en continu, au niveau du tapis de coups ou un peu au-dessus (bus musique 1, voir docs/audio.md).",
+      "note": "Boucle de combat du thème de base (chiptune, 128 bpm). Thème de fond « music fond 2 » de Clément (03/12/2026) : présent en continu ; volume 0,7 (−3 dB) depuis le 03/12/2026, Clément le trouvait trop fort (voir docs/audio.md).",
       "category": "music",
       "source": "Composée et fournie par Clément (03/12/2026, « music fond 2 »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
     },
@@ -24,9 +24,9 @@
       "files": [
         "music/combat_fond.mp3"
       ],
-      "volume": 1,
+      "volume": 0.7,
       "loop": true,
-      "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël). Thème de fond « music fond 2 » de Clément (03/12/2026) : présent en continu, au niveau du tapis de coups ou un peu au-dessus (bus musique 1, voir docs/audio.md).",
+      "note": "Boucle de combat façon metal, lancée au dézoom de la scénette (thème Noël). Thème de fond « music fond 2 » de Clément (03/12/2026) : présent en continu ; volume 0,7 (−3 dB) depuis le 03/12/2026, Clément le trouvait trop fort (voir docs/audio.md).",
       "category": "music",
       "source": "Composée et fournie par Clément (03/12/2026, « music fond 2 »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
     },
@@ -42,9 +42,9 @@
       "files": [
         "music/victoire_lutins.mp3"
       ],
-      "volume": 0.7,
+      "volume": 0.5,
       "loop": false,
-      "note": "Thème de victoire des lutins (Clément, 03/12/2026) : quand les lutins gagnent, il monte en 2 s avec le bandeau « VICTOIRE DES LUTINS ! » pendant que la musique de combat s'éteint en 2,5 s (elle est déjà passée à 35 % au dernier K.O.). Volume 0,7 : musique d'accompagnement, sous la foule.",
+      "note": "Thème de victoire des lutins (Clément, 03/12/2026) : quand les lutins gagnent, il monte en 2 s avec le bandeau « VICTOIRE DES LUTINS ! » pendant que la musique de combat s'éteint en 2,5 s (elle est déjà passée à 35 % au dernier K.O.). Volume 0,5 (sous la musique de combat, elle-même à 0,7) : musique d'accompagnement, sous la foule.",
       "category": "music",
       "source": "Composée et fournie par Clément (03/12/2026, « victory theme lutin »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
     },
@@ -52,9 +52,9 @@
       "files": [
         "music/victoire_vilains.mp3"
       ],
-      "volume": 0.7,
+      "volume": 0.5,
       "loop": false,
-      "note": "Thème de victoire des vilains (Clément, 03/12/2026) : quand les vilains gagnent, il monte en 2 s avec le bandeau « VICTOIRE DES VILAINS ! » pendant que la musique de combat s'éteint en 2,5 s (elle est déjà passée à 35 % au dernier K.O.). Volume 0,7 : musique d'accompagnement, sous la foule.",
+      "note": "Thème de victoire des vilains (Clément, 03/12/2026) : quand les vilains gagnent, il monte en 2 s avec le bandeau « VICTOIRE DES VILAINS ! » pendant que la musique de combat s'éteint en 2,5 s (elle est déjà passée à 35 % au dernier K.O.). Volume 0,5 (sous la musique de combat, elle-même à 0,7) : musique d'accompagnement, sous la foule.",
       "category": "music",
       "source": "Composée et fournie par Clément (03/12/2026, « victory theme vilain »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music)."
     },

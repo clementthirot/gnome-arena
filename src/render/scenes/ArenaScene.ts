@@ -761,7 +761,7 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
 
-  /** Chute d'un héros : ralenti (ou plan serré), HUD retiré, jauge qui flashe, K.O. annoncé dans le bandeau. */
+  /** Chute d'un héros : ralenti (ou plan serré), HUD retiré, jauge qui flashe ; pas d'annonce dans le bandeau. */
   heroDown(u: Unit, killerIndex: number): void {
     const victim = this.views[u.index].sprite;
     const killer = killerIndex >= 0 ? this.battle.units[killerIndex] : undefined;
@@ -780,7 +780,7 @@ export class ArenaScene extends Phaser.Scene {
     this.overlays.heroDown(u.index);
     this.topHud.flash = 1;
     this.topHud.kick = 1;
-    this.banner(`${u.hero!.name} est K.O. !`, TEAM_COLORS[u.team].main, 1800, PRIORITY.heroDown);
+    // Plus d'annonce « X est K.O. ! » dans le bandeau (Clément, 03/12/2026).
   }
 
   /** Un supporter saute dans l'arène : il apparaît, et sa place dans les gradins se vide. */

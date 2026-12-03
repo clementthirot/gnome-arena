@@ -450,7 +450,7 @@
       "id": "impact",
       "category": "Mise en scène",
       "name": "Impact des coups",
-      "what": "Étoile d'impact, étincelles dans le sens du coup, recul de la victime, fente de l'attaquant ; micro-arrêt et secousse légère sur les gros coups, espacés (pas de zoom).",
+      "what": "Étincelles dans le sens du coup, recul de la victime, fente de l'attaquant ; micro-arrêt et secousse légère sur les gros coups, espacés (pas de zoom).",
       "data": "manifest staging.juice.impact",
       "assets": []
     },
