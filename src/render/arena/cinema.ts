@@ -75,7 +75,20 @@ export class Cinema {
   }
 
   /** Arrêt sur image bref : la simulation marque une pause, l'image continue de vibrer. */
-  hitStop(): void {
-    this.hitStopUntil = Math.max(this.hitStopUntil, this.s.time.now + manifest.staging.juice.hitStopMs);
+  hitStop(ms = manifest.staging.juice.hitStopMs): void {
+    this.hitStopUntil = Math.max(this.hitStopUntil, this.s.time.now + ms);
+  }
+
+  /** Dernier gros coup ressenti (ms, horloge de la scène) : micro arrêt et secousse espacés. */
+  private heavyAt = -Infinity;
+
+  /** Gros coup : micro arrêt sur image et secousse légère, au plus un tous les heavyGapMs. Jamais pendant un ralenti. */
+  heavyHit(): void {
+    const cfg = manifest.staging.juice.impact;
+    const now = this.s.time.now;
+    if (now - this.heavyAt < cfg.heavyGapMs || this.slowmo < 1) return;
+    this.heavyAt = now;
+    if (cfg.heavyStopMs > 0) this.hitStop(cfg.heavyStopMs);
+    if (cfg.heavyShakeMs > 0 && cfg.heavyShake > 0) this.s.cameras.main.shake(cfg.heavyShakeMs, cfg.heavyShake);
   }
 }

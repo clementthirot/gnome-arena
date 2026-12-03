@@ -631,6 +631,27 @@ const StagingSchema = z.object({
   juice: z.object({
     /** Arrêt sur image (ms) sur les gros impacts : météore, charge de héros. */
     hitStopMs: z.number().min(0).default(100),
+    /**
+     * Impact des coups au corps à corps et à distance (Clément, 03/12/2026 : « un peu plus d'impact, un combat plus
+     * éclaté ») : étoile d'impact au point de contact, gerbe d'étincelles dans le sens du coup, recul visuel de la
+     * victime (px monde, la simulation ne bouge pas), fente de l'attaquant, et sur les gros coups un micro arrêt sur
+     * image et une secousse légère, espacés pour ne pas hacher le combat. Aucun zoom.
+     */
+    impact: z
+      .object({
+        spark: z.boolean().default(true),
+        sparkMs: z.number().min(0).default(140),
+        sparks: z.number().int().min(0).default(5),
+        recoil: z.number().min(0).default(2.5),
+        heavyRecoil: z.number().min(0).default(5),
+        lunge: z.number().min(0).default(4.5),
+        heavyStopMs: z.number().min(0).default(45),
+        heavyShakeMs: z.number().min(0).default(70),
+        heavyShake: z.number().min(0).default(0.0025),
+        /** Écart minimal (ms) entre deux arrêts sur image / secousses de gros coups. */
+        heavyGapMs: z.number().min(0).default(350),
+      })
+      .default({}),
     /** Plafond de particules à l'écran (débris compris). */
     maxParticles: z.number().int().positive().default(400),
     /** Plafond d'objets perdus et de flèches plantées qui restent au sol. */
