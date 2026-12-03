@@ -374,11 +374,11 @@
         "voice/cry_elf_5.mp3",
         "voice/cry_elf_6.mp3"
       ],
-      "volume": 1,
+      "volume": 0.45,
       "category": "voice",
       "pitch": 0.04,
       "max": 1,
-      "note": "Cri de lutin à la mort d'une troupe du camp gnomes (lutins) : cris de Clément transposés de +7 demi-tons (petite voix aiguë) ; au plus un cri toutes les 0,5 s, tous camps confondus.",
+      "note": "Cri de lutin à la mort d'une troupe du camp gnomes (lutins) : cris de Clément transposés de +7 demi-tons (petite voix aiguë) ; au plus un cri toutes les 0,5 s, tous camps confondus. Volume 0,45 : Clément veut des troupes moins bruyantes (03/12/2026).",
       "source": "Création de Clément (01/12/2026), droits du projet : scripts/audio/sources/sfx-minions.mp3, cris 1, 2, 3, 4, 5, 6 transposés de +7 demi-tons (varispeed, npm run audio:voices)"
     },
     "cry_villain": {
@@ -390,11 +390,11 @@
         "voice/cry_villain_5.mp3",
         "voice/cry_villain_6.mp3"
       ],
-      "volume": 1,
+      "volume": 0.45,
       "category": "voice",
       "pitch": 0.04,
       "max": 1,
-      "note": "Cri de vilain à la mort d'une troupe du camp gobelins (vilains) : mêmes cris de Clément, transposés de -3 demi-tons (un peu plus graves, encore mignons) ; au plus un cri toutes les 0,5 s, tous camps confondus.",
+      "note": "Cri de vilain à la mort d'une troupe du camp gobelins (vilains) : mêmes cris de Clément, transposés de -3 demi-tons (un peu plus graves, encore mignons) ; au plus un cri toutes les 0,5 s, tous camps confondus. Volume 0,45 : Clément veut des troupes moins bruyantes (03/12/2026).",
       "source": "Création de Clément (01/12/2026), droits du projet : scripts/audio/sources/sfx-minions.mp3, cris 1, 2, 3, 4, 5, 6 transposés de -3 demi-tons (varispeed, npm run audio:voices)"
     },
     "ko_hero": {
@@ -578,11 +578,11 @@
         "voice/mini_patate_drop_7.mp3",
         "voice/mini_patate_drop_8.mp3"
       ],
-      "volume": 0.8,
+      "volume": 1.8,
       "category": "voice",
       "pitch": 0.05,
       "max": 2,
-      "note": "Mini Patate Raclette qui tombe du ciel (talent Pluie de mini-patates) : son de Clément (03/12/2026) découpé en 4 éléments, chacun en deux hauteurs ; au plus 2 à la fois.",
+      "note": "Mini Patate Raclette qui tombe du ciel (talent Pluie de mini-patates) : son de Clément (03/12/2026) découpé en 4 éléments, chacun en deux hauteurs ; au plus 2 à la fois. Volume 1,8 : Clément les veut plus forts (03/12/2026).",
       "source": "Création de Clément (03/12/2026), droits du projet : scripts/audio/sources/patate-raclette.mp3, cris 1, 2, 3, 4 transposés de +3 et +6 demi-tons (varispeed, npm run audio:voices)"
     }
   }

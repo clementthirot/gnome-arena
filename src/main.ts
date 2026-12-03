@@ -208,7 +208,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
     episode: {
       number,
       previousVote: prev ?? previousVote(arc, number, data),
-      power: prev ?? powerOfDay(arc, number, data),
+      power: withVotes(prev ?? powerOfDay(arc, number, data), parseVotes(params.get('votes'), data)),
       gm: episode.gm,
       arcKills: Object.fromEntries(Object.entries(killsBefore(arc, number)).map(([id, k]) => [data.heroes.find((h) => h.id === id)?.name ?? id, k])),
       expected: ep && params.get('seed') === null && !manual && !manualTalents ? { winner: ep.winner, duration: ep.duration } : undefined,
@@ -293,6 +293,11 @@ function parsePreviousVote(value: string | null, data: GameData): PreviousVote |
   const s = parseScore(score?.replace(/[–—]/, '-') ?? null);
   const votes = parseVotes(params.get('votes'), data);
   return { recipient, team, talent, ...(s ? { score: s } : { score: team === 'gnomes' ? { gnomes: 2, goblins: 3 } : { gnomes: 3, goblins: 2 } }), ...(votes ? { votes } : {}) };
+}
+
+/** ?votes= remplace les voix enregistrées dans l'arc (vote validé sans compter les commentaires). */
+function withVotes(power: PreviousVote | null, votes: Record<string, number> | undefined): PreviousVote | null {
+  return power && votes ? { ...power, votes } : power;
 }
 
 /** ?votes=patate:2,glacon:1 : voix de la veille par héros (tableau des votes de l'écran concept, aperçu sans arc). */

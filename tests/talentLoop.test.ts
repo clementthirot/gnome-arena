@@ -102,6 +102,9 @@ describe('talents cachés : vote de la journée', () => {
     const a = arc([lost('glacon'), { winners: ['gnomes', 'goblins'] }]);
     expect(powerOfDay(a, 3, data)).toBeNull();
     for (const n of [6, 7, 10]) expect(powerOfDay(a, n, data)).toMatchObject({ recipient: 'glacon', talent: talentList(data, 'glacon')[0] });
+    // Vote de la veille pas encore validé : on garde le dernier pouvoir reçu.
+    expect(powerOfDay(a, 11, data)).toMatchObject({ recipient: 'glacon' });
+    expect(previousVote(a, 11, data)).toBeNull();
   });
 
   it('upgrades saisies à la main : doublons retirés, identifiant inconnu refusé (B9)', () => {

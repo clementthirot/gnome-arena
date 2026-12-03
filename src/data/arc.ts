@@ -696,15 +696,25 @@ export interface PreviousVote {
 /** Vote de la veille, à révéler dans la première manche de la journée ; null ailleurs ou s'il n'y en a pas. */
 export function previousVote(arc: Arc, n: number, data: GameData): PreviousVote | null {
   if (roundOf(n) !== 1) return null;
-  return powerOfDay(arc, n, data);
+  return voteOfDay(arc, dayOf(n) - 1, n, data);
 }
 
 /**
- * Pouvoir de la journée de la manche n : le talent que le public a donné la veille, dans les cinq manches de la journée
- * (écran concept, staging.concept) ; null s'il n'y en a pas.
+ * Pouvoir de la journée de la manche n (écran concept) : le talent donné par le dernier vote validé avec un gagnant,
+ * la veille en principe, sinon le plus récent avant (vote de la veille pas encore validé : on garde le dernier pouvoir
+ * reçu, Clément 03/12/2026) ; valable dans les cinq manches. null si aucun vote n'a encore donné de pouvoir.
  */
 export function powerOfDay(arc: Arc, n: number, data: GameData): PreviousVote | null {
-  const day = arc.days.find((x) => x.number === dayOf(n) - 1);
+  for (let d = dayOf(n) - 1; d >= 1; d--) {
+    const v = voteOfDay(arc, d, n, data);
+    if (v) return v;
+  }
+  return null;
+}
+
+/** Le vote de la journée d (héros, talent, score, voix), vu depuis la manche n ; null sans gagnant. */
+function voteOfDay(arc: Arc, d: number, n: number, data: GameData): PreviousVote | null {
+  const day = arc.days.find((x) => x.number === d);
   const team = day?.unlocked ? heroTeam(data, day.unlocked) : undefined;
   const talent = day?.unlocked ? unlockedBefore(arc, n, data)[day.unlocked]?.at(-1) : undefined;
   if (!day?.unlocked || !team || !talent) return null;
