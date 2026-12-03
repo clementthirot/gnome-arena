@@ -194,5 +194,21 @@
     "personalities": {
       "valiant": 1
     }
+  },
+  {
+    "id": "mini_patate",
+    "team": "goblins",
+    "label": "Mini Patate Raclette",
+    "role": "melee",
+    "visual": "mini_patate",
+    "hp": 15,
+    "damage": 3.5,
+    "speed": 30,
+    "radius": 4.5,
+    "mass": 0.8,
+    "personalities": {
+      "reckless": 3,
+      "steady": 2
+    }
   }
 ]

@@ -25,7 +25,7 @@ import Phaser from 'phaser';
 import { startRecording } from './capture/recorder';
 import { sound } from './render/audio';
 import { loadGameData, type GameData } from './data';
-import { dayOf, episodeSetup, heroTeam, isDecisive, killsBefore, normalizeUpgrades, parseArc, previousVote, roundOf, ROUNDS_PER_DAY, scoreBefore, talentList, type PreviousVote, type Score } from './data/arc';
+import { dayOf, episodeSetup, heroTeam, isDecisive, killsBefore, normalizeUpgrades, parseArc, powerOfDay, previousVote, roundOf, ROUNDS_PER_DAY, scoreBefore, talentList, type PreviousVote, type Score } from './data/arc';
 import { Battle } from './sim/battle';
 import type { ArenaParams, VoteCandidate } from './render/scenes/ArenaScene';
 import { ArenaScene, battleSetup } from './render/scenes/ArenaScene';
@@ -169,6 +169,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
       episode: {
         number: (day - 1) * ROUNDS_PER_DAY + r,
         previousVote: prev ?? null,
+        power: prev ?? null,
         round: { day, round: r, score, decisive: r === ROUNDS_PER_DAY && score.gnomes === score.goblins },
         vote: { heroes: roster.map((h) => voteCandidate(data, h.id)), close: params.get('close') ?? undefined },
       },
@@ -207,6 +208,7 @@ async function arenaParams(data: GameData): Promise<ArenaParams> {
     episode: {
       number,
       previousVote: prev ?? previousVote(arc, number, data),
+      power: prev ?? powerOfDay(arc, number, data),
       gm: episode.gm,
       arcKills: Object.fromEntries(Object.entries(killsBefore(arc, number)).map(([id, k]) => [data.heroes.find((h) => h.id === id)?.name ?? id, k])),
       expected: ep && params.get('seed') === null && !manual && !manualTalents ? { winner: ep.winner, duration: ep.duration } : undefined,
@@ -289,7 +291,21 @@ function parsePreviousVote(value: string | null, data: GameData): PreviousVote |
   const talent = asked || talentList(data, recipient)[0];
   if (!talent || !data.equipment.some((e) => e.id === talent && e.talent)) throw new Error(`?prev= : talent inconnu ${talent ?? ''} (src/data/talents.json)`);
   const s = parseScore(score?.replace(/[–—]/, '-') ?? null);
-  return { recipient, team, talent, ...(s ? { score: s } : { score: team === 'gnomes' ? { gnomes: 2, goblins: 3 } : { gnomes: 3, goblins: 2 } }) };
+  const votes = parseVotes(params.get('votes'), data);
+  return { recipient, team, talent, ...(s ? { score: s } : { score: team === 'gnomes' ? { gnomes: 2, goblins: 3 } : { gnomes: 3, goblins: 2 } }), ...(votes ? { votes } : {}) };
+}
+
+/** ?votes=patate:2,glacon:1 : voix de la veille par héros (tableau des votes de l'écran concept, aperçu sans arc). */
+function parseVotes(value: string | null, data: GameData): Record<string, number> | undefined {
+  if (!value) return undefined;
+  const out: Record<string, number> = {};
+  for (const part of value.split(',')) {
+    const [hero = '', n = ''] = part.split(':');
+    if (!data.heroes.some((h) => h.id === hero)) throw new Error(`?votes= : héros inconnu ${hero}`);
+    if (!/^\d+$/.test(n)) throw new Error(`?votes= : attendu héros:nombre (reçu ${part})`);
+    out[hero] = Number(n);
+  }
+  return out;
 }
 
 main().catch((e) => {

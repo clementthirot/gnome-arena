@@ -2805,6 +2805,52 @@
         "accent": "#c08040",
         "mark": "none"
       }
+    },
+    "mini_patate": {
+      "type": "spritesheet",
+      "url": "sprites/themes/noel/boss_tailles/patate_bebe.png",
+      "frameWidth": 40,
+      "frameHeight": 40,
+      "size": 22,
+      "directions": 8,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "walk": {
+          "frames": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "fps": 10
+        },
+        "attack": {
+          "frames": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "fps": 14,
+          "hit": 3
+        }
+      },
+      "placeholder": {
+        "body": "goblin",
+        "size": 10,
+        "color": "#e0b050",
+        "accent": "#ffe080",
+        "mark": "none"
+      }
     }
   },
   "accessories": {

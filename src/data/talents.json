@@ -1,5 +1,5 @@
 {
-  "_doc": "Talents cachés (brief du 30/11/2026). catalog : chaque talent est un équipement ordinaire (moteur d'effets inchangé), sans accessoire. heroes : liste ordonnée par héros, débloquée dans l'ordre par le vote ; reserve : talents en plus pour les héros chouchoutés. LISTE PROVISOIRE, à définir avec Clément.",
+  "_doc": "Talents cachés (brief du 30/11/2026). catalog : chaque talent est un équipement ordinaire (moteur d'effets inchangé), sans accessoire. heroes : liste ordonnée par héros, débloquée dans l'ordre par le vote ; reserve : talents en plus pour les héros chouchoutés. LISTE PROVISOIRE, à définir avec Clément (sauf t_mini_patates : pouvoir de la Patate Raclette voté le jour 3, Clément 03/12/2026).",
   "catalog": [
     {
       "id": "t_colere",
@@ -118,13 +118,27 @@
           { "type": "spawn", "units": { "gnomes": "gnome_fan", "goblins": "goblin_fan" }, "count": 3, "team": "self", "from": "source", "jump": 90, "visual": "whistle_blow" }
         ]
       }
+    },
+    {
+      "id": "t_mini_patates",
+      "label": "Pluie de mini-patates",
+      "short": "mini-patates",
+      "visual": "acc_none",
+      "special": {
+        "maxRange": 70,
+        "cooldown": 16,
+        "maxUses": 1,
+        "effects": [
+          { "type": "spawn", "units": { "goblins": "mini_patate" }, "count": 6, "team": "self", "from": "sky", "spread": 55, "height": 170, "stagger": 0.28 }
+        ]
+      }
     }
   ],
   "heroes": {
     "carl": { "talents": ["t_onde", "t_colere", "t_glissade", "t_renforts"], "reserve": ["t_carapace"] },
     "triple_t": { "talents": ["t_glissade", "t_onde", "t_petards", "t_colere"], "reserve": ["t_givre"] },
     "dj_grelot": { "talents": ["t_givre", "t_etoile", "t_renforts", "t_petards"], "reserve": ["t_carapace"] },
-    "patate": { "talents": ["t_carapace", "t_onde", "t_glissade", "t_colere"], "reserve": ["t_renforts"] },
+    "patate": { "talents": ["t_mini_patates", "t_carapace", "t_onde", "t_glissade"], "reserve": ["t_colere", "t_renforts"] },
     "glacon": { "talents": ["t_givre", "t_glissade", "t_onde", "t_carapace"], "reserve": ["t_colere"] },
     "gobbo": { "talents": ["t_petards", "t_etoile", "t_renforts", "t_givre"], "reserve": ["t_carapace"] }
   }

@@ -38,7 +38,9 @@ export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
   },
   beamCharge: 'laserCharge',
   beam: (e) => (e.width ? 'laser' : undefined),
-  launch: 'whoosh',
+  // Mini Patate Raclette qui tombe du ciel : la voix de Clément (8 variantes) à la place du whoosh.
+  spawn: (e, battle) => (battle.units[e.unit]?.defId === 'mini_patate' ? 'mini_patate_drop' : undefined),
+  launch: (e, battle) => (battle.units[e.unit]?.defId === 'mini_patate' ? undefined : 'whoosh'),
   land: 'land',
   bounce: 'land',
   gag: (e) => (e.kind === 'headClash' ? 'bonk' : undefined),

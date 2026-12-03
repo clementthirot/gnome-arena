@@ -535,6 +535,24 @@
       "pitch": 0.08,
       "max": 2,
       "source": "synthé (repli de audio.ts), en attendant un vrai son"
+    },
+    "mini_patate_drop": {
+      "files": [
+        "voice/mini_patate_drop_1.mp3",
+        "voice/mini_patate_drop_2.mp3",
+        "voice/mini_patate_drop_3.mp3",
+        "voice/mini_patate_drop_4.mp3",
+        "voice/mini_patate_drop_5.mp3",
+        "voice/mini_patate_drop_6.mp3",
+        "voice/mini_patate_drop_7.mp3",
+        "voice/mini_patate_drop_8.mp3"
+      ],
+      "volume": 0.8,
+      "category": "voice",
+      "pitch": 0.05,
+      "max": 2,
+      "note": "Mini Patate Raclette qui tombe du ciel (talent Pluie de mini-patates) : son de Clément (03/12/2026) découpé en 4 éléments, chacun en deux hauteurs ; au plus 2 à la fois.",
+      "source": "Création de Clément (03/12/2026), droits du projet : scripts/audio/sources/patate-raclette.mp3, cris 1, 2, 3, 4 transposés de +3 et +6 demi-tons (varispeed, npm run audio:voices)"
     }
   }
 }

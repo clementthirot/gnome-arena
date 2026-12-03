@@ -198,6 +198,19 @@
     ],
     "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#meteor_fall)"
   },
+  "mini_patate_drop": {
+    "files": [
+      "voice/mini_patate_drop_1.mp3",
+      "voice/mini_patate_drop_2.mp3",
+      "voice/mini_patate_drop_3.mp3",
+      "voice/mini_patate_drop_4.mp3",
+      "voice/mini_patate_drop_5.mp3",
+      "voice/mini_patate_drop_6.mp3",
+      "voice/mini_patate_drop_7.mp3",
+      "voice/mini_patate_drop_8.mp3"
+    ],
+    "source": "Création de Clément (03/12/2026), droits du projet : scripts/audio/sources/patate-raclette.mp3, cris 1, 2, 3, 4 transposés de +3 et +6 demi-tons (varispeed, npm run audio:voices)"
+  },
   "ooh": {
     "files": [
       "sfx/ooh_1.mp3",

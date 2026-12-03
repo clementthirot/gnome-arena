@@ -65,3 +65,32 @@ describe('tourbillon et rebonds', () => {
     expect(fire!.t - charge!.t).toBeCloseTo(0.8, 1);
   });
 });
+
+describe('pluie de mini-patates (talent de la Patate Raclette, jour 3)', () => {
+  it('les mini Patates tombent du ciel, atterrissent et se battent comme des troupes', () => {
+    let dropped = 0;
+    let landed = 0;
+    let attacks = 0;
+    for (let s = 1; s <= 6; s++) {
+      const b = new Battle(data, { seed: s, talents: { patate: ['t_mini_patates'] } });
+      for (const { e } of events(b)) {
+        const def = 'unit' in e ? b.units[e.unit as number]?.defId : undefined;
+        if (e.type === 'spawn' && def === 'mini_patate') {
+          dropped++;
+          expect(b.units[e.unit].team).toBe('goblins');
+        }
+        if ((e.type === 'land' || e.type === 'bounce') && def === 'mini_patate') landed++;
+        if (e.type === 'attack' && def === 'mini_patate') attacks++;
+      }
+    }
+    expect(dropped).toBeGreaterThanOrEqual(6);
+    expect(dropped % 6).toBe(0);
+    expect(landed).toBeGreaterThan(0);
+    expect(attacks).toBeGreaterThan(0);
+  });
+
+  it('la pluie est déterministe', () => {
+    const run = () => new Battle(data, { seed: 42, talents: { patate: ['t_mini_patates'] } }).runToEnd();
+    expect(run()).toEqual(run());
+  });
+});

@@ -95,6 +95,8 @@ export interface ArenaParams {
     arcKills?: Record<string, number>;
     /** Vote de la veille (identifiants), révélé dans la première manche de la journée ; null sinon. */
     previousVote?: PreviousVote | null;
+    /** Pouvoir donné la veille par le public, dans les cinq manches de la journée (écran concept) ; null sinon. */
+    power?: PreviousVote | null;
   };
   /** Passe l'intro (?intro=0). */
   skipIntro?: boolean;

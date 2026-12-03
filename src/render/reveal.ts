@@ -5,9 +5,10 @@
 // qui échangent leurs répliques ; le dézoom lance ensuite le combat (ou la révélation).
 // La première image est aussi photographiée : l'écran de fin s'y refond pour boucler la vidéo.
 import Phaser from 'phaser';
+import { dayOf } from '../data/arc';
 import type { GameData, TeamId } from '../data/schema';
 import type { Unit } from '../sim/types';
-import { sound } from './audio';
+import { sound, type SoundKind } from './audio';
 import { CHARTE } from './charte';
 import { manifest } from './manifest';
 import { SAFE } from './safeZone';
@@ -20,7 +21,8 @@ export interface OpeningContext {
   scene: Phaser.Scene;
   data: GameData;
   units: readonly Unit[];
-  episode?: { number: number; previousVote?: PreviousVote | null };
+  /** power : pouvoir donné la veille par le public, valable dans les cinq manches de la journée (écran concept). */
+  episode?: { number: number; previousVote?: PreviousVote | null; power?: PreviousVote | null };
   /** Profondeur de l'interface (caméra fixe). */
   uiDepth: number;
   spriteOf(index: number): Phaser.GameObjects.Sprite | undefined;
@@ -197,6 +199,12 @@ function resolveVote(ctx: OpeningContext) {
 
 export function playOpening(ctx: OpeningContext): void {
   const { scene } = ctx;
+  // Écran concept (à partir de la journée staging.concept.fromDay) : il remplace la scénette et la révélation.
+  const cc = manifest.staging.concept;
+  if (cc.enabled && ctx.episode && dayOf(ctx.episode.number) >= cc.fromDay) {
+    playConcept(ctx);
+    return;
+  }
   const cfg = manifest.staging.reveal;
   const vote = resolveVote(ctx);
   const count = (team: TeamId) => ctx.units.filter((u) => u.team === team).length;
@@ -247,6 +255,217 @@ export function playOpening(ctx: OpeningContext): void {
 
   scene.time.delayedCall(QUICK.go, () => (vote ? (titleItems.forEach((o) => o.destroy()), revealVote(ctx, vote)) : combat(ctx, titleItems)));
   scene.time.delayedCall(QUICK.start, () => ctx.go());
+}
+
+/**
+ * Écran concept (Clément, 03/12/2026) : écran uni, les phrases du concept (« TOUS LES JOURS, » / « LA BAGARRE, » /
+ * « JUSQU'À NOËL ! ») apparaissent d'un coup l'une sous l'autre, un son à chaque apparition. Puis, s'il y a un
+ * pouvoir du jour, l'attribution : portrait du héros, « {HÉROS}, LE PUBLIC T'A DONNÉ UN POUVOIR : » et le nom du
+ * pouvoir en grand. L'écran s'ouvre ensuite sur l'arène, « BAGARRE GÉNÉRALE ! » et le combat part.
+ * Apparitions instantanées voulues (pas de fondu) : c'est le rythme de l'écran.
+ */
+function playConcept(ctx: OpeningContext): void {
+  const { scene } = ctx;
+  const cfg = manifest.staging.concept;
+  // Au-dessus de toute l'interface du combat (panneau de score compris).
+  const d = ctx.uiDepth + 100;
+  const { width: W, height: H } = scene.scale;
+  const hex = (c: string) => Number.parseInt(c.slice(1), 16);
+  const screen = scene.add.rectangle(0, 0, W, H, hex(cfg.background ?? manifest.staging.reveal.textBacking ?? CHARTE.palette.panel)).setOrigin(0).setDepth(d);
+  const step = 170;
+  const top = SAFE.centerY - ((cfg.lines.length - 1) * step) / 2;
+  const lines = cfg.lines.map((text, i) => {
+    const t = scene.add.text(CX, top + i * step, text, textStyle(TEXT.XL, i === cfg.lines.length - 1 ? CHARTE.palette.accent : '#ffffff', { align: 'center' })).setOrigin(0.5).setDepth(d + 1);
+    if (t.width > SAFE.centered.w) t.setScale(SAFE.centered.w / t.width);
+    t.setVisible(i === 0);
+    return t;
+  });
+  scene.registry.set(REGISTRY_TITLE, { hook: cfg.lines.join(' ') } satisfies OpeningTitle);
+  photographFirstFrame(scene);
+  const play = (key: string) => sound.play(key as SoundKind);
+  play(cfg.lineSound);
+  lines.forEach((t, i) => {
+    if (i === 0) return;
+    scene.time.delayedCall(i * cfg.lineMs, () => {
+      t.setVisible(true);
+      play(cfg.lineSound);
+    });
+  });
+  const linesEnd = (lines.length - 1) * cfg.lineMs + cfg.holdMs;
+  const power = resolvePower(ctx);
+  let end = linesEnd;
+  const after: Phaser.GameObjects.GameObject[] = [];
+  if (power) {
+    const votesMs = power.votes.length ? cfg.votesMs + cfg.focusMs : 0;
+    end += votesMs + cfg.powerMs;
+    scene.time.delayedCall(linesEnd, () => {
+      lines.forEach((t) => t.destroy());
+      // Mise en page finale de l'attribution : portrait, phrase, nom du pouvoir, centrés sur la zone utile.
+      const pic = scene.textures.exists(power.portrait) ? scene.add.image(CX, 0, power.portrait, 0).setDepth(d + 1) : undefined;
+      const picScale = pic ? Math.max(1, Math.floor(400 / pic.height)) : 1;
+      pic?.setScale(picScale);
+      const intro = scene.add
+        .text(CX, 0, fill(cfg.powerIntro, { hero: power.name }), textStyle(TEXT.L, '#ffffff', { align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 12 }))
+        .setOrigin(0.5, 0)
+        .setDepth(d + 1)
+        .setVisible(false);
+      const name = scene.add
+        .text(CX, 0, power.label, textStyle(TEXT.XL, CHARTE.palette.accent, { align: 'center', wordWrap: { width: SAFE.centered.w - 20 }, lineSpacing: 10 }))
+        .setOrigin(0.5, 0)
+        .setDepth(d + 1)
+        .setVisible(false);
+      const picH = pic ? pic.displayHeight - 40 : 0;
+      const gap = 36;
+      let y = SAFE.centerY - (picH + intro.height + name.height + gap * 2) / 2;
+      const picY = y + picH / 2;
+      if (pic) y += picH + gap;
+      intro.setY(y);
+      name.setY(y + intro.height + gap);
+      after.push(intro, name);
+      if (pic) after.push(pic);
+
+      // Les votes de la veille, vite : une ligne par héros cité (portrait, nom, voix), le gagnant en tête.
+      let from: { x: number; y: number; scale: number } | undefined;
+      if (power.votes.length) {
+        const rows = voteRows(ctx, power.votes, d + 1, cfg.votesTitle);
+        after.push(...rows.items);
+        from = rows.winnerPic;
+        play(cfg.lineSound);
+      }
+      const reveal = () => {
+        intro.setVisible(true);
+        play(cfg.lineSound);
+        if (pic) {
+          if (!pic.visible) pic.setVisible(true);
+          scene.tweens.add({ targets: pic, y: picY - 12, duration: 260, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
+        }
+        // Le nom du pouvoir tombe juste après, avec son propre son et une secousse.
+        scene.time.delayedCall(Math.min(450, cfg.powerMs / 3), () => {
+          name.setVisible(true);
+          play(cfg.powerSound);
+          scene.cameras.main.shake(140, 0.004);
+          const s0 = name.scale;
+          name.setScale(s0 * 1.25);
+          scene.tweens.add({ targets: name, scale: s0, duration: 180, ease: 'Back.easeOut' });
+        });
+      };
+      if (!votesMs) {
+        pic?.setY(picY);
+        reveal();
+        return;
+      }
+      // Transition : les autres lignes s'effacent, le portrait du gagnant grandit jusqu'à sa place d'attribution.
+      pic?.setVisible(false);
+      scene.time.delayedCall(cfg.votesMs, () => {
+        const rowsItems = after.filter((o) => o !== pic && o !== intro && o !== name);
+        scene.tweens.add({ targets: rowsItems, alpha: 0, duration: 160 });
+        if (pic) {
+          pic.setVisible(true);
+          if (from) pic.setPosition(from.x, from.y).setScale(from.scale);
+          else pic.setPosition(CX, picY).setScale(picScale * 0.5);
+          scene.tweens.add({ targets: pic, x: CX, y: picY, scale: picScale, duration: cfg.focusMs, ease: 'Back.easeOut' });
+        }
+        play('whoosh');
+        scene.time.delayedCall(cfg.focusMs, reveal);
+      });
+    });
+  }
+  // L'écran s'ouvre sur l'arène : « BAGARRE GÉNÉRALE ! » avec le gong et la musique, le combat part.
+  scene.time.delayedCall(end, () => {
+    lines.forEach((t) => t.active && t.destroy());
+    scene.tweens.add({ targets: [screen, ...after], alpha: 0, duration: 200, onComplete: () => [screen, ...after].forEach((o) => o.destroy()) });
+    sound.startMusic(manifest.staging.combatMusic);
+    brawlCard(ctx);
+    const unit = power?.unit;
+    const sprite = unit ? ctx.spriteOf(unit.index) : undefined;
+    if (unit && sprite) scene.time.delayedCall(300, () => newTag(ctx, unit, sprite));
+  });
+  scene.time.delayedCall(end + 700, () => ctx.go());
+}
+
+/** « BAGARRE GÉNÉRALE ! » seul (panneau en pain d'épice s'il existe, sinon étiquette), avec le gong. */
+function brawlCard(ctx: OpeningContext): void {
+  const { scene } = ctx;
+  const depth = ctx.uiDepth + 70;
+  sound.play('gong');
+  scene.cameras.main.shake(160, 0.006);
+  let go: Phaser.GameObjects.Image | Phaser.GameObjects.Container;
+  if (scene.textures.exists('ui_signBrawl')) {
+    go = scene.add.image(CX, 740, 'ui_signBrawl').setDepth(depth).setAngle(-4).setAlpha(0);
+    go.setScale(Math.min(4, Math.floor(((SAFE.centered.w - 20) / go.width) * 2) / 2));
+  } else go = labelCard(scene, manifest.staging.hook.brawl, TEXT.XL, '#ff8080', 760, depth).setAngle(-4);
+  const s = go.scale;
+  go.setScale(s * 0.3);
+  scene.tweens.add({ targets: go, scale: s, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+  scene.tweens.add({ targets: go, alpha: 0, scale: s * 1.15, delay: 1000, duration: 240, onComplete: () => go.destroy() });
+}
+
+/** Pouvoir du jour (écran concept), résolu en données d'affichage ; undefined sans pouvoir. */
+function resolvePower(ctx: OpeningContext) {
+  const pv = ctx.episode?.power;
+  if (!pv) return undefined;
+  const talent = ctx.data.equipment.find((e) => e.id === pv.talent);
+  const id = pv.recipient.toLowerCase();
+  const unit = ctx.units.find((u) => u.hero && (u.hero.id === id || u.hero.name.toLowerCase() === id));
+  const def = ctx.data.heroes.find((h) => h.id === id || h.name.toLowerCase() === id);
+  if (!talent || !def) return undefined;
+  // Voix de la veille par héros, le gagnant d'abord puis par voix décroissantes (héros sans voix laissés de côté).
+  const votes = Object.entries(pv.votes ?? {})
+    .filter(([, n]) => n > 0)
+    .map(([hero, n]) => ({ hero, n }))
+    .sort((x, y) => Number(y.hero === def.id) - Number(x.hero === def.id) || y.n - x.n)
+    .slice(0, 6);
+  return { unit, id: def.id, name: (unit?.hero?.name ?? def.name).toUpperCase(), label: `${talent.label.toUpperCase()} !`, portrait: `unit_${def.visual}`, votes };
+}
+
+/**
+ * Tableau des votes de la veille (écran concept) : titre, puis une ligne par héros (portrait, nom dans la couleur
+ * de son camp, voix), le gagnant en tête et en jaune. Rend les objets et la place du portrait du gagnant.
+ */
+function voteRows(ctx: OpeningContext, votes: { hero: string; n: number }[], depth: number, title: string) {
+  const { scene } = ctx;
+  const items: Phaser.GameObjects.GameObject[] = [];
+  const rowH = 230;
+  const top = SAFE.centerY - ((votes.length - 1) * rowH) / 2 + 60;
+  const head = scene.add.text(CX, top - 210, title, textStyle(TEXT.L, '#ffffff', { align: 'center' })).setOrigin(0.5).setDepth(depth);
+  items.push(head);
+  let winnerPic: { x: number; y: number; scale: number } | undefined;
+  const left = SAFE.centered.x + 20;
+  const right = SAFE.centered.x + SAFE.centered.w - 20;
+  votes.forEach((v, i) => {
+    const def = ctx.data.heroes.find((h) => h.id === v.hero);
+    const team = heroTeamOf(ctx.data, v.hero);
+    const y = top + i * rowH;
+    const key = def ? `unit_${def.visual}` : '';
+    if (key && scene.textures.exists(key)) {
+      const pic = scene.add.image(left + 90, y - 10, key, 0).setDepth(depth);
+      const k = Math.max(1, Math.floor(250 / pic.height));
+      pic.setScale(k);
+      items.push(pic);
+      if (i === 0) winnerPic = { x: pic.x, y: pic.y, scale: k };
+    }
+    const color = i === 0 ? CHARTE.palette.accent : team ? TEAM_COLORS[team].main : '#ffffff';
+    // Nom au-dessus, voix en dessous, à droite du portrait : le nom garde sa taille.
+    const label = scene.add.text(left + 200, y - 6, (def?.name ?? v.hero).toUpperCase(), textStyle(TEXT.M, color, { align: 'left' })).setOrigin(0, 1).setDepth(depth);
+    const count = scene.add.text(left + 200, y + 6, `${v.n} ${v.n > 1 ? 'VOTES' : 'VOTE'}`, textStyle(TEXT.L, color, { align: 'left' })).setOrigin(0, 0).setDepth(depth);
+    const room = right - (left + 200);
+    if (label.width > room) label.setScale(room / label.width);
+    items.push(label, count);
+  });
+  // Bloc des lignes recentré horizontalement (le titre l'est déjà).
+  const rows = items.filter((o) => o !== head) as (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[];
+  if (rows.length) {
+    const b = rows.map((o) => o.getBounds()).reduce((acc, r) => Phaser.Geom.Rectangle.Union(acc, r));
+    const dx = Math.round(CX - (b.x + b.width / 2));
+    rows.forEach((o) => (o.x += dx));
+    if (winnerPic) winnerPic.x += dx;
+  }
+  return { items, winnerPic };
+}
+
+function heroTeamOf(data: GameData, heroId: string): TeamId | undefined {
+  const hero = data.heroes.find((h) => h.id === heroId);
+  return hero ? data.units.find((u) => u.id === hero.base)?.team : undefined;
 }
 
 /**

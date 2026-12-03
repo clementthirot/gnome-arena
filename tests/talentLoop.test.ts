@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/data';
 import {
+  powerOfDay,
   cancelVote,
   canCancelVote,
   dayAttribution,
@@ -93,8 +94,14 @@ describe('talents cachés : vote de la journée', () => {
   it('révélation : le vote de la veille, seulement en manche 1, avec le talent et le score de la série', () => {
     const a = arc([lost('glacon'), { winners: ['gnomes', 'goblins'] }]);
     expect(previousVote(a, 1, data)).toBeNull();
-    expect(previousVote(a, 6, data)).toEqual({ recipient: 'glacon', team: 'goblins', talent: talentList(data, 'glacon')[0], score: { gnomes: 3, goblins: 2 } });
+    expect(previousVote(a, 6, data)).toEqual({ recipient: 'glacon', team: 'goblins', talent: talentList(data, 'glacon')[0], score: { gnomes: 3, goblins: 2 }, votes: {} });
     expect(previousVote(a, 7, data)).toBeNull();
+  });
+
+  it('pouvoir du jour (écran concept) : le talent de la veille dans les cinq manches de la journée, avec les voix', () => {
+    const a = arc([lost('glacon'), { winners: ['gnomes', 'goblins'] }]);
+    expect(powerOfDay(a, 3, data)).toBeNull();
+    for (const n of [6, 7, 10]) expect(powerOfDay(a, n, data)).toMatchObject({ recipient: 'glacon', talent: talentList(data, 'glacon')[0] });
   });
 
   it('upgrades saisies à la main : doublons retirés, identifiant inconnu refusé (B9)', () => {

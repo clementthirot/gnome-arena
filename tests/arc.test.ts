@@ -22,11 +22,11 @@ describe('arcs et épisodes', () => {
     expect(unlockedBefore(arc, 1, data)).toEqual({});
     expect(unlockedBefore(arc, 5, data)).toEqual({});
     expect(unlockedBefore(arc, 6, data)).toEqual({ glacon: ['t_givre'] });
-    expect(unlockedBefore(arc, 16, data)).toEqual({ glacon: ['t_givre'], carl: ['t_onde'], patate: ['t_carapace'] });
+    expect(unlockedBefore(arc, 16, data)).toEqual({ glacon: ['t_givre'], carl: ['t_onde'], patate: ['t_mini_patates'] });
     // Manche figée : sa copie fait foi ; les cinq manches d'une journée ont les mêmes talents.
     expect(talentsAt(arc, 7, data)).toEqual({ glacon: ['t_givre'] });
     expect(talentsAt(arc, 10, data)).toEqual(talentsAt(arc, 6, data));
-    expect(talentsAt(arc, 20, data)).toEqual({ glacon: ['t_givre'], carl: ['t_onde'], patate: ['t_carapace'] });
+    expect(talentsAt(arc, 20, data)).toEqual({ glacon: ['t_givre'], carl: ['t_onde'], patate: ['t_mini_patates'] });
   });
 
   it("un épisode se rejoue à l'identique avec les talents de l'arc", () => {
