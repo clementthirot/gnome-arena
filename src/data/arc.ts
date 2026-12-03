@@ -749,7 +749,11 @@ export function powerOfDay(arc: Arc, n: number, data: GameData): PreviousVote | 
 function voteOfDay(arc: Arc, d: number, n: number, data: GameData): PreviousVote | null {
   const day = arc.days.find((x) => x.number === d);
   const team = day?.unlocked ? heroTeam(data, day.unlocked) : undefined;
-  const talent = day?.unlocked ? unlockedBefore(arc, n, data)[day.unlocked]?.at(-1) : undefined;
+  // Talent gagné : celui qu'il a maintenant et qu'il n'avait pas pendant la journée d (copie figée de ses manches ;
+  // l'ordre de talents.json a pu changer depuis), sinon le dernier de sa liste.
+  const now = day?.unlocked ? (unlockedBefore(arc, n, data)[day.unlocked] ?? []) : [];
+  const during = day?.unlocked ? (arc.episodes.find((e) => dayOf(e.number) === d)?.talents[day.unlocked] ?? unlockedBefore(arc, firstOfDay(d), data)[day.unlocked] ?? []) : [];
+  const talent = now.find((t) => !during.includes(t)) ?? now.at(-1);
   if (!day?.unlocked || !team || !talent) return null;
   return { recipient: day.unlocked, team, talent, score: { ...day.score }, ...(day.votes ? { votes: { ...day.votes } } : {}) };
 }
