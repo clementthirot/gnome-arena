@@ -334,6 +334,23 @@ const BuffEffect = z.object({
   armor: positive.default(1),
   heal: fraction.default(0),
   visual: visualKey.optional(),
+  /**
+   * Coups en cône tant que dure le bonus (pouvoir de Chad) : chaque coup au contact frappe tous les ennemis dans un
+   * cône devant lui (angle en degrés, portée en px depuis son bord) et les projette (force, lift) vers le fond de l'arène.
+   */
+  cleave: z
+    .object({
+      angle: z.number().min(10).max(360).default(110),
+      range: positive,
+      power: z.number().min(0).default(1),
+      force: positive,
+      lift: positive,
+      heroes: z.boolean().default(true),
+    })
+    .optional(),
+  /** Rendu seul : apparence (clé du manifeste, ex. hero_carl_giga) et taille affichée pendant le bonus. */
+  skin: visualKey.optional(),
+  scale: positive.optional(),
 });
 
 /**

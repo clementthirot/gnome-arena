@@ -48,6 +48,8 @@ export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
   spit: 'spit',
   roll: (e) => (e.phase === 'start' ? 'roll' : e.phase === 'bounce' ? 'land' : undefined),
   buff: 'giga',
+  // Coup en cône du géant : l'élan de la batte puis le gros coup.
+  cleave: () => ['bat_swing', 'heavy'],
   transform: 'transform',
   disableZone: (e) => (e.anim === 'dance' ? 'disco' : 'gloom'),
   incident: 'ooh',

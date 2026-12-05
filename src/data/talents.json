@@ -1,5 +1,5 @@
 {
-  "_doc": "Talents cachés (brief du 30/11/2026). catalog : chaque talent est un équipement ordinaire (moteur d'effets inchangé), sans accessoire. heroes : liste ordonnée par héros, débloquée dans l'ordre par le vote ; reserve : talents en plus pour les héros chouchoutés. LISTE PROVISOIRE, à définir avec Clément (sauf t_mini_patates : pouvoir de la Patate Raclette voté le jour 3, Clément 03/12/2026).",
+  "_doc": "Talents cachés (brief du 30/11/2026). catalog : chaque talent est un équipement ordinaire (moteur d'effets inchangé), sans accessoire. heroes : liste ordonnée par héros, débloquée dans l'ordre par le vote ; reserve : talents en plus pour les héros chouchoutés. LISTE PROVISOIRE, à définir avec Clément (sauf t_mini_patates : pouvoir de la Patate Raclette voté le jour 3, Clément 03/12/2026, et t_geant : pouvoir de Chad voté le jour 3 pour le jour 4, Clément 05/12/2026).",
   "catalog": [
     {
       "id": "t_colere",
@@ -120,6 +120,31 @@
       }
     },
     {
+      "id": "t_geant",
+      "label": "Mode géant",
+      "short": "géant",
+      "visual": "acc_none",
+      "special": {
+        "maxRange": 30,
+        "cooldown": 20,
+        "maxUses": 1,
+        "effects": [
+          {
+            "type": "buff",
+            "duration": 11,
+            "damage": 1.3,
+            "rate": 1.7,
+            "speed": 1.25,
+            "armor": 0.6,
+            "visual": "giga_burst",
+            "skin": "hero_carl_giga",
+            "scale": 0.9,
+            "cleave": { "angle": 110, "range": 34, "power": 1, "force": 850, "lift": 220 }
+          }
+        ]
+      }
+    },
+    {
       "id": "t_mini_patates",
       "label": "Pluie de mini-patates",
       "short": "mini-patates",
@@ -135,7 +160,7 @@
     }
   ],
   "heroes": {
-    "carl": { "talents": ["t_onde", "t_colere", "t_glissade", "t_renforts"], "reserve": ["t_carapace"] },
+    "carl": { "talents": ["t_geant", "t_onde", "t_colere", "t_glissade"], "reserve": ["t_carapace", "t_renforts"] },
     "triple_t": { "talents": ["t_glissade", "t_onde", "t_petards", "t_colere"], "reserve": ["t_givre"] },
     "dj_grelot": { "talents": ["t_givre", "t_etoile", "t_renforts", "t_petards"], "reserve": ["t_carapace"] },
     "patate": { "talents": ["t_mini_patates", "t_carapace", "t_onde", "t_glissade"], "reserve": ["t_colere", "t_renforts"] },

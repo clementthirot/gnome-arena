@@ -28,7 +28,7 @@ export function meleeStrike(b: Battle, u: Unit, target: Unit, attack: AttackDef,
   const knockback = attack.knockback * (kick ? m.kick.knockback : 1);
   b.events.push({ type: 'attack', unit: u.index, target: target.index, kind: 'melee', move: kick ? 'kick' : 'punch', windup });
   if (windup <= 0) {
-    basicHit(b, u, target, damage, nx, ny, knockback, true);
+    strikeLands(b, u, target, damage, nx, ny, knockback);
     return;
   }
   b.defer(windup, () => {
@@ -38,8 +38,46 @@ export function meleeStrike(b: Battle, u: Unit, target: Unit, attack: AttackDef,
     const dy = target.y - u.y;
     const d = hypot(dx, dy) || 1;
     if (d - u.radius - target.radius > attack.maxRange + m.reach) return;
-    basicHit(b, u, target, damage, dx / d, dy / d, knockback, true);
+    strikeLands(b, u, target, damage, dx / d, dy / d, knockback);
   });
+}
+
+/** Le coup touche : coup simple, ou coup en cône si le bonus en cours en donne un (géant de Chad). */
+function strikeLands(b: Battle, u: Unit, target: Unit, damage: number, dirX: number, dirY: number, knockback: number): void {
+  const cleave = u.buff && u.buff.until > b.time ? u.buff.cleave : undefined;
+  if (!cleave) {
+    basicHit(b, u, target, damage, dirX, dirY, knockback, true);
+    return;
+  }
+  // Cône devant lui, dans l'axe de la cible : tous les ennemis au sol dedans sont frappés et projetés au loin,
+  // chacun dans sa direction depuis le géant (ils s'éparpillent en éventail vers le fond de l'arène).
+  const reach = u.radius + cleave.range;
+  const cosHalf = cos(((cleave.angle / 2) * Math.PI) / 180);
+  const victims: Unit[] = [];
+  b.grid.query(u.x, u.y, reach + b.maxRadius, (e) => {
+    if (e.team === u.team || e.state === 'dead' || e.swallowed || e.z > 0) return;
+    const ex = e.x - u.x;
+    const ey = e.y - u.y;
+    const d = hypot(ex, ey);
+    if (d - e.radius > reach) return;
+    if (e !== target && d > 0.01 && (ex * dirX + ey * dirY) / d < cosHalf) return;
+    victims.push(e);
+  });
+  if (!victims.includes(target) && target.state !== 'dead') victims.push(target);
+  b.events.push({ type: 'cleave', unit: u.index, x: u.x, y: u.y, dirX, dirY, range: reach, angle: cleave.angle, hits: victims.length });
+  for (const v of victims) {
+    const ex = v.x - u.x;
+    const ey = v.y - u.y;
+    const d = hypot(ex, ey) || 1;
+    const px = d > 0.01 ? ex / d : dirX;
+    const py = d > 0.01 ? ey / d : dirY;
+    if (v === target) basicHit(b, u, v, damage * cleave.power, px, py, knockback, true);
+    else applyDamage(b, v, damage * cleave.power, u, px, py, knockback);
+    if (v.hero && !cleave.heroes) continue;
+    v.kx += (px * cleave.force) / v.mass;
+    v.ky += (py * cleave.force) / v.mass;
+    launchUnit(b, v, cleave.lift / Math.sqrt(v.mass));
+  }
 }
 
 export function performAttack(b: Battle, u: Unit, target: Unit, attack: AttackDef, nx: number, ny: number, dist: number): void {

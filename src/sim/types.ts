@@ -98,8 +98,8 @@ export interface Unit extends GearBonuses {
   roll: RollState | null;
   /** Avalée par une autre unité : hors du combat jusqu'à `until`. */
   swallowed: { by: number; until: number; effect: Extract<EffectDef, { type: 'swallow' }> } | null;
-  /** Bonus en cours (mode Giga). */
-  buff: { until: number; damage: number; rate: number; speed: number; armor: number } | null;
+  /** Bonus en cours (mode Giga, géant de Chad) ; cleave : ses coups au contact frappent en cône. */
+  buff: { until: number; damage: number; rate: number; speed: number; armor: number; cleave?: NonNullable<Extract<EffectDef, { type: 'buff' }>['cleave']> } | null;
   kills: number;
   damageDealt: number;
   deathTime: number;
@@ -162,7 +162,10 @@ export type BattleEvent =
   | { type: 'roll'; unit: number; phase: 'start' | 'bounce' | 'end'; hits: number }
   | { type: 'swallow'; unit: number; by: number; duration: number }
   | { type: 'spit'; unit: number; by: number }
-  | { type: 'buff'; unit: number; duration: number }
+  /** skin / scale : apparence et taille affichées pendant le bonus (rendu seul). */
+  | { type: 'buff'; unit: number; duration: number; skin?: string; scale?: number }
+  /** Coup en cône du géant : direction (unitaire), portée depuis le centre, angle total (degrés), unités touchées. */
+  | { type: 'cleave'; unit: number; x: number; y: number; dirX: number; dirY: number; range: number; angle: number; hits: number }
   | { type: 'effect'; visual: string; x: number; y: number; radius: number; source: number }
   | { type: 'beam'; visual: string; fromX: number; fromY: number; toX: number; toY: number; width?: number }
   | { type: 'launch'; unit: number }

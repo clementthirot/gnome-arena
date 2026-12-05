@@ -2,7 +2,8 @@
 // - anticipation avant chaque signature (batte armée, prise d'élan, bras levés, bouche ouverte) ;
 // - roulade de Mr Fridge (boule qui tourne, traînée de neige, rebonds sur les murs) ;
 // - bouchée (brique swallow, plus portée par un héros : la victime disparaît, recrachée en vrille) ;
-// - mode Giga de Chad (copie noir et blanc de ses propres sprites, plus gros, annoncé dans le bandeau) ;
+// - mode Giga de Chad (copie noir et blanc de ses propres sprites, plus gros) et son pouvoir « Mode géant » (sa grande
+//   sheet boss_tailles en noir et blanc, coups en cône dessinés en éventail) ;
 // - pose « aura farming » après un sort (gag du Grunch, `afterCast` dans le manifeste) ;
 // - boule disco (DJ Grelot) et nuage de déprime (le Grunch) au-dessus de la zone, unités qui dansent ou boudent
 //   assises sous un petit nuage de pluie, aux couleurs de leur camp ;
@@ -66,8 +67,10 @@ export class SignatureFx {
   private readonly windups = new Map<number, { from: number; until: number; kind: WindupKind }>();
   /** Pose satisfaite après un sort, jusqu'à ce moment du combat. */
   private readonly auras = new Map<number, number>();
-  /** Héros en mode Giga : texture d'origine à remettre à la fin. */
-  private readonly giga = new Map<number, string>();
+  /** Héros en mode Giga (ou géant) : texture d'origine à remettre à la fin, et taille affichée en plus. */
+  private readonly giga = new Map<number, { key: string; scale: number; skin: boolean }>();
+  /** Cônes de coup du géant en cours d'affichage. */
+  private cones: { g: Phaser.GameObjects.Graphics; from: number }[] = [];
 
   /** Boules disco et nuages de déprime en cours, au-dessus de leur zone. */
   private zones: Zone[] = [];
@@ -153,22 +156,83 @@ export class SignatureFx {
         const u = units[e.unit];
         const v = views[e.unit];
         // Plus d'annonce dans le bandeau (seuls incidents et K.O., Clément 01/12/2026) : la transformation suffit.
-        const key = v.sprite.texture.key;
-        const mono = monoTexture(h.scene, key);
-        if (mono) {
-          cloneAnims(h.scene, key, mono);
-          this.giga.set(e.unit, key);
-          v.sprite.setTexture(mono, v.sprite.frame.name);
-          v.sprite.anims.stop();
+        const prev = this.giga.get(e.unit);
+        const key = prev?.key ?? v.sprite.texture.key;
+        // Géant (pouvoir de Chad) : sa grande sheet (boss_tailles) en noir et blanc ; sinon ses propres sprites.
+        const skinKey = e.skin ? `unit_${e.skin}` : undefined;
+        const useSkin = !!skinKey && h.scene.textures.exists(skinKey);
+        if (prev?.skin && !e.skin) {
+          // Mode Giga pendant le géant : il reste géant.
+          this.giga.set(e.unit, { ...prev });
+        } else {
+          const base = useSkin ? skinKey! : key;
+          const mono = monoTexture(h.scene, base);
+          if (mono) {
+            cloneAnims(h.scene, base, mono);
+            this.giga.set(e.unit, { key, scale: e.scale ?? (useSkin ? 1 : 1.3), skin: useSkin });
+            v.sprite.setTexture(mono, useSkin ? frameAt(h.scene, mono, v.dir) : v.sprite.frame.name);
+            v.sprite.anims.stop();
+            v.gait = undefined;
+          }
         }
         h.scene.cameras.main.flash(120, 255, 255, 255);
         h.shake(220, 0.01);
         this.burst(u.x, u.y - u.radius, 18, 0xffffff, 90);
         break;
       }
+      case 'cleave':
+        this.cone(e);
+        break;
       default:
         break;
     }
+  }
+
+  /**
+   * Coup en cône du géant : éventail blanc cerné de noir qui part de lui et s'évanouit (charte : aplats, contour noir),
+   * secousse proportionnelle au nombre de victimes.
+   */
+  private cone(e: Extract<BattleEvent, { type: 'cleave' }>): void {
+    const h = this.host;
+    const g = h.scene.add.graphics().setDepth(9000);
+    const half = ((e.angle / 2) * Math.PI) / 180;
+    const a0 = Math.atan2(e.dirY, e.dirX);
+    const r = e.range * h.scale;
+    const x = e.x * h.scale;
+    const y = e.y * h.scale;
+    const draw = (p: number) => {
+      g.clear();
+      const rr = r * (0.55 + 0.45 * Math.min(1, p * 3));
+      const alpha = Math.max(0, 1 - p);
+      g.fillStyle(0xffffff, 0.55 * alpha);
+      g.slice(x, y, rr, a0 - half, a0 + half, false).fillPath();
+      g.lineStyle(4, 0x000000, alpha);
+      g.beginPath();
+      g.arc(x, y, rr, a0 - half, a0 + half, false);
+      g.strokePath();
+      g.lineStyle(2, 0xffffff, alpha);
+      for (let k = -1; k <= 1; k++) {
+        const a = a0 + (k * half) / 1.4;
+        g.lineBetween(x + Math.cos(a) * rr * 0.45, y + Math.sin(a) * rr * 0.45, x + Math.cos(a) * rr * 1.05, y + Math.sin(a) * rr * 1.05);
+      }
+    };
+    draw(0);
+    this.cones.push({ g, from: h.battleTime() });
+    const life = 0.35;
+    const tick = () => {
+      const p = (h.battleTime() - this.cones.find((c) => c.g === g)!.from) / life;
+      if (p >= 1) {
+        g.destroy();
+        this.cones = this.cones.filter((c) => c.g !== g);
+        h.scene.events.off('update', tick);
+        return;
+      }
+      draw(p);
+    };
+    h.scene.events.on('update', tick);
+    h.scene.events.once('shutdown', () => h.scene.events.off('update', tick));
+    h.shake(120 + 30 * Math.min(4, e.hits), 0.006 + 0.002 * Math.min(4, e.hits));
+    this.burst(e.x + e.dirX * e.range * 0.7, e.y + e.dirY * e.range * 0.7, 10, 0xffffff, 80);
   }
 
   /** Une unité avalée n'est plus à l'écran (ni son nom, ni ses accessoires : la scène lit `hidden`). */
@@ -191,11 +255,12 @@ export class SignatureFx {
     const original = this.giga.get(u.index);
     if (original && !(u.buff && u.buff.until > t)) {
       this.giga.delete(u.index);
-      s.setTexture(original, s.frame.name);
+      s.setTexture(original.key, original.skin ? frameAt(h.scene, original.key, v.dir) : s.frame.name);
       s.anims.stop();
+      v.gait = undefined;
     } else if (original) {
-      // Encore plus musclé : un tiers plus gros, et une pulsation de puissance.
-      const k = 1.3 + Math.sin(t * 9) * 0.03;
+      // Encore plus musclé : plus gros (un tiers, ou sa grande sheet de géant), et une pulsation de puissance.
+      const k = original.scale + Math.sin(t * 9) * 0.03;
       s.setScale(s.scaleX * k, s.scaleY * k);
       if (Math.floor(t * 20) % 3 === 0) this.spark(u, 0xffffff);
     }
@@ -558,6 +623,14 @@ export class SignatureFx {
 }
 
 /** Duplique les animations d'une texture pour sa copie (mêmes noms d'images) : `unit_x_walk_3` → `unit_x__mono_walk_3`. */
+/** Image de repos (première colonne) de la direction dir dans une sheet en 8 directions. */
+function frameAt(scene: Phaser.Scene, key: string, dir: number | undefined): number {
+  const tex = scene.textures.get(key);
+  const f = tex.get(0);
+  const columns = Math.max(1, Math.round(tex.getSourceImage().width / (f?.cutWidth || 1)));
+  return (dir ?? 0) * columns;
+}
+
 export function cloneAnims(scene: Phaser.Scene, from: string, to: string): void {
   const prefix = `${from}_`;
   // L'API des animations n'expose pas de liste typée : on parcourt les clés connues du gestionnaire.
