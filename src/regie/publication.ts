@@ -42,6 +42,8 @@ export interface PublicationEntry {
   heure: string;
   /** Adresse publique de la vidéo, remplie au dépôt. */
   url: string;
+  /** Affiche de couverture (affiche.html), à côté de la vidéo ; absente si elle n'a pas pu être faite. */
+  cover?: string;
   texts: { youtubeTitle: string; youtubeDescription: string; tiktok: string; instagram: string };
 }
 
@@ -112,6 +114,7 @@ export function descriptionsText(entries: readonly PublicationEntry[]): string {
       [
         rule,
         `${e.file} — jour ${e.day}, manche ${e.round} — sortie ${e.heure || '?'} — ${e.duration.toFixed(1)} s`,
+        ...(e.cover ? [`Couverture : ${e.cover}`] : []),
         rule,
         '',
         '--- YouTube : titre',

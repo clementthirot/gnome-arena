@@ -276,6 +276,20 @@ du gabarit `src/data/publication.json` (champs `{entete}`, `{score_lutins}`, `{q
 fichier) : le modifier suffit, sans toucher au code. Le script vérifie que chaque vidéo compte exactement ses images
 (durée × 30) et prévient si un épisode ne se rejoue plus comme figé.
 
+Chaque vidéo reçoit aussi son affiche de couverture, `jourDD-mancheN-affiche.png` (champ `cover` de
+`publication.json`, incluse dans le zip ; `--sans-affiche` pour s'en passer).
+
+### Affiche de couverture (`affiche.html`)
+
+`affiche.html` (lien « 🎬 Affiche de couverture » dans l'onglet Publication de la régie, et en ligne sur GitHub Pages)
+compose une image 1080 × 1920 comme une affiche de cinéma : le héros du pouvoir du jour en vedette (sheet giga de
+`boss_tailles`), ses deux coéquipiers de chaque côté, le camp adverse qui plane en ombre au-dessus, l'accroche en grosse
+légende, l'étiquette « NOM · POUVOIR » et « LUTINS VS VILAINS ». Vedette, pouvoir et voix viennent du dernier vote
+validé avant la journée ; tout se change dans le panneau, puis « Télécharger (PNG) ». Les textes viennent de
+`src/data/affiche.json` (une accroche par talent, `*texte*` en jaune, `\n` pour couper). Tout ce qui informe tient
+dans le recadrage 3:4 des grilles de profil (case « Repères »). Paramètres : `?arc=&day=&manche=`,
+`?star=carl&talent=t_geant&votes=1`, `?hook=`, `?tagline=`, `?guides=1`, `?export=1` (utilisé par `npm run render`).
+
 Les 5 vidéos peuvent être préparées d'un coup, le matin ou la veille. Limites de l'enregistrement de secours (`?record=1`) :
 
 - **Temps réel** : une vidéo met sa durée à s'enregistrer (≈ 5 min pour la journée), onglet visible. « Tout ouvrir
