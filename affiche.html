@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Affiche des vidéos courtes — Lutins vs Vilains</title>
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #0e0c14; color: #e8e0f8; font: 15px/1.45 "Pixelify Sans", system-ui, sans-serif; }
+      #app { display: flex; gap: 24px; padding: 20px; box-sizing: border-box; min-height: 100vh; align-items: flex-start; }
+      aside { width: 340px; flex: none; display: flex; flex-direction: column; gap: 12px; }
+      h1 { font-size: 26px; margin: 0; color: #ffe14a; }
+      .lead { margin: 0; color: #b9b0cc; font-size: 14px; }
+      fieldset { border: 2px solid #2f2840; border-radius: 6px; margin: 0; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+      legend { color: #ffe14a; padding: 0 6px; }
+      label { display: flex; flex-direction: column; gap: 3px; }
+      label > span { font-size: 13px; color: #b9b0cc; }
+      label small { color: #8a809e; font-size: 12px; }
+      label.check { flex-direction: row; align-items: center; gap: 8px; }
+      input, select, textarea, button { font: inherit; color: #fff; background: #1d1828; border: 2px solid #3a3150; border-radius: 4px; padding: 6px 8px; }
+      textarea { resize: vertical; }
+      input[type="checkbox"] { width: 18px; height: 18px; }
+      button { background: #4a2a1c; border-color: #000; cursor: pointer; padding: 10px; color: #ffe14a; }
+      button.ghost { background: transparent; border-color: #3a3150; color: #e8e0f8; padding: 6px; }
+      .status { color: #ff8080; margin: 0; min-height: 1em; }
+      .links a { color: #9be05a; }
+      main { flex: 1; display: flex; justify-content: center; }
+      #poster { height: calc(100vh - 40px); max-width: 100%; aspect-ratio: 9 / 16; box-shadow: 0 0 0 2px #000, 0 10px 40px #0008; }
+      @media (max-width: 800px) {
+        #app { flex-direction: column-reverse; padding: 12px; }
+        aside { width: 100%; }
+        #poster { width: 100%; height: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/poster/main.ts"></script>
+  </body>
+</html>

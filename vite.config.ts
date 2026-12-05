@@ -138,7 +138,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
-    rollupOptions: { input: { main: join(import.meta.dirname, 'index.html'), regie: join(import.meta.dirname, 'regie.html') } },
+    rollupOptions: { input: { main: join(import.meta.dirname, 'index.html'), regie: join(import.meta.dirname, 'regie.html'), affiche: join(import.meta.dirname, 'affiche.html') } },
   },
   worker: { format: 'es' },
   // Les fichiers d'arc écrits par la régie ne doivent pas recharger la page de régie.

@@ -3,7 +3,8 @@
 //   npm run render -- --arc arc1 --day 3            les 5 manches de la journée 3 (épisodes figés par « episode plan »)
 //   npm run render -- --day 3 --manche 2            ne refait que la manche 2 (le reste du dossier est gardé)
 //   npm run render -- --day 3 --figer               fige d'abord la journée si elle ne l'est pas (= npm run episode -- plan)
-//   options : --out out (dossier de sortie), --jobs 2 (vidéos rendues en parallèle), --crf 20 et --maxrate 8M (H.264)
+//   options : --out out (dossier de sortie), --jobs 2 (vidéos rendues en parallèle), --crf 20 et --maxrate 8M (H.264),
+//             --sans-affiche (pas d'affiche de couverture)
 //
 // Fonctionnement : un serveur Vite local sert le jeu ; Chromium sans fenêtre (Playwright) ouvre chaque manche avec
 // ?render=1. La page n'avance que sur ordre : une image toutes les 1/30 s de temps de jeu, quelle que soit la vitesse de
@@ -12,7 +13,8 @@
 //
 // Sorties, dans out/<arc>-jourDD/ : jourDD-mancheN.mp4 (1080 x 1920, 30 i/s, H.264 yuv420p, AAC 48 kHz, faststart),
 // publication.json (une entrée par vidéo, textes remplis depuis src/data/publication.json, url vide), descriptions.txt
-// et <arc>-jourDD.zip (vidéos + les deux fichiers de texte).
+// jourDD-mancheN-affiche.png (affiche de couverture 1080 x 1920 faite par affiche.html, champ cover de publication.json)
+// et <arc>-jourDD.zip (vidéos, affiches et les deux fichiers de texte).
 //
 // Une fois : npx playwright install chromium (ffmpeg est fourni par la dépendance ffmpeg-static).
 import { spawn } from 'node:child_process';
@@ -202,6 +204,31 @@ async function renderEpisode(browser: Awaited<ReturnType<Chromium['launch']>>, b
   }
 }
 
+/**
+ * Affiches de couverture (affiche.html?export=1) : une par vidéo, à côté d'elle (jourDD-mancheN-affiche.png).
+ * Héros du pouvoir du jour en vedette, accroche de src/data/affiche.json. Un échec n'arrête pas le rendu.
+ */
+async function renderPosters(browser: Awaited<ReturnType<Chromium['launch']>>, base: string, arc: Arc, day: number, numbers: number[], fileOf: (n: number) => string): Promise<void> {
+  const page = await browser.newPage({ viewport: { width: 540, height: 960 } });
+  try {
+    for (const n of numbers) {
+      const file = fileOf(n).replace(/\.mp4$/, '-affiche.png');
+      try {
+        await page.goto(`${base}affiche.html?export=1&arc=${encodeURIComponent(arc.id)}&day=${day}&manche=${roundOf(n)}`);
+        await page.waitForFunction(() => (window as { __poster?: { done: boolean } }).__poster?.done, null, { timeout: 60_000 });
+        const res = await page.evaluate(() => (window as { __poster?: { error?: string; png?: string } }).__poster!);
+        if (res.error || !res.png) throw new Error(res.error ?? 'image vide');
+        writeFileSync(file, Buffer.from(res.png.split(',')[1], 'base64'));
+        console.log(`  ✓ affiche manche ${roundOf(n)}`);
+      } catch (e) {
+        console.warn(`  ⚠ affiche manche ${roundOf(n)} non faite : ${(e as Error).message}`);
+      }
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 /** Journées figées de l'arc, en clair (« 1, 2 »). */
 const frozenDays = (arc: Arc) => [...new Set(arc.episodes.map((e) => dayOf(e.number)))].join(', ') || 'aucune';
 
@@ -258,6 +285,7 @@ async function main() {
         for (let job = queue.shift(); job; job = queue.shift()) rendered.push(await renderEpisode(browser, base, arc, job, encoding));
       }),
     );
+    if (!args.includes('--sans-affiche')) await renderPosters(browser, base, arc, day, jobs.map((j) => j.number), fileOf);
   } finally {
     await browser.close();
     await server.close();
@@ -272,11 +300,15 @@ async function main() {
     if (fresh) videos.push(fresh);
     else if (existsSync(file)) videos.push({ number: e.number, file, duration: previous.find((p) => p.episode === e.number)?.duration ?? (await probeDuration(file)) });
   }
-  const entries = publicationEntries(arc, videos.map((v) => ({ ...v, file: v.file.slice(dir.length + 1) })), data, teamNames(arc));
+  const coverOf = (file: string) => file.replace(/\.mp4$/, '-affiche.png');
+  const entries = publicationEntries(arc, videos.map((v) => ({ ...v, file: v.file.slice(dir.length + 1) })), data, teamNames(arc)).map((e) =>
+    existsSync(join(dir, coverOf(e.file))) ? { ...e, cover: coverOf(e.file) } : e,
+  );
   writeFileSync(join(dir, 'publication.json'), JSON.stringify({ arc: arc.id, title: arc.title, day, voteClose: arc.publishing.voteClose, videos: entries }, null, 2) + '\n');
   writeFileSync(join(dir, 'descriptions.txt'), descriptionsText(entries));
   const zip = join(dir, `${arc.id}-jour${pad(day)}.zip`);
-  writeZip(zip, [...videos.map((v) => v.file), join(dir, 'publication.json'), join(dir, 'descriptions.txt')]);
+  const covers = videos.map((v) => coverOf(v.file)).filter((f) => existsSync(f));
+  writeZip(zip, [...videos.map((v) => v.file), ...covers, join(dir, 'publication.json'), join(dir, 'descriptions.txt')]);
   console.log(`\nTerminé : ${zip}`);
 }
 
