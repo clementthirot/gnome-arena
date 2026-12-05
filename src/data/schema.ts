@@ -632,6 +632,8 @@ const TuningSchema = z
     powerAt: z.number().min(0).default(3),
     /** Les autres talents attendent au moins ce moment (s) quand un pouvoir du jour est joué : il passe en premier. */
     otherTalentsFrom: z.number().min(0).default(15),
+    /** Talent interrompu pendant sa préparation (projeté, sonné) : il retente après ce délai (s), pas après toute sa recharge. */
+    talentRetry: z.number().min(0).default(1.5),
     /** Quand le créneau s'ouvre, le camp qui n'a pas joué la dernière signature a la main pendant ce temps (s). */
     signatureTurn: z.number().min(0).default(3),
     /** Durée d'une ruée téméraire. */

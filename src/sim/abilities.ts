@@ -104,6 +104,8 @@ export function useAbility(b: Battle, u: Unit, i: number, sp: SpecialDef, ctx: E
     if (u.castUntil !== until || u.state === 'dead' || u.z > 0 || u.swallowed || u.transformUntil > b.time) {
       if (u.castUntil === until) u.castUntil = 0;
       u.specialUses[i]--;
+      // Talent (pouvoir voté) coupé net : il retente vite, au lieu d'attendre toute sa recharge (on doit le voir).
+      if (ability.talent) u.specialCooldowns[i] = Math.min(u.specialCooldowns[i], b.tuning.talentRetry);
       return;
     }
     u.castUntil = 0;
