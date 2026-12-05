@@ -446,6 +446,17 @@
       "note": "Préparation d'un talent caché (aura et zoom sur le héros, au moins 1 s).",
       "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#talent_charge)"
     },
+    "giga_chad_theme": {
+      "files": [
+        "sfx/giga_chad_theme_1.mp3"
+      ],
+      "volume": 0.7,
+      "category": "sfx",
+      "pitch": 0,
+      "max": 1,
+      "note": "Mode géant de Chad : extrait de 11,5 s du thème de Clément, fondu d'entrée 0,6 s et de sortie 2 s, pendant la transformation (la musique de combat baisse de mix.duck le temps de l'extrait).",
+      "source": "Fourni par Clément (05/12/2026, giga-chad-theme.mp3, scripts/audio/sources/). Extrait des 11,5 premières secondes, normalisé −20 LUFS."
+    },
     "powerup": {
       "files": [
         "sfx/powerup_1.mp3"

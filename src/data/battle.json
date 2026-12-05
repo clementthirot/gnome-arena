@@ -90,7 +90,10 @@
       "targeting": {
         "saturatedPenalty": 4,
         "fleeingFactor": 0.8,
-        "avoidPenalty": 3
+        "avoidPenalty": 3,
+        "nearRadius": 40,
+        "dropFactor": 1,
+        "closeSpeed": 1
       },
       "ranged": {
         "retreatBelow": 0.75,

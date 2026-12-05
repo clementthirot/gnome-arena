@@ -146,7 +146,31 @@ export function pickTarget(b: Battle, u: Unit): Unit | undefined {
     u.retargetIn = b.rng.range(...rules.retargetInterval);
     if (!u.charging && b.rng.chance(u.personality.fickleness)) return chooseTarget(b, u);
   }
+  // Deux fois par seconde (décalé d'une unité à l'autre) : cible partie loin alors qu'un ennemi est à portée de main,
+  // on se bat avec celui d'à côté au lieu de lui courir après.
+  if (!u.charging && (b.tick + u.index) % 15 === 0 && gapTo(u, target) > nearRadius(b, u) * b.tuning.targeting.dropFactor && hasNearEnemy(b, u)) return chooseTarget(b, u);
   return target;
+}
+
+/** Distance de bord à bord. */
+function gapTo(u: Unit, e: Unit): number {
+  return hypot(e.x - u.x, e.y - u.y) - u.radius - e.radius;
+}
+
+/** Rayon de proximité de l'unité (tuning.targeting.nearRadius). */
+function nearRadius(b: Battle, _u: Unit): number {
+  return b.tuning.targeting.nearRadius;
+}
+
+/** Un ennemi à portée de main ? Les tireurs, eux, gardent leur choix habituel (ils ne courent pas au contact). */
+function hasNearEnemy(b: Battle, u: Unit): boolean {
+  if (u.role.keepDistance > 0) return false;
+  const r = nearRadius(b, u);
+  let found = false;
+  b.grid.query(u.x, u.y, r + u.radius + b.maxRadius, (e) => {
+    if (!found && e.team !== u.team && e.state !== 'dead' && !e.swallowed && gapTo(u, e) <= r) found = true;
+  });
+  return found;
 }
 
 /** Bloqué derrière la foule sans progresser depuis un moment ? */
@@ -212,7 +236,8 @@ export function steer(b: Battle, u: Unit, gap: number, nx: number, ny: number): 
       dirY = nx * u.facing;
     }
   } else if (gap > (melee?.maxRange ?? 2) * b.tuning.meleeApproach) {
-    speed = u.speed;
+    // Adversaire tout proche : on s'avance en marchant, on ne court que pour le rejoindre de loin (ruée exceptée).
+    speed = u.speed * (gap < b.tuning.targeting.nearRadius && u.rushTimer <= 0 ? b.tuning.targeting.closeSpeed : 1);
   }
   u.vx = dirX * speed;
   u.vy = dirY * speed;
@@ -223,8 +248,12 @@ export function chooseTarget(b: Battle, u: Unit, avoid = -1): Unit | undefined {
   releaseTarget(b, u);
   let best: Unit | undefined;
   let bestScore = Infinity;
+  // Ennemis à portée de main d'abord ; s'il n'y en a aucun, tout le terrain.
+  const near = nearRadius(b, u);
+  const local = hasNearEnemy(b, u);
   for (const e of b.units) {
     if (e.team === u.team || e.state === 'dead' || e.swallowed) continue;
+    if (local && gapTo(u, e) > near && e.index !== avoid) continue;
     let score = hypot(e.x - u.x, e.y - u.y) * (1 + b.rng.next() * rules.targetRandomness);
     const t = b.tuning.targeting;
     if (b.attackers[e.index] >= rules.maxAttackersPerTarget && occupiesSlot(u)) score *= t.saturatedPenalty;

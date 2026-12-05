@@ -659,6 +659,15 @@ const TuningSchema = z
         fleeingFactor: positive.default(0.8),
         /** Pénalité de la cible qu'on vient d'abandonner. */
         avoidPenalty: positive.default(3),
+        /**
+         * Rayon de proximité (px, depuis le bord) : s'il y a des ennemis dedans, l'unité choisit parmi eux seulement, et
+         * lâche une cible partie plus loin que nearRadius × dropFactor pour un ennemi proche. Personne autour : elle va
+         * chercher plus loin. Les tireurs y ajoutent leur portée. (Clément, 05/12/2026 : qu'ils ne courent pas sans cesse.)
+         */
+        nearRadius: z.number().min(0).default(40),
+        dropFactor: z.number().min(1).default(1.6),
+        /** Vitesse d'approche (part de la vitesse) quand la cible est à moins de nearRadius : il marche au lieu de courir. */
+        closeSpeed: fraction.default(0.6),
       })
       .default({}),
     /** Les tireurs qui gardent leurs distances. */

@@ -51,6 +51,7 @@ export type SoundKind =
   | 'potato_merge'
   | 'mini_patate_drop'
   | 'powerup'
+  | 'giga_chad_theme'
   | 'boo';
 
 /** Écart minimal entre deux sons identiques (ms), pour ne pas saturer pendant la mêlée. */
@@ -578,6 +579,9 @@ export class Sound {
         // Plop : petite note qui saute vers le grave, étouffée.
         this.tone('sine', 520, 180, 0.09, 0.18);
         this.burst(0.05, 0.08, 'lowpass', 900, 300);
+        break;
+      case 'giga_chad_theme':
+        // Repli : rien (le thème de Clément ne se remplace pas par un bip).
         break;
       case 'powerup':
         // Repli : arpège qui grimpe.

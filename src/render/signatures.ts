@@ -175,6 +175,8 @@ export class SignatureFx {
             v.gait = undefined;
           }
         }
+        // Thème du géant : la musique de combat s'efface sous l'extrait (fondu de 2 s compris).
+        if (useSkin) sound.duck(Math.min(11500, e.duration * 1000));
         h.scene.cameras.main.flash(120, 255, 255, 255);
         h.shake(220, 0.01);
         this.burst(u.x, u.y - u.radius, 18, 0xffffff, 90);

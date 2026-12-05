@@ -630,3 +630,11 @@ Environ 380 générations au total (quota du 02/12 vidé, 5 restantes).
 | Le Grunch | moyen | `grunch_moyen.png` | 48 px / cases 48 px | walk 6, attack 6 | 4915bd9d-957e-4f8e-8d50-206b06d2ac1f |
 | Le Grunch | grand | `grunch_grand.png` | 64 px / cases 64 px | walk 6, attack 6 | 5f50b9d9-64f6-451b-9887-a711b8ec7512 |
 | Le Grunch | giga | `grunch_giga.png` | 96 px / cases 96 px | walk 6, attack 6, death 7 | b9e5cd99-7e77-43b9-bf43-24bed3e977ed |
+
+### Attaque du géant (Mode géant de Chad, 05/12/2026)
+
+`chad_giga.png`, colonnes 7 à 12 (animation `attack`, hit 4) : la frappe en cône « giant cone sweep » remplace le
+cross-punch (la direction sud ne bougeait presque pas). `create-character` animations en v3 sur le personnage
+a6b8a4a4-0b20-428b-9e55-55e10fff16fb, groupe 8ce87d9f-99cc-471c-a247-c3bad353345e, 6 images sans image de départ,
+5 directions (est refaite une fois : il se retournait), ouest / sud-ouest / nord-ouest en miroir ; images de 132 px
+recalées sur la rotation fixe (bas et centre) puis coupées à 96 px. 12 générations.
