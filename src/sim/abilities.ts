@@ -50,6 +50,22 @@ export function tryTriggered(b: Battle, u: Unit): void {
   }
 }
 
+/**
+ * Pouvoir du jour : à tuning.powerAt, le héros le déclenche sur l'ennemi le plus proche, à n'importe quelle distance.
+ * Interrompu pendant sa préparation (utilisation rendue), il réessaie au tick suivant.
+ */
+export function tryPower(b: Battle, u: Unit): void {
+  const p = b.power;
+  if (!p || p.unit !== u.index || u.specialUses[p.ability] > 0 || b.time < b.tuning.powerAt) return;
+  if (u.castUntil > b.time || u.stunTimer > 0 || u.transformUntil > b.time || u.swallowed) return;
+  const sp = u.abilities[p.ability].special!;
+  const target = nearest(b, u, (o) => o.team !== u.team) ?? u;
+  const ctx: EffectContext = { source: u, team: u.team, x: target.x, y: target.y, target, fromX: u.x, fromY: u.y };
+  if (!canCast(b, sp.effects, ctx)) return;
+  u.specialCooldowns[p.ability] = sp.cooldown;
+  useAbility(b, u, p.ability, sp, ctx, false);
+}
+
 /** Recharge terminée et plafond d'utilisations (maxUses) pas encore atteint. */
 function ready(u: Unit, i: number, sp: SpecialDef): boolean {
   return u.specialCooldowns[i] <= 0 && (sp.maxUses === undefined || u.specialUses[i] < sp.maxUses);

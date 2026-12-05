@@ -625,6 +625,13 @@ const TuningSchema = z
      * caméra zoome sur lui (brief du 30/11/2026). Déterministe comme le reste.
      */
     talentWindup: z.number().min(0).default(1),
+    /**
+     * Pouvoir du jour (talent que le public vient de donner) : son héros le déclenche à ce moment du combat (s), quelle
+     * que soit la distance de sa cible (Clément, 05/12/2026 : on doit le voir dès le début, barre d'énergie comprise).
+     */
+    powerAt: z.number().min(0).default(3),
+    /** Les autres talents attendent au moins ce moment (s) quand un pouvoir du jour est joué : il passe en premier. */
+    otherTalentsFrom: z.number().min(0).default(15),
     /** Quand le créneau s'ouvre, le camp qui n'a pas joué la dernière signature a la main pendant ce temps (s). */
     signatureTurn: z.number().min(0).default(3),
     /** Durée d'une ruée téméraire. */

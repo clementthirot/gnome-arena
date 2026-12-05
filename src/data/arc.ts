@@ -433,9 +433,13 @@ export function episodeSetup(arc: Arc, n: number, seed: string, data: GameData) 
     d.equipment.push(malus);
     (upgrades[g.target] ??= []).push(malus.id);
   });
+  // Pouvoir du jour : seulement si le héros porte bien ce talent dans cette manche (copie figée ou déblocages).
+  const talents = talentsAt(arc, n, data);
+  const pod = powerOfDay(arc, n, data);
+  const power = pod && talents[pod.recipient]?.includes(pod.talent) ? { hero: pod.recipient, talent: pod.talent } : undefined;
   return {
     data: d,
-    setup: { seed, heroes: arcHeroes(arc, data), upgrades, talents: talentsAt(arc, n, data), biome: settings.biome },
+    setup: { seed, heroes: arcHeroes(arc, data), upgrades, talents, biome: settings.biome, ...(power ? { power } : {}) },
     settings,
     gm: gmAnnouncements(arc, n, data),
   };

@@ -42,6 +42,8 @@ export interface BattleSetup {
   talents?: Readonly<Record<string, readonly string[]>>;
   /** Force l'événement final (essais, ?finale=) ; par défaut tiré au sort depuis la seed. */
   finale?: FinaleId;
+  /** Pouvoir du jour : ce héros déclenche ce talent dès le début du combat (tuning.powerAt), avant tous les autres talents. */
+  power?: { hero: string; talent: string };
 }
 
 /** @internal Incident annoncé qui n'a pas encore frappé. */
@@ -140,6 +142,8 @@ export class Battle {
   readonly extraUpgrades: Readonly<Record<string, readonly string[]>>;
   /** @internal */
   readonly talents: Readonly<Record<string, readonly string[]>>;
+  /** Pouvoir du jour : unité et rang de la capacité, déclenchée par tryPower (abilities.ts) ; null sans pouvoir. */
+  readonly power: { unit: number; ability: number } | null;
   /** @internal */
   zoneAnnounced = false;
   /** @internal */
@@ -177,6 +181,7 @@ export class Battle {
     const forced = setup.finale ? finales.find((f) => f.id === setup.finale) : undefined;
     this.finale = forced ?? this.pickFinale(setup.seed);
     spawnArmies(this, setup.heroes ?? data.heroes.filter((h) => h.active));
+    this.power = setupPower(this, setup.power);
     this.twistPlan = planTwists(this, setup.seed);
     sampleStrength(this);
   }
@@ -359,3 +364,21 @@ export class Battle {
 }
 
 export { other as opposingTeam };
+
+/**
+ * Pouvoir du jour : la capacité du héros attend tuning.powerAt (tryPower la déclenche alors, même loin de sa cible) et
+ * les autres talents attendent tuning.otherTalentsFrom. Sans pouvoir (ou héros absent, talent pas porté) : rien ne change.
+ */
+function setupPower(b: Battle, power: BattleSetup['power']): Battle['power'] {
+  if (!power) return null;
+  const u = b.units.find((x) => x.hero?.id === power.hero);
+  const ability = u ? u.abilities.findIndex((a) => a.id === power.talent && a.talent && a.special) : -1;
+  if (!u || ability < 0) return null;
+  for (const o of b.units)
+    o.abilities.forEach((a, i) => {
+      if (a.talent && !(o === u && i === ability)) o.specialCooldowns[i] = Math.max(o.specialCooldowns[i], b.tuning.otherTalentsFrom);
+    });
+  // La voie normale (cible à portée) ne le lance pas avant l'heure : c'est tryPower qui s'en charge.
+  u.specialCooldowns[ability] = Number.POSITIVE_INFINITY;
+  return { unit: u.index, ability };
+}

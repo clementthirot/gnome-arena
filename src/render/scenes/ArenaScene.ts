@@ -118,7 +118,9 @@ export interface ArenaParams {
 
 /** Mise en place du combat à partir des paramètres de l'arène (même appel pour le rendu et les rejeux sans rendu). */
 export function battleSetup(p: ArenaParams) {
-  return { seed: p.seed, upgrades: p.upgrades, talents: p.talents, heroes: p.heroes, biome: p.biome, finale: p.finale };
+  const pw = p.episode?.power;
+  const power = pw && p.talents?.[pw.recipient]?.includes(pw.talent) ? { hero: pw.recipient, talent: pw.talent } : undefined;
+  return { seed: p.seed, upgrades: p.upgrades, talents: p.talents, heroes: p.heroes, biome: p.biome, finale: p.finale, ...(power ? { power } : {}) };
 }
 
 export class ArenaScene extends Phaser.Scene {

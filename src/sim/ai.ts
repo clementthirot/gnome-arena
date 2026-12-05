@@ -1,5 +1,5 @@
 // Décisions d'une unité à chaque tick : gags, contournement, moral et fuite, choix de cible, charge, placement.
-import { tryTriggered, trySpecial } from './abilities';
+import { tryPower, tryTriggered, trySpecial } from './abilities';
 import type { Battle } from './battle';
 import { tryAttack, updateCharge } from './combat';
 import { hypot } from './detmath';
@@ -10,6 +10,7 @@ import type { Unit } from './types';
 export function think(b: Battle, u: Unit): void {
   tickTimers(b, u);
   tryTriggered(b, u);
+  tryPower(b, u);
   if (updateGag(b, u)) return;
   if (followWaypoint(b, u)) return;
   if (updateMorale(b, u)) return;
