@@ -49,6 +49,9 @@ export interface PosterSpec {
   /** Étiquette sous la vedette : nom, puis pouvoir. */
   plate?: { name: string; power?: string };
   teams: { gnomes: { label: string; color: string }; goblins: { label: string; color: string } };
+  /** Jour en grand, et manche (« MANCHE 3/5 ») dessous quand l'affiche vise une manche. */
+  day?: number;
+  round?: string;
   /** Score de la série avant la manche (jamais le vainqueur) ; panneau du jeu, vilains à gauche. */
   score?: { gnomes: number; goblins: number; decisive?: boolean };
   /** Ligne du bas (appel au vote). */
@@ -304,7 +307,7 @@ function outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 /**
  * Accroche : chaque ligne voulue (retours à la ligne du texte) a sa propre taille (multiple de 11). L'amorce, sans accent,
  * tient d'un seul tenant et plafonne à 110 px ; la ligne choc (*en jaune*) prend la plus grande taille qui la fait tenir
- * sur une ligne dès 110 px, sinon sur deux. Le tout ramené sous 500 px de haut.
+ * sur une ligne dès 110 px, sinon sur deux. Le tout ramené sous 380 px de haut.
  */
 function drawHook(ctx: CanvasRenderingContext2D, hook: string, top: number): number {
   const maxWidth = W - 100;
@@ -325,7 +328,7 @@ function drawHook(ctx: CanvasRenderingContext2D, hook: string, top: number): num
   let cap = 165;
   let blocks = paras.map((p) => pick(p, cap));
   const height = () => blocks.reduce((h, b) => h + b.lines.length * b.size * 1.08, 0);
-  while (height() > 500 && cap > 66) {
+  while (height() > 380 && cap > 66) {
     cap -= 11;
     blocks = paras.map((p) => pick(p, cap));
   }
@@ -379,14 +382,13 @@ function plate(ctx: CanvasRenderingContext2D, name: string, power: string | unde
 
 /**
  * Panneau de score du jeu (src/render/arena/roundBoard.ts, CHARTE.board) : plaque de bois clouée, deux chiffres dans la
- * couleur de chaque camp, vilains à gauche comme la jauge, liseré rouge en match décisif. Agrandi d'un quart pour l'affiche.
+ * couleur de chaque camp, vilains à gauche comme la jauge, liseré rouge en match décisif. Agrandi (k) pour l'affiche.
  */
-function scoreBoard(ctx: CanvasRenderingContext2D, score: NonNullable<PosterSpec['score']>, teams: PosterSpec['teams'], cy: number) {
-  const k = 1.25;
+function scoreBoard(ctx: CanvasRenderingContext2D, score: NonNullable<PosterSpec['score']>, teams: PosterSpec['teams'], cx: number, cy: number, k: number) {
   const w = Math.round(CHARTE.board.w * k);
   const h = Math.round(CHARTE.board.h * k);
-  const size = 77;
-  const x = Math.round((W - w) / 2);
+  const size = Math.round((CHARTE.board.size * k) / 11) * 11;
+  const x = Math.round(cx - w / 2);
   const y = Math.round(cy - h / 2);
   ctx.fillStyle = '#000000';
   ctx.fillRect(x - 6, y - 6, w + 12, h + 12);
@@ -394,21 +396,22 @@ function scoreBoard(ctx: CanvasRenderingContext2D, score: NonNullable<PosterSpec
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = '#4a2a1c';
   ctx.fillRect(x + 5, y + 5, w - 10, h - 10);
-  for (const nx of [x + 20, x + w - 20]) {
+  const n = Math.round(16 * k * 0.8);
+  for (const nx of [x + n * 1.3, x + w - n * 1.3]) {
     ctx.fillStyle = '#000000';
-    ctx.fillRect(nx - 8, y + 10, 16, 16);
+    ctx.fillRect(nx - n / 2, y + n * 0.6, n, n);
     ctx.fillStyle = CHARTE.palette.accent;
-    ctx.fillRect(nx - 5, y + 13, 10, 10);
+    ctx.fillRect(nx - n / 2 + 3, y + n * 0.6 + 3, n - 6, n - 6);
   }
   const base = cy + size * 0.36;
-  const off = w / 2 - 78;
+  const off = w / 2 - 62 * k;
   const digit = (text: string, cx: number, color: string, sz = size) => {
     ctx.font = `700 ${sz}px ${CHARTE.font.css}`;
     outlined(ctx, text, cx - ctx.measureText(text).width / 2, base, sz, color);
   };
-  digit(String(score.goblins), W / 2 - off, teams.goblins.color);
-  digit('–', W / 2, CHARTE.palette.text, 66);
-  digit(String(score.gnomes), W / 2 + off, teams.gnomes.color);
+  digit(String(score.goblins), cx - off, teams.goblins.color);
+  digit('–', cx, CHARTE.palette.text, Math.round((size * 0.8) / 11) * 11);
+  digit(String(score.gnomes), cx + off, teams.gnomes.color);
 }
 
 function drawGuides(ctx: CanvasRenderingContext2D) {
@@ -591,18 +594,45 @@ export async function drawPoster(canvas: HTMLCanvasElement, spec: PosterSpec): P
   ctx.fillRect(0, 0, W, H);
 
   // 10. Textes : ligne du haut, accroche, étiquette, générique.
-  // Jour (et manche) puis panneau de score, comme en ouverture de la vidéo : on s'y retrouve au premier coup d'œil.
+  // Petite ligne du titre, puis sur une même rangée le JOUR en grand (manche dessous) et le panneau de score en grand,
+  // comme en ouverture de la vidéo : on s'y retrouve au premier coup d'œil (Clément, 06/12/2026).
   const top = GRID_CROP.top + 22;
-  let tagSize = 55;
+  let tagSize = 44;
   for (; tagSize > 33; tagSize -= 11) {
     ctx.font = `700 ${tagSize}px ${CHARTE.font.css}`;
     if (ctx.measureText(spec.tagline).width <= W - 80) break;
   }
-  centered(ctx, spec.tagline, top + 48, tagSize, CHARTE.palette.text, 700);
-  let hookTop = top + 70;
-  if (spec.score) {
-    scoreBoard(ctx, spec.score, spec.teams, top + 130);
-    hookTop = top + 196;
+  centered(ctx, spec.tagline, top + 40, tagSize, CHARTE.palette.text, 700);
+  let hookTop = top + 62;
+  if (spec.day !== undefined || spec.score) {
+    const rowTop = top + 66;
+    const sub = spec.round ? 44 : 0;
+    const rowH = 150 + (sub ? sub + 16 : 0);
+    const cy = rowTop + 75;
+    const k = 1.75;
+    const boardW = spec.score ? Math.round(CHARTE.board.w * k) + 12 : 0;
+    const dayText = spec.day !== undefined ? `JOUR ${spec.day}` : '';
+    let daySize = 154;
+    const gap = 44;
+    for (; daySize > 88; daySize -= 11) {
+      ctx.font = `700 ${daySize}px ${CHARTE.font.css}`;
+      if (ctx.measureText(dayText).width + (boardW ? gap + boardW : 0) <= W - 60) break;
+    }
+    ctx.font = `700 ${daySize}px ${CHARTE.font.css}`;
+    const dayW = dayText ? ctx.measureText(dayText).width : 0;
+    const total = dayW + (dayW && boardW ? gap : 0) + boardW;
+    let x = (W - total) / 2;
+    // Le jour, centré sur toute la hauteur de la rangée (manche comprise).
+    if (dayText) outlined(ctx, dayText, x, rowTop + rowH / 2 + daySize * 0.36, daySize, CHARTE.palette.accent);
+    x += dayW + (dayW ? gap : 0);
+    if (spec.score) scoreBoard(ctx, spec.score, spec.teams, x + boardW / 2, cy, k);
+    // « MANCHE 3/5 » sous le panneau (ou sous le jour sans panneau).
+    if (spec.round) {
+      const mx = spec.score ? x + boardW / 2 : W / 2;
+      ctx.font = `700 ${sub}px ${CHARTE.font.css}`;
+      outlined(ctx, spec.round, mx - ctx.measureText(spec.round).width / 2, rowTop + rowH - 6, sub, CHARTE.palette.text);
+    }
+    hookTop = rowTop + rowH + 8;
   }
   drawHook(ctx, spec.hook, hookTop);
   if (spec.plate) plate(ctx, spec.plate.name, spec.plate.power, 1528);

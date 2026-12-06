@@ -20,7 +20,6 @@ import { drawPoster, POSTER_HEROES, type PosterSpec } from './compose';
 
 interface Template {
   titre: string;
-  titreManche: string;
   accroche: Record<string, string>;
   bas: string;
 }
@@ -81,7 +80,7 @@ function talentsOf(id: string): string[] {
 function autoTagline(s: State): string {
   const arcTitle = (s.arc?.title ?? 'L’arène de l’Avent').toUpperCase();
   const values = { arc: arcTitle, jour: s.day, manche: s.manche ?? 1, manches: ROUNDS_PER_DAY };
-  return fill(s.manche ? template.titreManche : template.titre, values);
+  return fill(template.titre, values);
 }
 
 function autoHook(data: GameData, s: State): string {
@@ -107,6 +106,8 @@ function spec(data: GameData, s: State): PosterSpec {
     hook: s.hook,
     plate: s.star ? { name: shortName(data, s.star).toUpperCase(), power: s.talent ? talentLabel(data, s.talent).toUpperCase() : undefined } : undefined,
     teams,
+    day: s.day,
+    round: s.manche ? `MANCHE ${s.manche}/${ROUNDS_PER_DAY}` : undefined,
     score: { ...s.score, decisive: s.manche ? isDecisive(firstOfDay(s.day) + s.manche - 1, s.score) : false },
     footer: template.bas,
     guides: s.guides,
@@ -338,7 +339,7 @@ async function runPage(data: GameData, arcs: Arc[]) {
     {},
     el('h1', {}, 'Affiche des vidéos courtes'),
     el('p', { className: 'lead' }, 'Couverture verticale pour Shorts, Reels et TikTok, composée comme une affiche de cinéma. Le héros du pouvoir du jour est en vedette ; l’accroche vient de src/data/affiche.json. Mettre un passage entre *astérisques* pour le passer en jaune.'),
-    el('fieldset', {}, el('legend', {}, 'Journée'), field('Arc', arcSel), field('Jour', dayIn), field('Manche', mancheSel, 'Ajoute « MANCHE k/5 » à la ligne du haut.'), el('div', { className: 'pair' }, field(`Score ${teams.gnomes.label.toLowerCase()}`, gnomesIn), field(`Score ${teams.goblins.label.toLowerCase()}`, goblinsIn)), el('small', { className: 'hint' }, 'Score de la série avant la manche, jamais le résultat (0–0 pour la journée entière).')),
+    el('fieldset', {}, el('legend', {}, 'Journée'), field('Arc', arcSel), field('Jour', dayIn), field('Manche', mancheSel, 'Ajoute « MANCHE k/5 » sous le jour.'), el('div', { className: 'pair' }, field(`Score ${teams.gnomes.label.toLowerCase()}`, gnomesIn), field(`Score ${teams.goblins.label.toLowerCase()}`, goblinsIn)), el('small', { className: 'hint' }, 'Score de la série avant la manche, jamais le résultat (0–0 pour la journée entière).')),
     el('fieldset', {}, el('legend', {}, 'Vedette'), field('Héros', starSel), field('Pouvoir', talentSel), field('Voix reçues', votesIn)),
     el('fieldset', {}, el('legend', {}, 'Textes'), field('Accroche', hookIn), field('Ligne du haut', tagIn), resetBtn),
     el('label', { className: 'check' }, guidesIn, el('span', {}, 'Repères : recadrage 3:4 des grilles de profil')),

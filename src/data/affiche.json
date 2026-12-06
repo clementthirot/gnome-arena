@@ -1,7 +1,6 @@
 {
-  "$doc": "Textes de l'affiche des vidéos courtes (affiche.html, npm run render). Champs : {arc} (titre de l'arc, en capitales), {jour}, {manche}, {manches}, {heros} / {HEROS} (héros du pouvoir du jour, en capitales pour la seconde forme), {talent} / {TALENT} (nom du pouvoir), {voix} (« 1 SEUL VOTE », « 3 VOTES »), {lutins}, {vilains}. Dans l'accroche, \\n force un retour à la ligne et le texte entre *astérisques* passe en jaune (accent de la charte). accroche : une entrée par talent (id de talents.json), sinon defaut, ou sansPouvoir quand aucun vote n'a encore donné de pouvoir. Modifiable sans toucher au code.",
-  "titre": "L'ARÈNE DE L'AVENT · JOUR {jour}",
-  "titreManche": "L'ARÈNE DE L'AVENT · JOUR {jour} · MANCHE {manche}/{manches}",
+  "$doc": "Textes de l'affiche des vidéos courtes (affiche.html, npm run render). titre : petite ligne tout en haut ; le JOUR (et la manche) et le panneau de score sont dessinés en grand dessous, sans texte à régler. Champs : {arc} (titre de l'arc, en capitales), {jour}, {manche}, {manches}, {heros} / {HEROS} (héros du pouvoir du jour, en capitales pour la seconde forme), {talent} / {TALENT} (nom du pouvoir), {voix} (« 1 SEUL VOTE », « 3 VOTES »), {lutins}, {vilains}. Dans l'accroche, \\n force un retour à la ligne et le texte entre *astérisques* passe en jaune (accent de la charte). accroche : une entrée par talent (id de talents.json), sinon defaut, ou sansPouvoir quand aucun vote n'a encore donné de pouvoir. Modifiable sans toucher au code.",
+  "titre": "L'ARÈNE DE L'AVENT",
   "accroche": {
     "t_geant": "{voix} A SUFFI…\n*{HEROS} DEVIENT GÉANT !*",
     "t_mini_patates": "VOUS AVEZ VOTÉ…\n*IL PLEUT DES PATATES !*",
