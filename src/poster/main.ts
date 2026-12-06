@@ -4,6 +4,7 @@
 // Paramètres (aperçus et rendu automatique) :
 //   ?arc=arc1&day=4&manche=2       journée (et manche) de l'arc ; sans arc ni jour : la prochaine journée
 //   ?star=carl&talent=t_geant&votes=1   vedette, pouvoir et voix imposés (aperçu sans arc)
+//   ?score=1-2                     score de la série avant la manche, « lutins-vilains » (sinon celui de l'arc)
 //   ?hook=…&tagline=…              textes imposés ; ?guides=1 recadrage 3:4 des grilles de profil
 //   ?export=1                      page nue pour npm run render : window.__poster = { done, error, png }
 import '@fontsource/pixelify-sans/400.css';
@@ -11,7 +12,7 @@ import '@fontsource/pixelify-sans/700.css';
 import { loadGameData, type GameData } from '../data';
 import raw from '../data/affiche.json';
 import talentsRaw from '../data/talents.json';
-import { dayOf, firstOfDay, heroTeam, parseArc, powerOfDay, ROUNDS_PER_DAY, type Arc } from '../data/arc';
+import { dayOf, firstOfDay, heroTeam, isDecisive, parseArc, powerOfDay, ROUNDS_PER_DAY, scoreBefore, type Arc, type Score } from '../data/arc';
 import { CHARTE } from '../render/charte';
 import { THEMES } from '../render/themes';
 import { offlineArcs, relayArcs } from '../regie/store';
@@ -41,6 +42,8 @@ interface State {
   star: string;
   talent: string;
   votes: number;
+  /** Score de la série avant la manche (0–0 pour la journée entière : on ne dévoile jamais un résultat). */
+  score: Score;
   hook: string;
   tagline: string;
   guides: boolean;
@@ -104,6 +107,7 @@ function spec(data: GameData, s: State): PosterSpec {
     hook: s.hook,
     plate: s.star ? { name: shortName(data, s.star).toUpperCase(), power: s.talent ? talentLabel(data, s.talent).toUpperCase() : undefined } : undefined,
     teams,
+    score: { ...s.score, decisive: s.manche ? isDecisive(firstOfDay(s.day) + s.manche - 1, s.score) : false },
     footer: template.bas,
     guides: s.guides,
     seed: s.day * 7 + (s.manche ?? 0),
@@ -124,6 +128,15 @@ async function loadArcs(data: GameData): Promise<Arc[]> {
 }
 
 /** Vedette et pouvoir d'une journée : le dernier vote validé avant elle. */
+/** Score de la série avant la manche demandée (journée entière : 0–0). */
+function arcScore(arc: Arc | undefined, day: number, manche: number | undefined): Score {
+  return arc && manche ? scoreBefore(arc, firstOfDay(day) + manche - 1) : { gnomes: 0, goblins: 0 };
+}
+function parseScore(value: string | null): Score | undefined {
+  const m = value ? /^(\d)-(\d)$/.exec(value) : null;
+  return m ? { gnomes: Number(m[1]), goblins: Number(m[2]) } : undefined;
+}
+
 function fromArc(data: GameData, arc: Arc, day: number): { star: string; talent: string; votes: number } | undefined {
   const p = powerOfDay(arc, firstOfDay(day), data);
   if (!p) return undefined;
@@ -140,7 +153,8 @@ async function initialState(data: GameData, arcs: Arc[]): Promise<State> {
   const star = params.get('star') ?? pod?.star ?? '';
   const talent = params.get('talent') ?? (star && star === pod?.star ? pod.talent : star ? (talentsOf(star)[0] ?? '') : '');
   const votes = Number(params.get('votes')) || (star === pod?.star ? pod.votes : 1);
-  const s: State = { arc, day, manche, star, talent, votes, hook: '', tagline: '', guides: params.get('guides') === '1', hookEdited: params.has('hook'), taglineEdited: params.has('tagline') };
+  const score = parseScore(params.get('score')) ?? arcScore(arc, day, manche);
+  const s: State = { arc, day, manche, star, talent, votes, score, hook: '', tagline: '', guides: params.get('guides') === '1', hookEdited: params.has('hook'), taglineEdited: params.has('tagline') };
   s.hook = params.get('hook') ?? autoHook(data, s);
   s.tagline = params.get('tagline') ?? autoTagline(s);
   return s;
@@ -198,6 +212,19 @@ async function runPage(data: GameData, arcs: Arc[]) {
   mancheSel.append(el('option', { value: '', textContent: 'Journée entière' }), ...Array.from({ length: ROUNDS_PER_DAY }, (_, i) => el('option', { value: String(i + 1), textContent: `Manche ${i + 1}` })));
   mancheSel.value = s.manche ? String(s.manche) : '';
 
+  const gnomesIn = el('input', { type: 'number', min: '0', max: '4', value: String(s.score.gnomes) });
+  const goblinsIn = el('input', { type: 'number', min: '0', max: '4', value: String(s.score.goblins) });
+  const syncScore = () => {
+    s.score = arcScore(s.arc, s.day, s.manche);
+    gnomesIn.value = String(s.score.gnomes);
+    goblinsIn.value = String(s.score.goblins);
+  };
+  const scoreInput = () => {
+    s.score = { gnomes: Math.max(0, Number(gnomesIn.value) || 0), goblins: Math.max(0, Number(goblinsIn.value) || 0) };
+    redraw();
+  };
+  gnomesIn.oninput = goblinsIn.oninput = scoreInput;
+
   // Vedette
   const starSel = el('select');
   starSel.append(el('option', { value: '', textContent: 'Aucune (affiche d’ensemble)' }), ...POSTER_HEROES.map((id) => el('option', { value: id, textContent: heroName(data, id) })));
@@ -236,17 +263,20 @@ async function runPage(data: GameData, arcs: Arc[]) {
   arcSel.onchange = () => {
     s.arc = arcs.find((a) => a.id === arcSel.value);
     fromJourney();
+    syncScore();
     autoTexts();
     redraw();
   };
   dayIn.oninput = () => {
     s.day = Math.max(1, Number(dayIn.value) || 1);
     fromJourney();
+    syncScore();
     autoTexts();
     redraw();
   };
   mancheSel.onchange = () => {
     s.manche = Number(mancheSel.value) || undefined;
+    syncScore();
     autoTexts();
     redraw();
   };
@@ -308,7 +338,7 @@ async function runPage(data: GameData, arcs: Arc[]) {
     {},
     el('h1', {}, 'Affiche des vidéos courtes'),
     el('p', { className: 'lead' }, 'Couverture verticale pour Shorts, Reels et TikTok, composée comme une affiche de cinéma. Le héros du pouvoir du jour est en vedette ; l’accroche vient de src/data/affiche.json. Mettre un passage entre *astérisques* pour le passer en jaune.'),
-    el('fieldset', {}, el('legend', {}, 'Journée'), field('Arc', arcSel), field('Jour', dayIn), field('Manche', mancheSel, 'Ajoute « MANCHE k/5 » à la ligne du haut.')),
+    el('fieldset', {}, el('legend', {}, 'Journée'), field('Arc', arcSel), field('Jour', dayIn), field('Manche', mancheSel, 'Ajoute « MANCHE k/5 » à la ligne du haut.'), el('div', { className: 'pair' }, field(`Score ${teams.gnomes.label.toLowerCase()}`, gnomesIn), field(`Score ${teams.goblins.label.toLowerCase()}`, goblinsIn)), el('small', { className: 'hint' }, 'Score de la série avant la manche, jamais le résultat (0–0 pour la journée entière).')),
     el('fieldset', {}, el('legend', {}, 'Vedette'), field('Héros', starSel), field('Pouvoir', talentSel), field('Voix reçues', votesIn)),
     el('fieldset', {}, el('legend', {}, 'Textes'), field('Accroche', hookIn), field('Ligne du haut', tagIn), resetBtn),
     el('label', { className: 'check' }, guidesIn, el('span', {}, 'Repères : recadrage 3:4 des grilles de profil')),
