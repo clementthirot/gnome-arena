@@ -4,6 +4,7 @@
   "accroche": {
     "t_geant": "{voix} A SUFFI…\n*{HEROS} DEVIENT GÉANT !*",
     "t_mini_patates": "VOUS AVEZ VOTÉ…\n*IL PLEUT DES PATATES !*",
+    "t_hypnose": "{voix} ET…\n*{HEROS} HYPNOTISE L'ARÈNE !*",
     "defaut": "{voix} ET…\n*{HEROS} DÉBLOQUE {TALENT} !*",
     "sansPouvoir": "6 HÉROS. 1 ARÈNE.\n*QUI VA GAGNER ?*"
   },

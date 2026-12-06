@@ -378,6 +378,22 @@ const StagingSchema = z.object({
       /** Son de chaque phrase, et de l'apparition du pouvoir. */
       lineSound: z.string().default('heavy'),
       powerSound: z.string().default('ding'),
+      /**
+       * Hook d'extrait (Clément, 06/12/2026) : quand il y a un pouvoir du jour, la vidéo s'ouvre sur `ms` de l'extrait
+       * fort de la seed (la transformation : départ `lead` s avant le déclenchement du pouvoir), puis un flou très fort
+       * (`blur`, monté en `blurMs`) sous l'écran concept posé en voile (`veil`) : pas de coupure nette. Après
+       * l'attribution, le combat repart du début.
+       */
+      teaser: z
+        .object({
+          enabled: z.boolean().default(true),
+          ms: z.number().positive().default(3000),
+          lead: z.number().min(0).default(0.8),
+          blur: z.number().min(0).default(8),
+          blurMs: z.number().positive().default(600),
+          veil: z.number().min(0).max(1).default(0.6),
+        })
+        .default({}),
     })
     .default({}),
   /** Journée en 5 manches : compteur de la série, manche décisive, révélation du vote de la veille. */

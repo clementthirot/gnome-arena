@@ -68,7 +68,7 @@ export class SignatureFx {
   /** Pose satisfaite après un sort, jusqu'à ce moment du combat. */
   private readonly auras = new Map<number, number>();
   /** Héros en mode Giga (ou géant) : texture d'origine à remettre à la fin, et taille affichée en plus. */
-  private readonly giga = new Map<number, { key: string; scale: number; skin: boolean }>();
+  private readonly giga = new Map<number, { key: string; scale: number; skin: boolean; theme: boolean }>();
   /** Cônes de coup du géant en cours d'affichage. */
   private cones: { g: Phaser.GameObjects.Graphics; from: number }[] = [];
 
@@ -159,24 +159,44 @@ export class SignatureFx {
         const prev = this.giga.get(e.unit);
         const key = prev?.key ?? v.sprite.texture.key;
         // Géant (pouvoir de Chad) : sa grande sheet (boss_tailles) en noir et blanc ; sinon ses propres sprites.
+        // look « plain » (copies de Triple T pendant l'hypnose) : l'apparence du héros copié, en couleurs, sans thème.
         const skinKey = e.skin ? `unit_${e.skin}` : undefined;
         const useSkin = !!skinKey && h.scene.textures.exists(skinKey);
+        const plain = e.look === 'plain';
         if (prev?.skin && !e.skin) {
           // Mode Giga pendant le géant : il reste géant.
           this.giga.set(e.unit, { ...prev });
+        } else if (plain) {
+          // Même taille à l'écran que le héros copié : rapport des tailles du manifeste (taille / hauteur d'image).
+          const px = (k: string) => {
+            const a = manifest.assets[k.replace(/^unit_/, '').replace(/__\w+$/, '')] as { size?: number; frameHeight?: number } | undefined;
+            return a?.size && a.frameHeight ? a.size / a.frameHeight : 0;
+          };
+          const ratio = useSkin && px(key) > 0 && px(skinKey!) > 0 ? px(skinKey!) / px(key) : 1;
+          this.giga.set(e.unit, { key, scale: (e.scale ?? 1) * ratio, skin: useSkin, theme: false });
+          if (useSkin) {
+            v.sprite.setTexture(skinKey!, frameAt(h.scene, skinKey!, v.dir));
+            v.sprite.anims.stop();
+            v.gait = undefined;
+          }
         } else {
           const base = useSkin ? skinKey! : key;
           const mono = monoTexture(h.scene, base);
           if (mono) {
             cloneAnims(h.scene, base, mono);
-            this.giga.set(e.unit, { key, scale: e.scale ?? (useSkin ? 1 : 1.3), skin: useSkin });
+            this.giga.set(e.unit, { key, scale: e.scale ?? (useSkin ? 1 : 1.3), skin: useSkin, theme: useSkin });
             v.sprite.setTexture(mono, useSkin ? frameAt(h.scene, mono, v.dir) : v.sprite.frame.name);
             v.sprite.anims.stop();
             v.gait = undefined;
           }
         }
         // Thème du géant, en fondu enchaîné avec la musique de combat, tant qu'il reste grand.
-        if (useSkin) sound.heroTheme(true);
+        if (useSkin && !plain) sound.heroTheme(true);
+        if (plain) {
+          // Copie de Triple T : nuage violet, sans secousse (l'hypnose a déjà son flash).
+          this.burst(u.x, u.y - u.radius, 14, 0xb98cff, 70);
+          break;
+        }
         h.scene.cameras.main.flash(120, 255, 255, 255);
         h.shake(220, 0.01);
         this.burst(u.x, u.y - u.radius, 18, 0xffffff, 90);
@@ -187,7 +207,7 @@ export class SignatureFx {
         break;
       case 'death':
         // Géant K.O. : son thème s'efface tout de suite.
-        if (this.giga.get(e.unit)?.skin) sound.heroTheme(false);
+        if (this.giga.get(e.unit)?.theme) sound.heroTheme(false);
         break;
       default:
         break;
@@ -261,7 +281,7 @@ export class SignatureFx {
     const original = this.giga.get(u.index);
     if (original && !(u.buff && u.buff.until > t)) {
       this.giga.delete(u.index);
-      if (original.skin) sound.heroTheme(false);
+      if (original.theme) sound.heroTheme(false);
       s.setTexture(original.key, original.skin ? frameAt(h.scene, original.key, v.dir) : s.frame.name);
       s.anims.stop();
       v.gait = undefined;

@@ -1,6 +1,7 @@
 // Dessin et animation des unités à chaque image : position interpolée, vol et ombre, allure (marche, course, garde),
 // coups, lancers et réactions calés sur la simulation, poses de fin, transformation (skin du thème).
 import Phaser from 'phaser';
+import { hypnoSlowdown } from '../../sim/effects/hypnosis';
 import type { Unit } from '../../sim/types';
 import { animKey, directionOf, type Gait, type UnitView } from '../animations';
 import { overlayTexture } from '../eggs';
@@ -76,7 +77,8 @@ export class UnitAnimator {
     }
     // La cadence suit la vitesse réelle (les pieds ne glissent plus) et l'accéléré/ralenti du combat.
     const pace = name === 'walk' ? Phaser.Math.Clamp(ratio / 0.85, 0.7, 1.4) : name === 'stroll' ? (gait === 'stroll' ? Phaser.Math.Clamp(ratio / 0.4, 0.6, 1.3) : 0.55) : 1;
-    v.sprite.anims.timeScale = pace * this.simRate();
+    // Hypnose : les unités ralenties bougent les pieds au ralenti, elles aussi.
+    v.sprite.anims.timeScale = (pace * this.simRate()) / hypnoSlowdown(s.battle, u);
     if (v.sprite.anims.currentAnim?.key !== key || !v.sprite.anims.isPlaying) v.sprite.play(key, true);
   }
 

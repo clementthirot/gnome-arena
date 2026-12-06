@@ -9,6 +9,8 @@ import type { Unit } from './types';
 
 /** Attaque spéciale d'une upgrade ou sort du rôle, avec son éventuel raté. Renvoie vrai si elle a été utilisée. */
 export function trySpecial(b: Battle, u: Unit, target: Unit, gap: number): boolean {
+  // Copie de Triple T pendant l'hypnose : elle ne frappe qu'à la batte, sans les capacités du héros qu'elle était.
+  if (b.hypno && b.hypno.source !== u.index && b.hypno.casters.includes(u.index)) return false;
   for (let i = 0; i < u.abilities.length; i++) {
     const ability = u.abilities[i];
     const sp = ability.special;

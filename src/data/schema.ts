@@ -351,6 +351,23 @@ const BuffEffect = z.object({
   /** Rendu seul : apparence (clé du manifeste, ex. hero_carl_giga) et taille affichée pendant le bonus. */
   skin: visualKey.optional(),
   scale: positive.optional(),
+  /** Rendu seul : « mono » = noir et blanc (géant de Chad, mode Giga, par défaut), « plain » = couleurs d'origine. */
+  look: z.enum(['mono', 'plain']).default('mono'),
+});
+
+/**
+ * Hypnose (pouvoir de Triple T) : pendant `duration`, l'arène tourne au ralenti (`slowdown` fois plus lentement :
+ * déplacements, vols, décisions, recharges, projectiles), sauf le lanceur et, avec `allies`, les héros de son camp,
+ * qui prennent son apparence et reçoivent `buff` (ses coups de batte en cône, cleave). Le pouvoir s'arrête aussi si le
+ * lanceur tombe.
+ */
+const HypnosisEffect = z.object({
+  type: z.literal('hypnosis'),
+  duration: positive,
+  slowdown: z.number().int().min(2).max(6).default(3),
+  allies: z.boolean().default(true),
+  buff: BuffEffect.omit({ type: true, duration: true, visual: true }),
+  visual: visualKey.optional(),
 });
 
 /**
@@ -410,6 +427,7 @@ const EFFECT_SCHEMAS = [
   RollEffect,
   SwallowEffect,
   BuffEffect,
+  HypnosisEffect,
   ObstacleEffect,
   RollerEffect,
 ] as const;

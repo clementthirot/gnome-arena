@@ -74,7 +74,11 @@ export class Announcer {
   ) {}
 
   /** Demande une annonce. Une demande identique déjà en file, ou vue il y a moins de `repeatMs`, est ignorée. */
+  /** Bandeau coupé (hook d'extrait : 3 s d'action sans texte par-dessus). */
+  silent = false;
+
   say(text: string, color = '#ffffff', priority: number = PRIORITY.incident, holdMs = this.cfg.holdMs): void {
+    if (this.silent) return;
     const now = this.scene.time.now;
     if (now - (this.lastShown.get(text) ?? -Infinity) < this.cfg.repeatMs) return;
     if (this.current?.item.text === text || this.queue.some((q) => q.text === text)) return;

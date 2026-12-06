@@ -88,7 +88,7 @@ const GROUPS: Partial<Record<SoundKind, { name: string; gap: number }>> = {
   cry_villain: { name: 'cry', gap: 500 },
 };
 
-type MusicSlot = 'combat_chip' | 'combat_metal' | 'music_box' | 'fanfare' | 'drumroll' | 'victory_gnomes' | 'victory_goblins' | 'hero_theme';
+type MusicSlot = 'combat_chip' | 'combat_metal' | 'music_box' | 'fanfare' | 'drumroll' | 'victory_gnomes' | 'victory_goblins' | 'hero_theme' | 'hero_theme_triple_t';
 
 /** Forçage de la page d'écoute : le synthé seul, ou un fichier précis. */
 type Force = { synth: true } | { file: string } | null;
@@ -1011,21 +1011,21 @@ export class Sound {
    * Thème d'un héros transformé (Chad géant, music.hero_theme, en boucle) : fondu enchaîné avec la musique de
    * combat, qui passe à `under` pendant qu'il joue ; à l'arrêt, le thème s'efface et la musique de combat revient.
    */
-  heroTheme(on: boolean, fadeIn = 0.25, fadeOut = 1.8, under = 0): void {
+  heroTheme(on: boolean, fadeIn = 0.25, fadeOut = 1.8, under = 0, slot: 'hero_theme' | 'hero_theme_triple_t' = 'hero_theme'): void {
     if (!this.ctx) return;
     if (on) {
       if (this.themeSource) return;
       const g = this.ctx.createGain();
       g.gain.value = 0;
       g.connect(this.bus.music);
-      const src = this.musicSample('hero_theme', g);
+      const src = this.musicSample(slot, g);
       if (!src) {
         g.disconnect();
         return;
       }
       this.themeSource = src;
       this.themeFade = g;
-      if (this.offline) this.log.push({ t: Math.round(this.ctx.currentTime * 1000) / 1000, kind: 'hero_theme_in' });
+      if (this.offline) this.log.push({ t: Math.round(this.ctx.currentTime * 1000) / 1000, kind: `${slot}_in` });
       this.ramp(g, 1, fadeIn);
       if (this.musicFade) this.ramp(this.musicFade, under, fadeIn);
       return;

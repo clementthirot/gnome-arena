@@ -10,6 +10,7 @@ import { buff } from './buff';
 import { damage } from './damage';
 import { disable } from './disable';
 import { fuse, projectile, spawn } from './delivery';
+import { hypnosis } from './hypnosis';
 import { knockback } from './knockback';
 import { launch } from './launch';
 import { obstacle } from './obstacle';
@@ -28,7 +29,7 @@ let registry: EffectRegistry | undefined;
 
 /** Construit au premier appel : les modules d'effets s'importent entre eux, on ne lit rien pendant leur chargement. */
 function handlers(): EffectRegistry {
-  return (registry ??= { damage, knockback, slow, ricochet, launch, beam, spawn, stun, transform, disable, roll, swallow, buff, obstacle, roller, projectile, fuse });
+  return (registry ??= { damage, knockback, slow, ricochet, launch, beam, spawn, stun, transform, disable, roll, swallow, buff, hypnosis, obstacle, roller, projectile, fuse });
 }
 
 function handlerOf(effect: EffectDef): EffectHandler<EffectDef> {

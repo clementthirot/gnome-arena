@@ -41,7 +41,7 @@ interface Active {
 export function talentDuration(effects: readonly EffectDef[]): number {
   let d = 0;
   for (const e of effects) {
-    if (e.type === 'buff' || e.type === 'roll') d = Math.max(d, e.duration);
+    if (e.type === 'buff' || e.type === 'roll' || e.type === 'hypnosis') d = Math.max(d, e.duration);
     // Pluie d'invocations : le talent dure le temps que tombent toutes les unités (barre d'énergie qui se vide).
     if (e.type === 'spawn' && e.from === 'sky') d = Math.max(d, (e.count - 1) * e.stagger + 0.4);
   }

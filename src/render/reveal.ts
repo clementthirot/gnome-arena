@@ -48,6 +48,19 @@ export interface OpeningContext {
   hook?(): { impact: number; dezoom: number; brawl: number; fight: number; title: string; part: string; cry?: string } | undefined;
   /** Lance le combat. */
   go(): void;
+  /**
+   * Hook d'extrait (staging.concept.teaser) : l'écran concept se pose en voile (opacité `veil`, monté en `veilMs`)
+   * sur l'extrait flouté, et à la fin il passe la main (`handoff`, avec l'étoile du pouvoir) au lieu d'ouvrir l'arène :
+   * la scène repart du début du combat et openAfterConcept enchaîne.
+   */
+  teaser?: { veil: number; veilMs: number; handoff(star?: ConceptStar): void };
+}
+
+/** Étoile du pouvoir à la fin de l'écran concept : où elle est, pour la reprendre après le retour au début du combat. */
+export interface ConceptStar {
+  x: number;
+  y: number;
+  scale: number;
 }
 
 /** Ce qu'affiche la première image ; l'écran de fin le redessine pour boucler. */
@@ -198,11 +211,16 @@ function resolveVote(ctx: OpeningContext) {
   return { pv, talent, unit, name: (unit?.hero?.name ?? def?.name ?? pv.recipient).toUpperCase() };
 }
 
+/** L'écran concept remplace-t-il l'ouverture de cet épisode ? */
+export function conceptDay(episode: OpeningContext['episode']): boolean {
+  const cc = manifest.staging.concept;
+  return cc.enabled && !!episode && dayOf(episode.number) >= cc.fromDay;
+}
+
 export function playOpening(ctx: OpeningContext): void {
   const { scene } = ctx;
   // Écran concept (à partir de la journée staging.concept.fromDay) : il remplace la scénette et la révélation.
-  const cc = manifest.staging.concept;
-  if (cc.enabled && ctx.episode && dayOf(ctx.episode.number) >= cc.fromDay) {
+  if (conceptDay(ctx.episode)) {
     playConcept(ctx);
     return;
   }
@@ -273,6 +291,11 @@ function playConcept(ctx: OpeningContext): void {
   const { width: W, height: H } = scene.scale;
   const hex = (c: string) => Number.parseInt(c.slice(1), 16);
   const screen = scene.add.rectangle(0, 0, W, H, hex(cfg.background ?? manifest.staging.reveal.textBacking ?? CHARTE.palette.panel)).setOrigin(0).setDepth(d);
+  // Hook d'extrait : l'écran se pose en voile sur l'extrait flouté (pas de coupure nette entre les deux plans).
+  if (ctx.teaser) {
+    screen.setAlpha(0);
+    scene.tweens.add({ targets: screen, alpha: ctx.teaser.veil, duration: ctx.teaser.veilMs, ease: 'Quad.easeOut' });
+  }
   const step = 170;
   const top = SAFE.centerY - ((cfg.lines.length - 1) * step) / 2;
   const lines = cfg.lines.map((text, i) => {
@@ -395,18 +418,51 @@ function playConcept(ctx: OpeningContext): void {
   // L'écran s'ouvre sur l'arène : « BAGARRE GÉNÉRALE ! » avec le gong et la musique, le combat part.
   scene.time.delayedCall(end, () => {
     lines.forEach((t) => t.active && t.destroy());
-    scene.tweens.add({ targets: [screen, ...after, ...header], alpha: 0, duration: 200, onComplete: () => [screen, ...after, ...header].forEach((o) => o.destroy()) });
-    sound.fadeMusicBox(0.8);
-    sound.startMusic(manifest.staging.combatMusic);
-    brawlCard(ctx);
-    const unit = power?.unit;
-    const sprite = unit ? ctx.spriteOf(unit.index) : undefined;
-    if (menuStar) {
-      if (unit && sprite) starFly(ctx, menuStar, sprite, d + 3);
-      else scene.tweens.add({ targets: menuStar, alpha: 0, duration: 200, onComplete: () => menuStar?.destroy() });
+    const teaser = ctx.teaser;
+    if (teaser) {
+      // Hook d'extrait : l'écran redevient plein, les textes s'effacent, puis la scène repart du début du combat.
+      const star = menuStar ? { x: menuStar.x, y: menuStar.y, scale: menuStar.scale } : undefined;
+      scene.tweens.add({ targets: screen, alpha: 1, duration: 160 });
+      scene.tweens.add({ targets: [...after, ...header, ...(menuStar ? [menuStar] : [])], alpha: 0, duration: 160 });
+      scene.time.delayedCall(200, () => teaser.handoff(star));
+      return;
     }
+    scene.tweens.add({ targets: [screen, ...after, ...header], alpha: 0, duration: 200, onComplete: () => [screen, ...after, ...header].forEach((o) => o.destroy()) });
+    openArena(ctx, menuStar, d);
   });
-  scene.time.delayedCall(end + 700, () => ctx.go());
+  if (!ctx.teaser) scene.time.delayedCall(end + 700, () => ctx.go());
+}
+
+/** Fin de l'écran concept : musique de combat, « BAGARRE GÉNÉRALE ! », l'étoile du pouvoir file vers son héros. */
+function openArena(ctx: OpeningContext, menuStar: Phaser.GameObjects.Image | undefined, depth: number): void {
+  const { scene } = ctx;
+  sound.fadeMusicBox(0.8);
+  sound.startMusic(manifest.staging.combatMusic);
+  brawlCard(ctx);
+  const unit = resolvePower(ctx)?.unit;
+  const sprite = unit ? ctx.spriteOf(unit.index) : undefined;
+  if (menuStar) {
+    if (unit && sprite) starFly(ctx, menuStar, sprite, depth);
+    else scene.tweens.add({ targets: menuStar, alpha: 0, duration: 200, onComplete: () => menuStar?.destroy() });
+  }
+}
+
+/**
+ * Après le hook d'extrait : la scène est repartie du début du combat sous un écran plein (couleur de l'écran concept),
+ * qui s'ouvre sur l'arène exactement comme à la fin de l'écran concept ; l'étoile reprend là où elle était.
+ */
+export function openAfterConcept(ctx: OpeningContext, star: ConceptStar | undefined): void {
+  const { scene } = ctx;
+  const cfg = manifest.staging.concept;
+  const d = ctx.uiDepth + 100;
+  const { width: W, height: H } = scene.scale;
+  const color = Number.parseInt((cfg.background ?? manifest.staging.reveal.textBacking ?? CHARTE.palette.panel).slice(1), 16);
+  const screen = scene.add.rectangle(0, 0, W, H, color).setOrigin(0).setDepth(d);
+  const menuStar = star ? scene.add.image(star.x, star.y, starTexture(scene)).setDepth(d + 3).setScale(star.scale).setAlpha(0) : undefined;
+  if (menuStar) scene.tweens.add({ targets: menuStar, alpha: 1, duration: 120 });
+  scene.tweens.add({ targets: screen, alpha: 0, duration: 200, onComplete: () => screen.destroy() });
+  openArena(ctx, menuStar, d);
+  scene.time.delayedCall(700, () => ctx.go());
 }
 
 /** Sur un écran concept clair, texte sans contour noir (le contour épais empâte les lettres foncées). */

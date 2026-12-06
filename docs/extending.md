@@ -106,7 +106,7 @@ dont la capacité (`special`) combine des briques existantes, donné au héros d
 (`upgrades`, et `roleSpell: false` s'il remplace le sort de son rôle). Réglages disponibles sur toute
 capacité : `maxUses`, `windup` / `windupBack` (anticipation interrompue si le héros est sonné, projeté,
 transformé ou avalé), `trigger.hpBelow` (déclenchement automatique), `misfire`. Exemples : `snow_roll`
-(roulade), `swallow`, `giga_mode` (buff sous 25 % de PV), `gingerbread_cloud` (transform avec `minTargets`).
+(roulade), `swallow`, `giga_mode` (buff sous 25 % de PV), `t_hypnose` (hypnosis : arène au ralenti, héros du camp copiés en Triple T), `gingerbread_cloud` (transform avec `minTargets`).
 L'anticipation affichée par le rendu se déduit du premier effet (`windupKind`, `src/render/signatures.ts`).
 
 Une signature est soumise au rythme commun du combat : une seule à la fois, toutes les 6 à 8 s

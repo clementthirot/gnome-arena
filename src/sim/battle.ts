@@ -13,6 +13,7 @@ import { countAttackers, think } from './ai';
 import { checkEnd, noteHighlights, sampleStrength, updateFinale, updateIncidents, updateZone } from './arena';
 import { updateFury } from './combat';
 import { nthRoot } from './detmath';
+import { hypnoSlowdown, updateHypnosis } from './effects/hypnosis';
 import { updateRoll } from './effects/roll';
 import { spit } from './effects/swallow';
 import { SpatialGrid } from './grid';
@@ -160,6 +161,11 @@ export class Battle {
   readonly twists: TwistRecord[] = [];
   /** Rage d'un retournement en cours : le camp mené frappe plus fort jusqu'à `until` (halo rouge au rendu). */
   rage: { team: TeamId; until: number; bonus: number } | null = null;
+  /**
+   * Hypnose en cours (pouvoir de Triple T, effects/hypnosis.ts) : tout le monde sauf `casters` vit `slowdown` fois plus
+   * lentement jusqu'à `until`. decay / airDecay : amortissement du recul par tick pour une unité ralentie.
+   */
+  hypno: { team: TeamId; source: number; until: number; slowdown: number; casters: number[]; decay: number; airDecay: number } | null = null;
 
   constructor(
     readonly data: GameData,
@@ -206,6 +212,7 @@ export class Battle {
     this.time += this.dt;
     this.tick++;
 
+    updateHypnosis(this);
     updateZone(this);
     this.grid.rebuild(this.units, onField);
     countAttackers(this);
@@ -226,6 +233,9 @@ export class Battle {
         }
       }
       if (u.state === 'dead' || u.z > 0) continue; // en l'air : on ne décide rien
+      // Hypnose : une unité ralentie ne vit qu'un tick sur `slowdown` (décisions, recharges, étourdissement).
+      const slow = hypnoSlowdown(this, u);
+      if (slow > 1 && this.tick % slow !== 0) continue;
       if (u.roll) {
         updateRoll(this, u);
         continue;

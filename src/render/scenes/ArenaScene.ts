@@ -20,6 +20,8 @@ import { Juice } from '../juice';
 import { sound } from '../audio';
 import { Show } from '../show';
 import { closeCurtain } from '../curtain';
+import type { ConceptStar } from '../reveal';
+import { HypnosisFx } from '../hypnosis';
 import { TalentFx } from '../talents';
 import { talentList } from '../../data/arc';
 import { asPlaceholder, bricksFor, manifest, resolveAsset } from '../manifest';
@@ -114,6 +116,11 @@ export interface ArenaParams {
   seek?: number;
   /** Scénette d'ouverture choisie (id dans src/data/scenettes.json) ; sinon elle tourne avec l'épisode. */
   scenette?: string;
+  /**
+   * Hook d'extrait déjà joué (staging.concept.teaser) : la scène est repartie du début du combat, elle s'ouvre sur la
+   * fin de l'écran concept (étoile du pouvoir à reprendre).
+   */
+  teaserDone?: { star?: ConceptStar };
 }
 
 /** Mise en place du combat à partir des paramètres de l'arène (même appel pour le rendu et les rejeux sans rendu). */
@@ -136,6 +143,7 @@ export class ArenaScene extends Phaser.Scene {
   show!: Show;
   sigFx!: SignatureFx;
   talentFx!: TalentFx;
+  hypnoFx!: HypnosisFx;
   /** Compteur de la série (absent hors journée). */
   board?: RoundBoard;
   director!: Director;
@@ -150,7 +158,7 @@ export class ArenaScene extends Phaser.Scene {
   unitAnim!: UnitAnimator;
   /** Réactions visuelles par type d'événement (arena/eventFx.ts). */
   private eventFx!: EventHandlers;
-  private announcer!: Announcer;
+  announcer!: Announcer;
   /** Neige piétinée (art.trample), absente sinon. */
   private trample?: { map: TrampleMap; texture: Phaser.Textures.CanvasTexture };
   /** Dernière unité tombée : la caméra la suit au ralenti à la fin. */
@@ -333,6 +341,12 @@ export class ArenaScene extends Phaser.Scene {
     this.uiCam = this.cameras.add(0, 0, w, h);
     this.director = new Director(this.cameras.main, manifest.staging.camera, w, h, manifest.staging.cinema.maxShot);
     this.director.drift = () => this.calmFocus();
+    this.hypnoFx = new HypnosisFx({
+      scene: this,
+      camera: this.cameras.main,
+      battleTime: () => this.battle.time,
+      flash: () => this.cameras.main.flash(160, 190, 120, 255),
+    });
     this.cinema.createLetterbox();
     if (query?.get('safe')) this.drawSafeOverlay(query.get('safe')!);
     this.bindInput();
@@ -594,6 +608,17 @@ export class ArenaScene extends Phaser.Scene {
     this.trample = { map, texture };
   }
 
+  /**
+   * Avance le combat jusqu'à `t` (s) d'un coup, sans son ni bandeau, avant la première image (hook d'extrait) :
+   * mêmes pas qu'en lecture normale, donc la suite est identique.
+   */
+  fastForward(t: number): void {
+    const muted = sound.muted;
+    sound.muted = true;
+    while (!this.battle.result && this.battle.time + 1e-9 < t) this.tick();
+    sound.muted = muted;
+  }
+
   /** Un pas de simulation et tout ce qui en découle (événements, effets tirés au tick, rappels). */
   private tick(): void {
     for (let i = 0; i < this.battle.units.length; i++) {
@@ -744,6 +769,7 @@ export class ArenaScene extends Phaser.Scene {
       this.show.onEvent(e);
       this.sigFx.onEvent(e);
       this.talentFx.onEvent(e);
+      this.hypnoFx.onEvent(e);
       playEventSound(e, this.battle);
       upgradeFx(this, e, this.battle, SCALE);
       if (e.type === 'death') this.lastVictim = e.unit;

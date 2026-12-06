@@ -5,12 +5,15 @@ import type { Battle } from './battle';
 import { applyDamage, basicHit } from './combat';
 import { cos, hypot, sin } from './detmath';
 import { runEffects, type EffectContext } from './effects';
+import { hypnoSlowdown } from './effects/hypnosis';
 import type { Projectile, Unit } from './types';
 
 export function updateProjectiles(b: Battle): void {
   for (const p of b.projectiles) {
     if (p.done) continue;
-    p.age += b.dt;
+    // Hypnose : les tirs ralentissent aussi, sauf ceux de Triple T et de ses copies.
+    const owner = b.units[p.owner];
+    p.age += owner && b.hypno ? b.dt / hypnoSlowdown(b, owner) : b.hypno ? b.dt / b.hypno.slowdown : b.dt;
     const k = Math.min(1, p.age / p.flightTime);
     p.x = p.fromX + (p.toX - p.fromX) * k;
     p.y = p.fromY + (p.toY - p.fromY) * k;

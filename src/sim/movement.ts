@@ -3,6 +3,7 @@ import type { Battle } from './battle';
 import { applyDamage } from './combat';
 import { cos, hypot, sin } from './detmath';
 import { buffOf } from './effects/buff';
+import { hypnoSlowdown } from './effects/hypnosis';
 import { endRoll } from './effects/roll';
 import { stunUnit } from './status';
 import type { Unit } from './types';
@@ -22,12 +23,15 @@ export function launchUnit(b: Battle, u: Unit, lift: number): void {
 
 /** Vol balistique : peu de frottement, gravité, atterrissage avec étourdissement. */
 export function moveAirborne(b: Battle, u: Unit): void {
-  const dt = b.dt;
+  // Hypnose : vol au ralenti (même trajectoire, `slowdown` fois plus longue).
+  const slowdown = hypnoSlowdown(b, u);
+  const dt = b.dt / slowdown;
+  const airDecay = slowdown > 1 ? b.hypno!.airDecay : b.airDecayPerTick;
   const air = b.tuning.airborne;
   u.x += u.kx * dt;
   u.y += u.ky * dt;
-  u.kx *= b.airDecayPerTick;
-  u.ky *= b.airDecayPerTick;
+  u.kx *= airDecay;
+  u.ky *= airDecay;
   u.vz -= air.gravity * dt;
   u.z += u.vz * dt;
   clampToField(b, u);
@@ -76,9 +80,10 @@ const neighbours: Unit[] = [];
 
 export function move(b: Battle, u: Unit): void {
   if (u.swallowed) return;
-  const dt = b.dt;
+  const slowdown = hypnoSlowdown(b, u);
+  const dt = b.dt / slowdown;
   const rules = b.data.battle.rules;
-  const decay = b.decayPerTick;
+  const decay = slowdown > 1 ? b.hypno!.decay : b.decayPerTick;
   if (u.z > 0) {
     moveAirborne(b, u);
     return;

@@ -1,13 +1,15 @@
 // Avant le coup d'envoi : intro classique (titre, héros, pronostic, compte à rebours), ouverture rapide avec
 // révélation du vote (reveal.ts), face-à-face des héros (faceoff.ts) et scénette d'ouverture (hook.ts).
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
+import { Battle } from '../../sim/battle';
 import { TEAMS } from '../../sim/battle';
+import { battleSetup } from '../scenes/ArenaScene';
 import { directionOf } from '../animations';
 import { sound } from '../audio';
 import { faceoffCenter, faceoffSpan, lineup, planFaceoff, speechBubble } from '../faceoff';
 import { castActors, hookTimeline, pickScenette, planLines, PROJECTILES, scenettesFor } from '../hook';
 import { manifest } from '../manifest';
-import { playOpening } from '../reveal';
+import { conceptDay, openAfterConcept, playOpening, type ConceptStar, type OpeningContext } from '../reveal';
 import { TEAM_COLORS, textStyle } from '../text';
 import { themeId } from '../themes';
 import type { ArenaScene } from '../scenes/ArenaScene';
@@ -66,8 +68,66 @@ export class ArenaIntro {
     if (manifest.staging.intro === 'classic') this.playClassic();
     else {
       s.time.timeScale = s.tweens.timeScale = s.params.introSlow ? 0.4 : 1;
-      this.playOpening();
+      if (s.params.teaserDone) openAfterConcept(this.openingContext(), s.params.teaserDone.star);
+      else {
+        const from = this.teaserStart();
+        if (from !== undefined) this.playTeaser(from);
+        else this.playOpening();
+      }
     }
+  }
+
+  /**
+   * Hook d'extrait (Clément, 06/12/2026) : début de l'extrait (s de combat), ou undefined s'il ne se joue pas (pas
+   * d'écran concept, pas de pouvoir du jour, pouvoir jamais déclenché). L'extrait commence `lead` s avant le
+   * déclenchement du pouvoir, trouvé en rejouant le combat sans rendu (il est déterministe).
+   */
+  private teaserStart(): number | undefined {
+    const s = this.s;
+    const cfg = manifest.staging.concept.teaser;
+    const p = s.battle.power;
+    if (!cfg.enabled || !p || !conceptDay(s.params.episode)) return undefined;
+    const ability = s.battle.units[p.unit].abilities[p.ability].id;
+    const dry = new Battle(s.params.data, battleSetup(s.params));
+    while (!dry.result && dry.time < 40) {
+      dry.step();
+      if (dry.events.some((e) => e.type === 'cast' && e.unit === p.unit && e.ability === ability)) return Math.max(0, dry.time - cfg.lead);
+    }
+    return undefined;
+  }
+
+  /**
+   * L'extrait : le combat est avancé sans rendu jusqu'à `from`, joue `ms` avec sa musique (la transformation et son
+   * thème), puis un flou très fort monte sous l'écran concept posé en voile, le combat se fige. À la fin de
+   * l'attribution, la scène repart du début du combat (openAfterConcept).
+   */
+  private playTeaser(from: number): void {
+    const s = this.s;
+    const cfg = manifest.staging.concept.teaser;
+    s.announcer.silent = true;
+    s.fastForward(from);
+    s.board?.setShown(false, 0);
+    s.running = true;
+    s.show.start(false);
+    sound.startMusic(manifest.staging.combatMusic);
+    s.atSim(cfg.ms / 1000, () => {
+      const blur = s.cameras.main.postFX?.addBlur(2, 2, 2, 0, 0xffffff, 8);
+      if (blur) s.tweens.add({ targets: blur, strength: cfg.blur, duration: cfg.blurMs, ease: 'Quad.easeOut' });
+      // Le thème et la musique de l'extrait s'effacent ; la boîte à musique de l'écran concept prend le relais.
+      sound.heroTheme(false, 0, cfg.blurMs / 1000);
+      sound.fadeMusic(0, cfg.blurMs / 1000);
+      s.time.delayedCall(cfg.blurMs, () => (s.running = false));
+      playOpening({
+        ...this.openingContext(),
+        teaser: {
+          veil: cfg.veil,
+          veilMs: cfg.blurMs,
+          handoff: (star?: ConceptStar) => {
+            s.scene.start('arena', { ...s.params, teaserDone: { star } });
+          },
+        },
+      });
+    });
   }
 
   private playClassic(): void {
@@ -133,8 +193,13 @@ export class ArenaIntro {
 
   /** Ouverture rapide et révélation du vote précédent (src/render/reveal.ts). */
   private playOpening(): void {
+    playOpening(this.openingContext());
+  }
+
+  /** Ce que l'ouverture (reveal.ts) demande à la scène. */
+  private openingContext(): OpeningContext {
     const s = this.s;
-    playOpening({
+    return {
       scene: s,
       data: s.params.data,
       units: s.battle.units,
@@ -154,7 +219,7 @@ export class ArenaIntro {
         s.show.start(!this.faceoffPlayed);
         s.kickoff();
       },
-    });
+    };
   }
 
   /**

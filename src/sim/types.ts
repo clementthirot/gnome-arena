@@ -163,7 +163,10 @@ export type BattleEvent =
   | { type: 'swallow'; unit: number; by: number; duration: number }
   | { type: 'spit'; unit: number; by: number }
   /** skin / scale : apparence et taille affichées pendant le bonus (rendu seul). */
-  | { type: 'buff'; unit: number; duration: number; skin?: string; scale?: number }
+  | { type: 'buff'; unit: number; duration: number; skin?: string; scale?: number; look?: 'mono' | 'plain' }
+  /** Hypnose (pouvoir de Triple T) : début (lanceur, camp, héros transformés, ralenti) ou fin. */
+  | { type: 'hypnosis'; phase: 'start'; unit: number; team: TeamId; casters: number[]; duration: number; slowdown: number }
+  | { type: 'hypnosis'; phase: 'end'; unit: number }
   /** Coup en cône du géant : direction (unitaire), portée depuis le centre, angle total (degrés), unités touchées. */
   | { type: 'cleave'; unit: number; x: number; y: number; dirX: number; dirY: number; range: number; angle: number; hits: number }
   | { type: 'effect'; visual: string; x: number; y: number; radius: number; source: number }

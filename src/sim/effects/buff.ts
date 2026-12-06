@@ -29,5 +29,5 @@ export function buffUnit(b: Battle, u: Unit, effect: EffectOf<'buff'>): void {
   u.morale = 1;
   u.stunTimer = 0;
   if (u.state === 'flee') u.state = 'choose';
-  b.events.push({ type: 'buff', unit: u.index, duration: effect.duration, ...(effect.skin ? { skin: effect.skin } : {}), ...(effect.scale ? { scale: effect.scale } : {}) });
+  b.events.push({ type: 'buff', unit: u.index, duration: effect.duration, ...(effect.skin ? { skin: effect.skin } : {}), ...(effect.scale ? { scale: effect.scale } : {}), ...(effect.look === 'plain' ? { look: 'plain' as const } : {}) });
 }

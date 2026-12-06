@@ -49,6 +49,11 @@ export const MUSICS: Record<string, MusicSpec> = {
     slots: ['victory_goblins'],
     source: 'Composée et fournie par Clément (03/12/2026, « victory theme vilain »), droits du projet. Normalisée −18,7 LUFS, silences de tête et de queue coupés (npm run audio:music).',
   },
+  'triple-t-theme': {
+    out: 'music/triple_t_theme.mp3',
+    slots: ['hero_theme_triple_t'],
+    source: 'Fourni par Clément (06/12/2026, thème de Triple T, instrumental), droits du projet. Normalisé −18,7 LUFS, silences de tête (0,33 s) et de queue coupés (npm run audio:music).',
+  },
 };
 
 function ffmpeg(args: string[]): string {
