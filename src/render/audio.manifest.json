@@ -75,6 +75,16 @@
       "note": "Roulement de tambour de la roulette (étiré à la durée demandée si le fichier est plus long).",
       "category": "ui",
       "source": "Synthétisé dans le code (audio.ts), en attendant les morceaux de Clément."
+    },
+    "hero_theme": {
+      "files": [
+        "sfx/giga_chad_theme_1.mp3"
+      ],
+      "volume": 0.7,
+      "category": "music",
+      "note": "Mode géant de Chad : thème de Clément joué en boucle tant que Chad est grand (Sound.heroTheme), fondu enchaîné avec la musique de combat (entrée 1,2 s, sortie 1,8 s ; la musique de combat descend à 12 %). Passe par le bus music.",
+      "source": "Fourni par Clément (05/12/2026, giga-chad-theme.mp3, scripts/audio/sources/). Morceau entier, normalisé −20 LUFS.",
+      "loop": true
     }
   },
   "sfx": {
@@ -445,17 +455,6 @@
       "max": 2,
       "note": "Préparation d'un talent caché (aura et zoom sur le héros, au moins 1 s).",
       "source": "jsfxr (généré, seed 1225, preset scripts/audio/presets.json#talent_charge)"
-    },
-    "giga_chad_theme": {
-      "files": [
-        "sfx/giga_chad_theme_1.mp3"
-      ],
-      "volume": 0.7,
-      "category": "sfx",
-      "pitch": 0,
-      "max": 1,
-      "note": "Mode géant de Chad : thème de Clément joué en boucle tant que Chad est grand (Sound.heroTheme), fondu enchaîné avec la musique de combat (entrée 1,2 s, sortie 1,8 s ; la musique de combat descend à 12 %). Passe par le bus music.",
-      "source": "Fourni par Clément (05/12/2026, giga-chad-theme.mp3, scripts/audio/sources/). Morceau entier, normalisé −20 LUFS."
     },
     "powerup": {
       "files": [

@@ -51,7 +51,6 @@ export type SoundKind =
   | 'potato_merge'
   | 'mini_patate_drop'
   | 'powerup'
-  | 'giga_chad_theme'
   | 'boo';
 
 /** Écart minimal entre deux sons identiques (ms), pour ne pas saturer pendant la mêlée. */
@@ -89,7 +88,7 @@ const GROUPS: Partial<Record<SoundKind, { name: string; gap: number }>> = {
   cry_villain: { name: 'cry', gap: 500 },
 };
 
-type MusicSlot = 'combat_chip' | 'combat_metal' | 'music_box' | 'fanfare' | 'drumroll' | 'victory_gnomes' | 'victory_goblins';
+type MusicSlot = 'combat_chip' | 'combat_metal' | 'music_box' | 'fanfare' | 'drumroll' | 'victory_gnomes' | 'victory_goblins' | 'hero_theme';
 
 /** Forçage de la page d'écoute : le synthé seul, ou un fichier précis. */
 type Force = { synth: true } | { file: string } | null;
@@ -583,9 +582,6 @@ export class Sound {
         this.tone('sine', 520, 180, 0.09, 0.18);
         this.burst(0.05, 0.08, 'lowpass', 900, 300);
         break;
-      case 'giga_chad_theme':
-        // Repli : rien (le thème de Clément ne se remplace pas par un bip).
-        break;
       case 'powerup':
         // Repli : arpège qui grimpe.
         [523, 659, 784, 1047].forEach((f, i) => this.tone('square', f, f, 0.08, 0.07, i * 0.07));
@@ -1012,7 +1008,7 @@ export class Sound {
   }
 
   /**
-   * Thème d'un héros transformé (Chad géant, sfx.giga_chad_theme, en boucle) : fondu enchaîné avec la musique de
+   * Thème d'un héros transformé (Chad géant, music.hero_theme, en boucle) : fondu enchaîné avec la musique de
    * combat, qui passe à `under` pendant qu'il joue ; à l'arrêt, le thème s'efface et la musique de combat revient.
    */
   heroTheme(on: boolean, fadeIn = 1.2, fadeOut = 1.8, under = 0.12): void {
@@ -1022,8 +1018,7 @@ export class Sound {
       const g = this.ctx.createGain();
       g.gain.value = 0;
       g.connect(this.bus.music);
-      const cfg = this.config.sfx.giga_chad_theme;
-      const src = this.sample('sfx:giga_chad_theme', g, { loop: true, volume: cfg?.volume ?? 1 });
+      const src = this.musicSample('hero_theme', g);
       if (!src) {
         g.disconnect();
         return;
