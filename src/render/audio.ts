@@ -118,6 +118,9 @@ export class Sound {
   private musicFade: GainNode | null = null;
   /** Thème de victoire en cours et son volume propre (coupés par stopMusic ou par le combat suivant). */
   private victorySource: AudioBufferSourceNode | null = null;
+  /** Thème du héros transformé en cours (heroTheme) et son fondu. */
+  private themeSource: AudioBufferSourceNode | null = null;
+  private themeFade: GainNode | null = null;
   private victoryFade: GainNode | null = null;
   private noise!: AudioBuffer;
   private musicTimer: number | null = null;
@@ -743,6 +746,7 @@ export class Sound {
   victory(team: 'gnomes' | 'goblins', always = false, fadeIn = 2, fadeOut = 2.5): void {
     if ((!always && (!this.ready || this.muted)) || !this.ctx) return;
     this.stopVictory();
+    this.heroTheme(false, 0, fadeOut);
     const g = this.ctx.createGain();
     g.gain.value = 0;
     g.connect(this.bus.music);
@@ -1007,7 +1011,43 @@ export class Sound {
     this.boxGain = null;
   }
 
+  /**
+   * Thème d'un héros transformé (Chad géant, sfx.giga_chad_theme, en boucle) : fondu enchaîné avec la musique de
+   * combat, qui passe à `under` pendant qu'il joue ; à l'arrêt, le thème s'efface et la musique de combat revient.
+   */
+  heroTheme(on: boolean, fadeIn = 1.2, fadeOut = 1.8, under = 0.12): void {
+    if (!this.ctx) return;
+    if (on) {
+      if (this.themeSource) return;
+      const g = this.ctx.createGain();
+      g.gain.value = 0;
+      g.connect(this.bus.music);
+      const cfg = this.config.sfx.giga_chad_theme;
+      const src = this.sample('sfx:giga_chad_theme', g, { loop: true, volume: cfg?.volume ?? 1 });
+      if (!src) {
+        g.disconnect();
+        return;
+      }
+      this.themeSource = src;
+      this.themeFade = g;
+      if (this.offline) this.log.push({ t: Math.round(this.ctx.currentTime * 1000) / 1000, kind: 'hero_theme_in' });
+      this.ramp(g, 1, fadeIn);
+      if (this.musicFade) this.ramp(this.musicFade, under, fadeIn);
+      return;
+    }
+    if (!this.themeSource || !this.themeFade) return;
+    if (this.offline) this.log.push({ t: Math.round(this.ctx.currentTime * 1000) / 1000, kind: 'hero_theme_out' });
+    this.ramp(this.themeFade, 0, fadeOut);
+    this.themeSource.stop(this.ctx.currentTime + fadeOut + 0.05);
+    this.themeSource = null;
+    this.themeFade = null;
+    if (this.musicFade) this.ramp(this.musicFade, 1, fadeOut);
+  }
+
   stopMusic(): void {
+    this.themeSource?.stop();
+    this.themeSource = null;
+    this.themeFade = null;
     this.musicPending = null;
     if (this.musicTimer !== null) window.clearInterval(this.musicTimer);
     this.musicTimer = null;

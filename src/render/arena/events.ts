@@ -47,8 +47,7 @@ export const EVENT_SOUNDS: { [K in EventType]?: SoundRule<K> } = {
   swallow: 'swallow',
   spit: 'spit',
   roll: (e) => (e.phase === 'start' ? 'roll' : e.phase === 'bounce' ? 'land' : undefined),
-  // Géant (skin) : le thème de Chad en plus du « giga ».
-  buff: (e) => (e.skin ? ['giga', 'giga_chad_theme'] : 'giga'),
+  buff: 'giga',
   // Coup en cône du géant : l'élan de la batte puis le gros coup.
   cleave: () => ['bat_swing', 'heavy'],
   transform: 'transform',

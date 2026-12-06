@@ -13,6 +13,7 @@ import { CHARTE } from './charte';
 import { manifest } from './manifest';
 import { SAFE } from './safeZone';
 import { TEAM_COLORS, TEXT, textStyle } from './text';
+import { RoundBoard, roundLabel, type RoundInfo } from './arena/roundBoard';
 
 export type { PreviousVote } from '../data/arc';
 import type { PreviousVote } from '../data/arc';
@@ -22,7 +23,7 @@ export interface OpeningContext {
   data: GameData;
   units: readonly Unit[];
   /** power : pouvoir donné la veille par le public, valable dans les cinq manches de la journée (écran concept). */
-  episode?: { number: number; previousVote?: PreviousVote | null; power?: PreviousVote | null };
+  episode?: { number: number; previousVote?: PreviousVote | null; power?: PreviousVote | null; round?: RoundInfo };
   /** Profondeur de l'interface (caméra fixe). */
   uiDepth: number;
   spriteOf(index: number): Phaser.GameObjects.Sprite | undefined;
@@ -280,6 +281,19 @@ function playConcept(ctx: OpeningContext): void {
     t.setVisible(i === 0);
     return t;
   });
+  // Dès la première image : la journée et la manche, puis le score de la série (même plaque que dans l'arène).
+  const header: Phaser.GameObjects.GameObject[] = [];
+  const round = ctx.episode?.round;
+  if (round) {
+    const b = CHARTE.board;
+    const day = scene.add
+      .text(CX, b.y + 8, fill(cfg.dayTitle, { day: round.day, round: roundLabel(round) }), textStyle(TEXT.L, cfg.textColor, { ...flat(cfg.background), align: 'center' }))
+      .setOrigin(0.5, 0)
+      .setDepth(d + 1);
+    if (day.width > SAFE.centered.w) day.setScale(SAFE.centered.w / day.width);
+    const board = new RoundBoard(scene, round, d + 1, day.y + day.displayHeight + 24 + b.h / 2);
+    header.push(day, ...board.parts);
+  }
   scene.registry.set(REGISTRY_TITLE, { hook: cfg.lines.join(' ') } satisfies OpeningTitle);
   photographFirstFrame(scene);
   const play = (key: string) => sound.play(key as SoundKind);
@@ -381,7 +395,7 @@ function playConcept(ctx: OpeningContext): void {
   // L'écran s'ouvre sur l'arène : « BAGARRE GÉNÉRALE ! » avec le gong et la musique, le combat part.
   scene.time.delayedCall(end, () => {
     lines.forEach((t) => t.active && t.destroy());
-    scene.tweens.add({ targets: [screen, ...after], alpha: 0, duration: 200, onComplete: () => [screen, ...after].forEach((o) => o.destroy()) });
+    scene.tweens.add({ targets: [screen, ...after, ...header], alpha: 0, duration: 200, onComplete: () => [screen, ...after, ...header].forEach((o) => o.destroy()) });
     sound.fadeMusicBox(0.8);
     sound.startMusic(manifest.staging.combatMusic);
     brawlCard(ctx);

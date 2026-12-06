@@ -175,8 +175,8 @@ export class SignatureFx {
             v.gait = undefined;
           }
         }
-        // Thème du géant : la musique de combat s'efface sous l'extrait (fondu de 2 s compris).
-        if (useSkin) sound.duck(Math.min(11500, e.duration * 1000));
+        // Thème du géant, en fondu enchaîné avec la musique de combat, tant qu'il reste grand.
+        if (useSkin) sound.heroTheme(true);
         h.scene.cameras.main.flash(120, 255, 255, 255);
         h.shake(220, 0.01);
         this.burst(u.x, u.y - u.radius, 18, 0xffffff, 90);
@@ -184,6 +184,10 @@ export class SignatureFx {
       }
       case 'cleave':
         this.cone(e);
+        break;
+      case 'death':
+        // Géant K.O. : son thème s'efface tout de suite.
+        if (this.giga.get(e.unit)?.skin) sound.heroTheme(false);
         break;
       default:
         break;
@@ -257,6 +261,7 @@ export class SignatureFx {
     const original = this.giga.get(u.index);
     if (original && !(u.buff && u.buff.until > t)) {
       this.giga.delete(u.index);
+      if (original.skin) sound.heroTheme(false);
       s.setTexture(original.key, original.skin ? frameAt(h.scene, original.key, v.dir) : s.frame.name);
       s.anims.stop();
       v.gait = undefined;

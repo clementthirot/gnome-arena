@@ -366,6 +366,8 @@ const StagingSchema = z.object({
       powerMs: z.number().positive().default(2300),
       /** Votes de la veille avant l'attribution (Clément, 03/12/2026) : tableau rapide, puis focus sur le gagnant. */
       votesTitle: z.string().default('VOS VOTES :'),
+      /** En-tête visible dès la première image (Clément, 06/12/2026) : la journée, puis le score de la série dessous. */
+      dayTitle: z.string().default('JOUR {day} · {round}'),
       votesMs: z.number().positive().default(1700),
       focusMs: z.number().positive().default(380),
       /** Fond de l'écran uni (sinon l'aplat du thème, staging.reveal.textBacking). */

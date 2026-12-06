@@ -454,8 +454,8 @@
       "category": "sfx",
       "pitch": 0,
       "max": 1,
-      "note": "Mode géant de Chad : extrait de 11,5 s du thème de Clément, fondu d'entrée 0,6 s et de sortie 2 s, pendant la transformation (la musique de combat baisse de mix.duck le temps de l'extrait).",
-      "source": "Fourni par Clément (05/12/2026, giga-chad-theme.mp3, scripts/audio/sources/). Extrait des 11,5 premières secondes, normalisé −20 LUFS."
+      "note": "Mode géant de Chad : thème de Clément joué en boucle tant que Chad est grand (Sound.heroTheme), fondu enchaîné avec la musique de combat (entrée 1,2 s, sortie 1,8 s ; la musique de combat descend à 12 %). Passe par le bus music.",
+      "source": "Fourni par Clément (05/12/2026, giga-chad-theme.mp3, scripts/audio/sources/). Morceau entier, normalisé −20 LUFS."
     },
     "powerup": {
       "files": [
