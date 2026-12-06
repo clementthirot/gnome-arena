@@ -49,6 +49,8 @@ export interface PosterSpec {
   /** Étiquette sous la vedette : nom, puis pouvoir. */
   plate?: { name: string; power?: string };
   teams: { gnomes: { label: string; color: string }; goblins: { label: string; color: string } };
+  /** Score de la série avant la manche (jamais le vainqueur) ; panneau du jeu, vilains à gauche. */
+  score?: { gnomes: number; goblins: number; decisive?: boolean };
   /** Ligne du bas (appel au vote). */
   footer: string;
   /** Repères : recadrage 3:4 et zone sûre des vidéos. */
@@ -302,7 +304,7 @@ function outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
 /**
  * Accroche : chaque ligne voulue (retours à la ligne du texte) a sa propre taille (multiple de 11). L'amorce, sans accent,
  * tient d'un seul tenant et plafonne à 110 px ; la ligne choc (*en jaune*) prend la plus grande taille qui la fait tenir
- * sur une ligne dès 110 px, sinon sur deux. Le tout ramené sous 560 px de haut.
+ * sur une ligne dès 110 px, sinon sur deux. Le tout ramené sous 500 px de haut.
  */
 function drawHook(ctx: CanvasRenderingContext2D, hook: string, top: number): number {
   const maxWidth = W - 100;
@@ -323,7 +325,7 @@ function drawHook(ctx: CanvasRenderingContext2D, hook: string, top: number): num
   let cap = 165;
   let blocks = paras.map((p) => pick(p, cap));
   const height = () => blocks.reduce((h, b) => h + b.lines.length * b.size * 1.08, 0);
-  while (height() > 560 && cap > 66) {
+  while (height() > 500 && cap > 66) {
     cap -= 11;
     blocks = paras.map((p) => pick(p, cap));
   }
@@ -373,6 +375,40 @@ function plate(ctx: CanvasRenderingContext2D, name: string, power: string | unde
   const base = y + h / 2 + size * 0.36;
   outlined(ctx, name, x + 32, base, size, CHARTE.palette.accent);
   if (power) outlined(ctx, sep + power, x + 32 + wName, base - 2, small, CHARTE.palette.text);
+}
+
+/**
+ * Panneau de score du jeu (src/render/arena/roundBoard.ts, CHARTE.board) : plaque de bois clouée, deux chiffres dans la
+ * couleur de chaque camp, vilains à gauche comme la jauge, liseré rouge en match décisif. Agrandi d'un quart pour l'affiche.
+ */
+function scoreBoard(ctx: CanvasRenderingContext2D, score: NonNullable<PosterSpec['score']>, teams: PosterSpec['teams'], cy: number) {
+  const k = 1.25;
+  const w = Math.round(CHARTE.board.w * k);
+  const h = Math.round(CHARTE.board.h * k);
+  const size = 77;
+  const x = Math.round((W - w) / 2);
+  const y = Math.round(cy - h / 2);
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(x - 6, y - 6, w + 12, h + 12);
+  ctx.fillStyle = score.decisive ? CHARTE.palette.bad : '#000000';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#4a2a1c';
+  ctx.fillRect(x + 5, y + 5, w - 10, h - 10);
+  for (const nx of [x + 20, x + w - 20]) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(nx - 8, y + 10, 16, 16);
+    ctx.fillStyle = CHARTE.palette.accent;
+    ctx.fillRect(nx - 5, y + 13, 10, 10);
+  }
+  const base = cy + size * 0.36;
+  const off = w / 2 - 78;
+  const digit = (text: string, cx: number, color: string, sz = size) => {
+    ctx.font = `700 ${sz}px ${CHARTE.font.css}`;
+    outlined(ctx, text, cx - ctx.measureText(text).width / 2, base, sz, color);
+  };
+  digit(String(score.goblins), W / 2 - off, teams.goblins.color);
+  digit('–', W / 2, CHARTE.palette.text, 66);
+  digit(String(score.gnomes), W / 2 + off, teams.gnomes.color);
 }
 
 function drawGuides(ctx: CanvasRenderingContext2D) {
@@ -555,9 +591,20 @@ export async function drawPoster(canvas: HTMLCanvasElement, spec: PosterSpec): P
   ctx.fillRect(0, 0, W, H);
 
   // 10. Textes : ligne du haut, accroche, étiquette, générique.
+  // Jour (et manche) puis panneau de score, comme en ouverture de la vidéo : on s'y retrouve au premier coup d'œil.
   const top = GRID_CROP.top + 22;
-  centered(ctx, spec.tagline, top + 40, 44, CHARTE.palette.text, 400);
-  drawHook(ctx, spec.hook, top + 62);
+  let tagSize = 55;
+  for (; tagSize > 33; tagSize -= 11) {
+    ctx.font = `700 ${tagSize}px ${CHARTE.font.css}`;
+    if (ctx.measureText(spec.tagline).width <= W - 80) break;
+  }
+  centered(ctx, spec.tagline, top + 48, tagSize, CHARTE.palette.text, 700);
+  let hookTop = top + 70;
+  if (spec.score) {
+    scoreBoard(ctx, spec.score, spec.teams, top + 130);
+    hookTop = top + 196;
+  }
+  drawHook(ctx, spec.hook, hookTop);
   if (spec.plate) plate(ctx, spec.plate.name, spec.plate.power, 1528);
   const vsSize = 66;
   ctx.font = `700 ${vsSize}px ${CHARTE.font.css}`;
