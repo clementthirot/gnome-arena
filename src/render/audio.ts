@@ -1011,7 +1011,7 @@ export class Sound {
    * Thème d'un héros transformé (Chad géant, music.hero_theme, en boucle) : fondu enchaîné avec la musique de
    * combat, qui passe à `under` pendant qu'il joue ; à l'arrêt, le thème s'efface et la musique de combat revient.
    */
-  heroTheme(on: boolean, fadeIn = 1.2, fadeOut = 1.8, under = 0.12): void {
+  heroTheme(on: boolean, fadeIn = 0.25, fadeOut = 1.8, under = 0): void {
     if (!this.ctx) return;
     if (on) {
       if (this.themeSource) return;
